@@ -66,26 +66,56 @@ def derle(a, araclar):
     print(f'derleme bitti: {time.time() - t0:.0f} sn, kalibrasyon={len(kalibrasyon)} kare')
 
 
-def olc(a, araclar):
-    s = rt.InferenceSession(str(a.onnx), providers=['TIDLExecutionProvider', 'CPUExecutionProvider'],
-                            provider_options=[{'artifacts_folder': str(a.cikti), 'tidl_tools_path': araclar,
-                                               'debug_level': 0}, {}],
-                            sess_options=rt.SessionOptions())
-    ad = s.get_inputs()[0].name
-    test = a.veri / 'test'
-    yollar = sorted((test / 'goruntuler').glob('*.png'))
+def test_yollari(a):
+    yollar = sorted((a.veri / 'test' / 'goruntuler').glob('*.png'))
     if a.sinir:
         # sağlam ve hatalı örneklerden dengeli alt küme
         saglam = [y for y in yollar if y.name.startswith('saglam_')][: a.sinir // 2]
         hatali = [y for y in yollar if y.name.startswith('hata_')][: a.sinir // 2]
         yollar = saglam + hatali
-    haritalar, maskeler = [], []
-    for y in yollar:
-        h = s.run(None, {ad: girdi(y)})[0][0, 0]
-        haritalar.append(haritayi_buyut(h))
-        maskeler.append(np.array(Image.open(test / 'maskeler' / y.name)))
-    sonuc = degerlendir(np.stack(haritalar), np.stack(maskeler))
-    sonuc.update(bit=a.bit, karma=a.karma, ornek=len(yollar))
+    return yollar
+
+
+def ham_haritalar(a, araclar, yollar):
+    """TIDL öykünmesi/kart üzerinde 56x56 ham anomali haritaları."""
+    s = rt.InferenceSession(str(a.onnx), providers=['TIDLExecutionProvider', 'CPUExecutionProvider'],
+                            provider_options=[{'artifacts_folder': str(a.cikti), 'tidl_tools_path': araclar,
+                                               'debug_level': 0}, {}],
+                            sess_options=rt.SessionOptions())
+    ad = s.get_inputs()[0].name
+    return np.stack([s.run(None, {ad: girdi(y)})[0][0, 0] for y in yollar])
+
+
+def olc(a, araclar):
+    import subprocess
+    import sys
+    yollar = test_yollari(a)
+    if a.parca:
+        # paralel ölçümün bir parçası: yalnızca ham haritaları kaydet
+        i, n = (int(v) for v in a.parca.split('/'))
+        np.save(a.cikti / f'parca_{i}.npy', ham_haritalar(a, araclar, yollar[i::n]))
+        return None
+    t0 = time.time()
+    n = max(1, min(a.paralel, len(yollar)))
+    if n == 1:
+        ham = ham_haritalar(a, araclar, yollar)
+    else:
+        # PC öykünmesi tek çekirdek kullanıyor: görüntüler n ayrı sürece bölünür (her süreç kendi TIDL oturumu)
+        argv = [x for x in sys.argv if x != '--yalniz-test']
+        surecler = [subprocess.Popen([sys.executable, *argv, '--yalniz-test', '--parca', f'{i}/{n}'])
+                    for i in range(n)]
+        assert all(p.wait() == 0 for p in surecler), 'paralel ölçüm sürecinden biri başarısız'
+        parcalar = [np.load(a.cikti / f'parca_{i}.npy') for i in range(n)]
+        ham = np.empty((len(yollar), *parcalar[0].shape[1:]), np.float32)
+        for i, p in enumerate(parcalar):
+            ham[i::n] = p
+            (a.cikti / f'parca_{i}.npy').unlink()
+    np.savez_compressed(a.cikti / 'haritalar.npz', ham=ham, adlar=np.array([y.name for y in yollar]))
+    maskeler = np.stack([np.array(Image.open(a.veri / 'test' / 'maskeler' / y.name)) for y in yollar])
+    sonuc = degerlendir(np.stack([haritayi_buyut(h) for h in ham]), maskeler)
+    sonuc.update(bit=a.bit, karma=a.karma, cpu_katman=a.cpu_katman, ornek=len(yollar),
+                 kalibrasyon=a.kalibrasyon, iterasyon=a.iterasyon, paralel=n,
+                 olcum_suresi_dk=round((time.time() - t0) / 60, 1))
     return sonuc
 
 
@@ -121,6 +151,8 @@ def main():
     p.add_argument('--iterasyon', type=int, default=5)
     p.add_argument('--sinir', type=int, default=0, help='testte en fazla bu kadar örnek (0 = hepsi)')
     p.add_argument('--yalniz-test', action='store_true')
+    p.add_argument('--paralel', type=int, default=6, help='ölçümde paralel süreç sayısı (PC öykünmesi)')
+    p.add_argument('--parca', default='', help=argparse.SUPPRESS)   # iç kullanım: "i/n"
     a = p.parse_args()
 
     araclar = os.environ['TIDL_TOOLS_PATH']
@@ -132,6 +164,8 @@ def main():
         import sys
         sys.exit(subprocess.call([sys.executable, *sys.argv, '--yalniz-test']))
     sonuc = olc(a, araclar)
+    if sonuc is None:   # paralel parça
+        return
     sonuc.update(alt_grafik_ozeti(a.cikti, a.onnx))
     print(json.dumps(sonuc, indent=2, ensure_ascii=False))
     (a.cikti / 'metrikler.json').write_text(json.dumps(sonuc, indent=2, ensure_ascii=False))

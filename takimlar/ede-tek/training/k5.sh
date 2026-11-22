@@ -10,13 +10,16 @@
 #   BITLER      derlenecek bit genişlikleri        varsayılan: "16 8"
 #   KALIBRASYON / ITERASYON                        varsayılan: 10 / 3
 #   SINIR       test örneği sınırı (0 = hepsi)     varsayılan: 0
-#   CPU_KATMAN  CPU'ya bırakılacak düğümler        varsayılan: gece.sh ile aynı AE listesi
+#   PARALEL     ölçümde paralel süreç sayısı       varsayılan: 8
+#   CPU_KATMAN  CPU'ya bırakılacak düğümler        varsayılan: gece.sh'teki özgün AE listesi
+#   CIKTI       artifact'ların yazılacağı klasör   varsayılan: $T3_KOK/ciktilar/<kategori>
+# Her derlemeden sonra sadakat.py ile TIDL ↔ FP32 karşılaştırması da yapılır (<artifact>/sadakat.json).
 set -uo pipefail
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 T=${T3_KOK:-$HOME/t3}
 KATEGORI=${KATEGORI:-pcb1}
 G=$T/gece
-C=$T/ciktilar/$KATEGORI
+C=${CIKTI:-$T/ciktilar/$KATEGORI}
 ONNX=${1:-$C/model_k5.onnx}
 EK=${EK-_k5}
 CPU_KATMAN=${CPU_KATMAN-/ae/ae.16/conv/Conv,/ae/ae.16/conv/Conv_slice_eksen2,/ae/ae.16/conv/Conv_slice_eksen3,/ae/ae.17/Relu,/ae/ae.24/conv/Conv,/ae/ae.24/conv/Conv_slice_eksen2,/ae/ae.24/conv/Conv_slice_eksen3,/ae/ae.25/Relu}
@@ -31,6 +34,9 @@ for b in ${BITLER:-16 8}; do
     echo "[$(date '+%F %T')] $ad başladı" >>"$G/zaman.log"
     python -u tidl_derle.py --onnx "$ONNX" --veri "$T/data/hazir/$KATEGORI" --cikti "$C/$ad" --bit "$b" \
         --kalibrasyon "${KALIBRASYON:-10}" --iterasyon "${ITERASYON:-3}" --sinir "${SINIR:-0}" \
-        --cpu-katman "$CPU_KATMAN" >"$G/$ad.log" 2>&1
-    echo "[$(date '+%F %T')] $ad bitti rc=$? ($(( (SECONDS - t0) / 60 )) dk)" >>"$G/zaman.log"
+        --paralel "${PARALEL:-8}" --cpu-katman "$CPU_KATMAN" >"$G/$ad.log" 2>&1
+    rc=$?
+    echo "[$(date '+%F %T')] $ad bitti rc=$rc ($(( (SECONDS - t0) / 60 )) dk)" >>"$G/zaman.log"
+    [ $rc -eq 0 ] && python -u sadakat.py --onnx "$ONNX" --veri "$T/data/hazir/$KATEGORI" --tidl "$C/$ad" \
+        >>"$G/$ad.log" 2>&1
 done

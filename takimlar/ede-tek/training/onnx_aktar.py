@@ -14,16 +14,18 @@ from onnx import numpy_helper
 import ortak
 
 
-def paket_yukle(yol=None):
+def paket_yukle(yol=None, ae_tur='ozgun'):
+    p = None if yol is None else torch.load(yol, map_location='cpu')
+    if p is not None:
+        ae_tur = p.get('ae_tur', 'ozgun')   # eski paketlerde alan yok: özgün AE
     og = ortak.pdn_small(ortak.KANAL)
     st = ortak.pdn_small(2 * ortak.KANAL)
-    ae = ortak.otokodlayici(ortak.KANAL)
-    if yol is None:
+    ae = ortak.AE_TURLERI[ae_tur](ortak.KANAL)
+    if p is None:
         ort = torch.zeros(1, ortak.KANAL, 1, 1)
         std = torch.ones(1, ortak.KANAL, 1, 1)
         q = [0.0, 1.0, 0.0, 1.0]
     else:
-        p = torch.load(yol, map_location='cpu')
         og.load_state_dict(p['ogretmen'])
         st.load_state_dict(p['ogrenci'])
         ae.load_state_dict(p['ae'])
@@ -70,9 +72,11 @@ def main():
     a.add_argument('--cikti', required=True, type=Path)
     a.add_argument('--rastgele', action='store_true')
     a.add_argument('--opset', type=int, default=11)
+    a.add_argument('--ae', default='ozgun', choices=sorted(ortak.AE_TURLERI),
+                   help='--rastgele için otokodlayıcı türü (paketten yüklenirken paketteki tür kullanılır)')
     a = a.parse_args()
 
-    og, st, ae, ort, std, q = paket_yukle(None if a.rastgele else a.paket)
+    og, st, ae, ort, std, q = paket_yukle(None if a.rastgele else a.paket, a.ae)
     model = ortak.BirlesikModel(og, st, ae, ort, std, q).eval()
 
     # Katlanmış grafik özgün hesapla aynı sonucu vermeli

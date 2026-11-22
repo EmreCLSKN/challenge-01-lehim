@@ -7,7 +7,10 @@
 #   T3_KOK      çalışma kökü (venv'ler, veri, çıktılar)         varsayılan: ~/t3
 #   KATEGORI    VisA kategorisi                                  varsayılan: pcb1
 #   ADIM        eğitim adımı                                     varsayılan: 70000
-#   CPU_KATMAN  TIDL'de CPU'ya bırakılacak düğümler (virgülle)  varsayılan: aşağıdaki AE listesi
+#   AE          otokodlayıcı: tidl (tamamı C7x) | ozgun        varsayılan: tidl
+#   CIKTI       çıktı klasörü                                     varsayılan: $T3_KOK/ciktilar/<kategori>_<ae>
+#   GUNLUK      log ve adım işaretleri klasörü                    varsayılan: $T3_KOK/gece_<kategori>_<ae>
+#   CPU_KATMAN  TIDL'de CPU'ya bırakılacak düğümler (virgülle)  varsayılan: AE türüne göre
 #   BEKLE_LOG   bu dosyada "HEPSI BITTI" görünene kadar bekle (arka plan indirmesi için)
 #
 # Her adım $G/<adim>.log'a yazar, bitince <adim>.tamam bırakır; yeniden çalıştırılınca biten adımlar
@@ -16,13 +19,18 @@ set -uo pipefail
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 T=${T3_KOK:-$HOME/t3}
 KATEGORI=${KATEGORI:-pcb1}
-G=$T/gece
+AE=${AE:-tidl}
+G=${GUNLUK:-$T/gece_${KATEGORI}_$AE}
 VERI=$T/data/hazir/$KATEGORI
-CIK=$T/ciktilar/$KATEGORI
+CIK=${CIKTI:-$T/ciktilar/${KATEGORI}_$AE}
 ADIM=${ADIM:-70000}
-# Özgün EfficientAD otokodlayıcısında 4x4 çekirdekler 5x5 eşdeğerine çevrilir (ortak.py); kırpma sonrası
-# tek sayılı boyut üreten iki evrişim TIDL bellek planlayıcısını çökerttiği için CPU'da çalışır.
-CPU_KATMAN=${CPU_KATMAN-/ae/ae.16/conv/Conv,/ae/ae.16/conv/Conv_slice_eksen2,/ae/ae.16/conv/Conv_slice_eksen3,/ae/ae.17/Relu,/ae/ae.24/conv/Conv,/ae/ae.24/conv/Conv_slice_eksen2,/ae/ae.24/conv/Conv_slice_eksen3,/ae/ae.25/Relu}
+if [ "$AE" = ozgun ]; then
+    # Özgün otokodlayıcıda 4x4 çekirdekler 5x5 eşdeğerine çevrilir (ortak.py); kırpma sonrası tek sayılı
+    # boyut üreten iki evrişim TIDL bellek planlayıcısını çökerttiği için CPU'da çalışır.
+    CPU_KATMAN=${CPU_KATMAN-/ae/ae.16/conv/Conv,/ae/ae.16/conv/Conv_slice_eksen2,/ae/ae.16/conv/Conv_slice_eksen3,/ae/ae.17/Relu,/ae/ae.24/conv/Conv,/ae/ae.24/conv/Conv_slice_eksen2,/ae/ae.24/conv/Conv_slice_eksen3,/ae/ae.25/Relu}
+else
+    CPU_KATMAN=${CPU_KATMAN-}
+fi
 mkdir -p "$G" "$CIK"
 rm -f "$G/HATA"
 
@@ -63,12 +71,12 @@ VISA=$(dirname "$(find "$T/data/visa" -maxdepth 3 -type d -name split_csv | head
 
 adim 00_ortam      egitim_py -c "import torch; assert torch.cuda.is_available(), 'CUDA yok'; print(torch.__version__, torch.cuda.get_device_name(0))"
 adim 01_veri       egitim_py visa_hazirla.py --visa "$VISA" --kategori "$KATEGORI" --cikti "$T/data/hazir"
-adim 02_rastgele_onnx egitim_py onnx_aktar.py --rastgele --cikti "$T/ciktilar/rastgele/model.onnx"
+adim 02_rastgele_onnx egitim_py onnx_aktar.py --rastgele --ae "$AE" --cikti "$T/ciktilar/rastgele_$AE/model.onnx"
 # Operatör/alt grafik denetimi: hata verse bile eğitime devam edilir (sonuç loga yazılır)
 if [ ! -f "$G/03_rastgele_tidl.tamam" ]; then
     not_ "03_rastgele_tidl başladı"
-    if ( cd "$SRC" && tidl_py tidl_derle.py --onnx "$T/ciktilar/rastgele/model.onnx" --veri "$VERI" \
-            --cikti "$T/ciktilar/rastgele/tidl_8bit" --bit 8 --sinir 10 --kalibrasyon 5 --iterasyon 1 \
+    if ( cd "$SRC" && tidl_py tidl_derle.py --onnx "$T/ciktilar/rastgele_$AE/model.onnx" --veri "$VERI" \
+            --cikti "$T/ciktilar/rastgele_$AE/tidl_8bit" --bit 8 --sinir 10 --kalibrasyon 5 --iterasyon 1 \
             --cpu-katman "$CPU_KATMAN" ) >"$G/03_rastgele_tidl.log" 2>&1; then
         touch "$G/03_rastgele_tidl.tamam"; not_ "03_rastgele_tidl bitti"
     else
@@ -76,12 +84,16 @@ if [ ! -f "$G/03_rastgele_tidl.tamam" ]; then
     fi
 fi
 adim 04_egitim     egitim_py egit.py --veri "$VERI" --ogretmen "$T/EfficientAD/models/teacher_small.pth" \
-                       --cikti "$CIK" --adim "$ADIM"
+                       --cikti "$CIK" --adim "$ADIM" --ae "$AE"
 adim 05_onnx       egitim_py onnx_aktar.py --paket "$CIK/paket.pt" --cikti "$CIK/model.onnx"
+if [ "${YALNIZ_EGITIM:-0}" = 1 ]; then
+    not_ "YALNIZ_EGITIM=1: TIDL adımları atlandı"; touch "$G/BITTI"; exit 0
+fi
+KAL="--kalibrasyon ${KALIBRASYON:-10} --iterasyon ${ITERASYON:-3}"
 adim 06_tidl_8bit  tidl_py tidl_derle.py --onnx "$CIK/model.onnx" --veri "$VERI" --cikti "$CIK/tidl_8bit" \
-                       --bit 8 --cpu-katman "$CPU_KATMAN"
+                       --bit 8 $KAL --cpu-katman "$CPU_KATMAN"
 adim 07_tidl_16bit tidl_py tidl_derle.py --onnx "$CIK/model.onnx" --veri "$VERI" --cikti "$CIK/tidl_16bit" \
-                       --bit 16 --cpu-katman "$CPU_KATMAN"
+                       --bit 16 $KAL --cpu-katman "$CPU_KATMAN"
 
 # Özet
 egitim_py - "$CIK" >"$G/ozet.json" <<'EOF'

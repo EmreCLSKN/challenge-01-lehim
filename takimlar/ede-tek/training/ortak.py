@@ -63,6 +63,41 @@ def otokodlayici(cikis=KANAL):
     return nn.Sequential(*katmanlar)
 
 
+class _OrtaKirp(nn.Module):
+    """64x64 -> 56x56 orta kırpma (TIDL 1'den küçük Resize ölçeğini desteklemiyor)."""
+
+    def forward(self, x):
+        k = (x.shape[-1] - HARITA) // 2
+        return x[:, :, k:k + HARITA, k:k + HARITA]
+
+
+def otokodlayici_tidl(cikis=KANAL):
+    """TIDL dostu otokodlayıcı: özgünüyle aynı katman sayısı ve kanal genişlikleri, ancak
+      * 4x4 yerine 3x3 çekirdek (TIDL dolgulu çift çekirdekte kenarları yanlış hesaplıyor),
+      * çözücüde yalnızca 2x bilinear büyütme: 1->2->4->8->16->32->64 (özgünü 3,8,15,32,63,127),
+      * 64 -> 56 orta kırpma (özgünü 127 -> 56 küçültme; TIDL ölçek < 1 desteklemiyor).
+    Hiçbir ara boyut tek sayılı değil; tüm katmanlar C7x'te çalışabilir."""
+    katmanlar = [
+        nn.Conv2d(3, 32, 3, stride=2, padding=1), nn.ReLU(inplace=True),     # 128
+        nn.Conv2d(32, 32, 3, stride=2, padding=1), nn.ReLU(inplace=True),    # 64
+        nn.Conv2d(32, 64, 3, stride=2, padding=1), nn.ReLU(inplace=True),    # 32
+        nn.Conv2d(64, 64, 3, stride=2, padding=1), nn.ReLU(inplace=True),    # 16
+        nn.Conv2d(64, 64, 3, stride=2, padding=1), nn.ReLU(inplace=True),    # 8
+        nn.Conv2d(64, 64, 8),                                                # 1
+    ]
+    for _ in range(6):                                                       # 2, 4, ..., 64
+        katmanlar += [nn.Upsample(scale_factor=2, mode='bilinear'),
+                      nn.Conv2d(64, 64, 3, stride=1, padding=1), nn.ReLU(inplace=True),
+                      nn.Dropout(0.2)]
+    katmanlar += [_OrtaKirp(),
+                  nn.Conv2d(64, 64, 3, padding=1), nn.ReLU(inplace=True),
+                  nn.Conv2d(64, cikis, 3, padding=1)]
+    return nn.Sequential(*katmanlar)
+
+
+AE_TURLERI = {'ozgun': otokodlayici, 'tidl': otokodlayici_tidl}
+
+
 @torch.no_grad()
 def tahmin(x, ogretmen, ogrenci, ae, ogr_ort, ogr_std, q=None):
     """Özgün EfficientAD çıkarımı (referans, FP32). q = (st_bas, st_son, ae_bas, ae_son)."""

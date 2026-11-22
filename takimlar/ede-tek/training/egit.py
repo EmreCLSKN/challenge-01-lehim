@@ -83,6 +83,8 @@ def main():
     p.add_argument('--ogretmen', required=True, type=Path)
     p.add_argument('--cikti', required=True, type=Path)
     p.add_argument('--adim', type=int, default=70000)
+    p.add_argument('--ae', default='ozgun', choices=sorted(ortak.AE_TURLERI),
+                   help='otokodlayıcı: ozgun (EfficientAD) ya da tidl (tamamı C7x uyumlu)')
     a = p.parse_args()
 
     torch.manual_seed(TOHUM)
@@ -99,7 +101,7 @@ def main():
     ogretmen = ortak.pdn_small(ortak.KANAL)
     ogretmen.load_state_dict(torch.load(a.ogretmen, map_location='cpu'))
     ogrenci = ortak.pdn_small(2 * ortak.KANAL)
-    ae = ortak.otokodlayici(ortak.KANAL)
+    ae = ortak.AE_TURLERI[a.ae](ortak.KANAL)
     ogretmen.eval().to(cihaz)
     ogrenci.train().to(cihaz)
     ae.train().to(cihaz)
@@ -138,13 +140,13 @@ def main():
     modeller = (ogretmen, ogrenci, ae, ogr_ort, ogr_std)
     q = harita_normalizasyonu(modeller, dogrulama, cihaz)
     sonuc = test_et(modeller, q, a.veri / 'test', cihaz)
-    sonuc.update(adim=a.adim, egitim_suresi_dk=round((time.time() - t0) / 60, 1),
+    sonuc.update(adim=a.adim, ae=a.ae, egitim_suresi_dk=round((time.time() - t0) / 60, 1),
                  n_egitim=len(egitim.dataset))
     print(json.dumps(sonuc, indent=2, ensure_ascii=False))
 
     torch.save({'ogretmen': ogretmen.state_dict(), 'ogrenci': ogrenci.state_dict(),
                 'ae': ae.state_dict(), 'ogr_ort': ogr_ort.cpu(), 'ogr_std': ogr_std.cpu(),
-                'q': q}, a.cikti / 'paket.pt')
+                'q': q, 'ae_tur': a.ae}, a.cikti / 'paket.pt')
     (a.cikti / 'metrikler_fp32.json').write_text(json.dumps(sonuc, indent=2, ensure_ascii=False))
 
 
