@@ -30,13 +30,14 @@ export LD_LIBRARY_PATH=$TIDL_TOOLS_PATH:${LD_LIBRARY_PATH:-}
 cd "$SRC"
 for b in ${BITLER:-16 8}; do
     ad="tidl_${b}bit${EK}"
+    log="$G/${KATEGORI}_$ad.log"
     t0=$SECONDS
-    echo "[$(date '+%F %T')] $ad başladı" >>"$G/zaman.log"
+    echo "[$(date '+%F %T')] $KATEGORI $ad başladı" >>"$G/zaman.log"
     python -u tidl_derle.py --onnx "$ONNX" --veri "$T/data/hazir/$KATEGORI" --cikti "$C/$ad" --bit "$b" \
         --kalibrasyon "${KALIBRASYON:-10}" --iterasyon "${ITERASYON:-3}" --sinir "${SINIR:-0}" \
-        --paralel "${PARALEL:-8}" --cpu-katman "$CPU_KATMAN" >"$G/$ad.log" 2>&1
+        --paralel "${PARALEL:-8}" --cpu-katman "$CPU_KATMAN" >"$log" 2>&1
     rc=$?
-    echo "[$(date '+%F %T')] $ad bitti rc=$rc ($(( (SECONDS - t0) / 60 )) dk)" >>"$G/zaman.log"
+    echo "[$(date '+%F %T')] $KATEGORI $ad bitti rc=$rc ($(( (SECONDS - t0) / 60 )) dk)" >>"$G/zaman.log"
     [ $rc -eq 0 ] && python -u sadakat.py --onnx "$ONNX" --veri "$T/data/hazir/$KATEGORI" --tidl "$C/$ad" \
-        >>"$G/$ad.log" 2>&1
+        >>"$log" 2>&1
 done

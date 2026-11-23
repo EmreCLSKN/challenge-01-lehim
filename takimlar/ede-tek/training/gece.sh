@@ -71,9 +71,12 @@ VISA=$(dirname "$(find "$T/data/visa" -maxdepth 3 -type d -name split_csv | head
 
 adim 00_ortam      egitim_py -c "import torch; assert torch.cuda.is_available(), 'CUDA yok'; print(torch.__version__, torch.cuda.get_device_name(0))"
 adim 01_veri       egitim_py visa_hazirla.py --visa "$VISA" --kategori "$KATEGORI" --cikti "$T/data/hazir"
+if [ "${OPERATOR_DENETIMI:-1}" = 1 ]; then
 adim 02_rastgele_onnx egitim_py onnx_aktar.py --rastgele --ae "$AE" --cikti "$T/ciktilar/rastgele_$AE/model.onnx"
-# Operatör/alt grafik denetimi: hata verse bile eğitime devam edilir (sonuç loga yazılır)
-if [ ! -f "$G/03_rastgele_tidl.tamam" ]; then
+fi
+# Operatör/alt grafik denetimi (kategoriden bağımsız; OPERATOR_DENETIMI=0 ile atlanır):
+# hata verse bile eğitime devam edilir (sonuç loga yazılır)
+if [ "${OPERATOR_DENETIMI:-1}" = 1 ] && [ ! -f "$G/03_rastgele_tidl.tamam" ]; then
     not_ "03_rastgele_tidl başladı"
     if ( cd "$SRC" && tidl_py tidl_derle.py --onnx "$T/ciktilar/rastgele_$AE/model.onnx" --veri "$VERI" \
             --cikti "$T/ciktilar/rastgele_$AE/tidl_8bit" --bit 8 --sinir 10 --kalibrasyon 5 --iterasyon 1 \

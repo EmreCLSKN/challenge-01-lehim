@@ -94,6 +94,23 @@ def main():
             'model_yukleme_sn': round(yukleme_sn, 2),
         },
     }
+    # Eşikli karar (eşik yalnızca sağlam doğrulama görüntülerinden: training/esik_hesapla.py)
+    esik_yolu = a.model / 'esik.json'
+    if esik_yolu.exists():
+        esik = json.loads(esik_yolu.read_text())['esik']
+        tahmin, gercek = np.array(skor) > esik, np.array(etiket)
+        dp, yp, yn = int((tahmin & gercek).sum()), int((tahmin & ~gercek).sum()), int((~tahmin & gercek).sum())
+        hassasiyet = dp / max(dp + yp, 1)
+        duyarlilik = dp / max(dp + yn, 1)
+        sonuc['ek_metrikler'].update({
+            'esik': round(esik, 4),
+            'dogruluk': round(float((tahmin == gercek).mean()), 4),
+            'hassasiyet': round(hassasiyet, 4),
+            'duyarlilik': round(duyarlilik, 4),
+            'f1': round(2 * hassasiyet * duyarlilik / max(hassasiyet + duyarlilik, 1e-9), 4),
+            'yanlis_alarm': yp,
+            'kacan_hata': yn,
+        })
     a.sonuc.parent.mkdir(parents=True, exist_ok=True)
     a.sonuc.write_text(json.dumps(sonuc, indent=2, ensure_ascii=False))
     (a.sonuc.parent / 'tahminler.csv').write_text('\n'.join(satirlar) + '\n')

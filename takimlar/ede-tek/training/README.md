@@ -16,6 +16,8 @@ Eğitim, ONNX'e dönüştürme ve TIDL derleme betikleri. Hepsi PC'de (WSL2 Ubun
 | `metrik.py` | AUROC ve harita büyütme (yalnız numpy) | ikisi de |
 | `gece.sh` | Uçtan uca zincir: veri → eğitim → ONNX → TIDL 8/16 bit → özet | — |
 | `k5.sh` | Var olan bir ONNX'i 16 ve 8 bit derleyip ölçer, sadakat ölçütlerini çıkarır | — |
+| `kategoriler.sh` | Başka VisA kategorilerini (ör. pcb2–4) aynı ayarlarla eğitir, 8 bit derler ve ölçer | — |
+| `esik_hesapla.py` | Karar eşiğini yalnızca sağlam doğrulama görüntülerinden, TIDL yoluyla hesaplar (`model/esik.json`) | venv-tidl |
 
 Teslim edilen model şu ayarlarla üretildi:
 

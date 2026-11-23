@@ -43,6 +43,10 @@ sudo bash -c 'source /opt/t3-edgeai-env && bash degerlendir.sh'
 
 # Hızlandırıcısız karşılaştırma (aynı model, yalnız Arm CPU)
 sudo bash -c 'source /opt/t3-edgeai-env && YALNIZ_CPU=1 CIKTI_DIZINI=cikti_cpu bash degerlendir.sh'
+
+# Canlı demo: kameradan her karede ısı haritası + SAĞLAM/HATALI kararı; tarayıcıdan izlenir
+# (http://<kart-ip>:8080). Kaynak: imx219 (CSI), /dev/videoN (USB), video dosyası ya da görüntü klasörü.
+sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py --kaynak /dev/video2'
 ```
 
 ## Model
@@ -108,6 +112,31 @@ gecikme kartta `olcum/calistir.py` ile ölçülüp eklenecek.
 | Piksel AUROC | 0.9987 | 0.9987 | **0.9986** |
 | FPS (kart) | — | — | ölçülecek |
 | Gecikme ortalama / p95 (ms, kart) | — | — | ölçülecek |
+
+**Üretim hattı kararı (eşikli):** eşik hiçbir hatalı örnek görmeden, yalnızca 90 sağlam doğrulama
+görüntüsünün en büyük skoru olarak seçildi (0.301, `model/esik.json`, `training/esik_hesapla.py`).
+Bu eşikle TIDL 8 bit, test setindeki **100 hatalı kartın 100'ünü yakaladı** (kaçan hata 0); 100 sağlam
+karttan 5'inde yanlış alarm verdi. Doğruluk 0.975, hassasiyet 0.952, duyarlılık 1.000, F1 0.976.
+Denetimde kaçan hata yanlış alarmdan pahalı olduğu için eşik bu yönde seçildi; yanlış alarm veren kart
+yalnızca ikinci bir göz kontrolüne gider.
+
+**Genelleme: VisA'nın dört PCB kategorisi.** Aynı mimari ve aynı derleme ayarları (8 bit, kalibrasyon 10 × 3,
+skor katmanları Arm'da) kategoriye özel hiçbir ayar yapılmadan pcb2–4'e de uygulandı (`training/kategoriler.sh`).
+Her kategori kendi sağlam görüntüleriyle ayrı eğitildi (EfficientAD her ürün türü için ayrı model kullanır);
+ölçümler PC'deki TIDL öykünmesinde, her kategorinin resmî test bölümünde (200–201 görüntü). Teslim edilen
+model ve `test-seti/` pcb1'dir.
+
+| Kategori | FP32 görüntü AUROC | **TIDL 8 bit görüntü AUROC** | FP32 piksel AUROC | TIDL 8 bit piksel AUROC | C7x / CPU düğüm |
+|---|---|---|---|---|---|
+| pcb1 | 0.9934 | **0.9938** | 0.9987 | 0.9986 | 54 / 5 |
+| pcb2 | 0.9928 | **0.9923** | 0.9934 | 0.9933 | 54 / 5 |
+| pcb3 | 0.9908 | **0.9825** | 0.9935 | 0.9932 | 54 / 5 |
+| pcb4 | 0.9946 | **0.9950** | 0.9886 | 0.9897 | 54 / 5 |
+| **Ortalama** | 0.9929 | **0.9909** | 0.9936 | 0.9937 | |
+
+8 bit nicemleme dört kategoride ortalama görüntü AUROC'unu 0.002 düşürdü; en büyük kayıp pcb3'te (0.008).
+Çok güçlü anomalilerde (ör. pcb4) 8 bit çıkış FP32'den düşük kalıyor (en büyük skor 6.3'e karşı 20.8), ama
+bu değerler eşiğin çok üstünde olduğundan sağlam/hatalı ayrımını etkilemiyor.
 
 TIDL düzeltmelerinin etkisi (8 bit, aynı test seti): ilk derleme 0.50 → 4×4 düzeltmesi 0.740 →
 yeni otokodlayıcı + skor katmanları Arm'da **0.994**. 8 bit haritaların FP32 haritalarıyla ortalama
