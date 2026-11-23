@@ -1,41 +1,28 @@
-<!--
-README şablonu. Köşeli parantezli alanları doldurun ve bu açıklamayı silin.
-README Türkçe yazılır (şartname md. 3: yarışmanın resmî dili Türkçedir).
+# Kart Üstü PCB Hata Tespiti
 
-Aşağıdaki başlıklar, şartnamenin repoda belirtilmesini istediği bilgileri kapsar: kurulum ve çalıştırma adımları,
-başarım metriği ve gerekçesi, veri setinin niteliği, hızlandırıcıda ve CPU'da çalışan kısımlar, kullanılan üçüncü
-taraf model, veri seti ve kütüphanelerin lisansları. Jüri Heyeti'nin aradığı bilgiyi her repoda aynı yerde
-bulabilmesi için başlıkları silmeyin.
-
-Repoda ad soyad gibi kişiyi tanımlayabilecek bilgi bulunmamalıdır (şartname md. 8).
-
-Bu klasörü takimlar/<takim-adi>/ olarak kopyalayın. Klasör yapısı:
-  README.md          bu dosya
-  LICENSE            referans repodaki lisans; lisans türünü değiştirmeyin
-  degerlendir.sh     modeli test-seti/ ile çalıştırıp sonuc.json yazan betik (olcum/README.md)
-  kurulum.sh         isteğe bağlı: requirements.txt ve apt.txt dışındaki kurulum adımları (ör. model derleme)
-  src/               kart üzerinde çalışan uygulama ve çıkarım kodu
-  model/             model dosyaları (repo dışında barındırılacaksa HuggingFace/Kaggle bağlantıları indir.txt'de)
-  training/          eğitim, ince ayar ve dönüştürme betikleri
-  test-seti/         Jüri Heyeti'nin modeli test etmesi için gereken test verisi
-  requirements.txt   Python bağımlılıkları, sürümleriyle
-  apt.txt            varsa sistem paketleri, sürümleriyle
-  docs/              düzenek fotoğrafları, şemalar
--->
-
-# [Proje adı]
-
-[Bir cümlelik özet.]
+Hatasız örneklerle eğitilen denetimsiz bir anomali modeli (EfficientAD-S), baskılı devre kartı
+görüntülerindeki hataları T3-GEM-O1'in TIDL hızlandırıcısında 8 bit çalışarak bulur ve hatanın yerini
+gösteren bir harita üretir.
 
 ## Problem ve kullanım senaryosu
 
-[Çözülen problem ve uygulamanın bulut ya da bilgisayar yerine kart üzerinde (uçta) çalışmasının gerekçesi.]
+Küçük ve orta ölçekli elektronik üretiminde dizgi sonrası görsel kontrol çoğunlukla gözle yapılır;
+eksik, ters ya da kaymış komponent, lehim hatası ve çizik gibi hatalar gözden kaçabilir. Hata türleri
+önceden bilinmez ve hatalı örnek azdır, bu yüzden her hata türünü etiketlemeyi gerektiren denetimli bir
+model yerine **yalnızca sağlam kartlarla eğitilen** bir anomali modeli kullanılır: sağlam karttan
+farklı görünen her bölge hata adayı olarak işaretlenir.
+
+Uçta çalışmanın gerekçesi:
+- **Gecikme ve süreklilik:** hat üzerindeki her kart beklemeden denetlenmeli; ağ bağlantısına bağlı
+  bir bulut servisinde gecikme ve kesinti riski var.
+- **Veri gizliliği:** ürün görüntüleri üreticinin dışına çıkmaz.
+- **Maliyet ve kurulum:** her istasyonda bir bilgisayar ya da GPU yerine düşük güçlü tek bir kart yeter.
 
 ## Donanım düzeneği
 
-[Kullanılan kamera, mikrofon ya da sensör, model adı, bağlantı şekli (MIPI CSI, USB, I2C, kart üstü sensör vb.).]
-
-![Düzenek](docs/duzenek.jpg)
+Planlanan düzenek: T3-GEM-O1, üstten bakan bir kamera, sabit ışık kutusu ve kartı aynı konumda tutan
+bir fikstür. Kamera modeli, bağlantı şekli ve düzenek fotoğrafı düzenek kurulduğunda bu başlığa
+eklenecek. Şu anki değerlendirme `test-seti/` içindeki görüntülerle yapılıyor (aşağıda).
 
 ## Kurulum ve çalıştırma
 
@@ -44,59 +31,112 @@ Referans ortam: T3 Gemstone OS Minimal v2026.1 (Ubuntu 22.04) + t3-gem-o1-edgeai
 Kurulum tamamlandıktan sonra uygulama internet bağlantısı olmadan çalışmalıdır.
 
 ```bash
-# Kurulum (requirements.txt, apt.txt, varsa model dosyalarının indirilmesi ve kurulum.sh)
-[komutlar]
-
-# Uygulamayı çalıştırma
-[komut]
+# Kurulum: tek ek paket Pillow (numpy ve TIDL'li onnxruntime referans ortamda hazır).
+# Model ve derlenmiş TIDL dosyaları repoda (model/); indirme ya da kartta derleme gerekmez.
+pip install -r takimlar/ede-tek/requirements.txt
 
 # test-seti/ ile değerlendirme (repo kök dizininden; degerlendir.sh'ı çalıştırır)
-sudo python3 olcum/calistir.py --takim [takim-adi]
+sudo python3 olcum/calistir.py --takim ede-tek
+
+# Doğrudan çalıştırma (takım klasöründen); sonuç cikti/sonuc.json ve cikti/tahminler.csv
+sudo bash -c 'source /opt/t3-edgeai-env && bash degerlendir.sh'
+
+# Hızlandırıcısız karşılaştırma (aynı model, yalnız Arm CPU)
+sudo bash -c 'source /opt/t3-edgeai-env && YALNIZ_CPU=1 CIKTI_DIZINI=cikti_cpu bash degerlendir.sh'
 ```
 
 ## Model
 
-- **Mimari:** [ör. YOLOX-nano-lite, giriş boyutu 416×416]
-- **Model biçimi:** [ör. ONNX, TFLite]
-- **Model dosyaları:** [`model/` altında ya da HuggingFace/Kaggle bağlantısı]
-- **Görev türü:** [ör. nesne tespiti]
-- **Başarım metriği ve gerekçesi:** [ör. mAP@0.5; bu metriğin problem için neden uygun olduğu]
-- **Eğitim verisi:** [kaynağı, boyutu, içeriği, etiketleme biçimi, lisansı; kendi topladığınız veriyse nasıl toplandığı. Veri setini paylaşmak zorunlu değildir.]
-- **Test verisi:** [`test-seti/` klasöründeki verinin kaynağı, boyutu, biçimi ([Test Seti Biçimleri](https://docs.t3gemstone.org/tr/competitions/t3-gemstone-challenge/edge-ai/test-set-formats)) ve eğitim verisinden nasıl ayrıldığı]
-- **Eğitim süreci:** [ortam, süre, önemli ayarlar; betikler `training/` altında. Model eğitilmediyse ya da yalnızca ince ayar yapıldıysa belirtin.]
-- **Hızlandırıcıya derleme:** [kullanılan araç ve adımlar]
-- **Hızlandırıcıda / CPU'da çalışan kısım:** [hızlandırıcıda çalışan katmanlar ve CPU'da kalan katmanlar]
-- **Hazır model kullanıldıysa:** [kaynağı ve lisansı]
+- **Mimari:** EfficientAD-S (öğretmen–öğrenci + otokodlayıcı), giriş 256×256 RGB, çıkış 56×56 anomali
+  haritası (256×256'ya büyütülür); görüntü skoru haritanın en büyük değeri. Otokodlayıcı TIDL için
+  yeniden tasarlandı (aşağıda). Üç dal ve skor normalizasyonu tek bir ONNX grafiğinde birleştirildi.
+- **Model biçimi:** ONNX (opset 11) + TIDL 11.00.06 ile derlenmiş 8 bit alt grafik.
+- **Model dosyaları:** `model/model.onnx` (31 MB) ve `model/tidl_8bit/` (derlenmiş TIDL dosyaları, 9.4 MB).
+- **Görev türü:** denetimsiz görsel anomali tespiti ve segmentasyonu.
+- **Başarım metriği ve gerekçesi:** ana metrik **görüntü düzeyinde AUROC** (kart hatalı mı?), ek metrik
+  **piksel düzeyinde AUROC** (hata nerede?). AUROC eşikten bağımsızdır: denetimsiz modelde eşik üretim
+  hattının hata kaçırma / yanlış alarm tercihine göre sonradan seçilir, bu yüzden modeli tüm eşiklerde
+  özetleyen bir ölçü gerekir. Sağlam ve hatalı örnek sayısı dengesiz olduğunda da anlamlıdır ve
+  VisA/MVTec AD gibi anomali tespiti kıyaslarının standart ölçüsü olduğundan sonuçlar yayınlarla
+  karşılaştırılabilir. Ayrıca FPS ve gecikme (ön işleme + model + harita büyütme, disk okuma hariç) ölçülür.
+- **Eğitim verisi:** VisA (Amazon, CC BY 4.0) **pcb1** kategorisi, resmî tek sınıf bölünmesinin
+  (`split_csv/1cls.csv`) eğitim kısmındaki **yalnızca sağlam** görüntüler: 814 eğitim + 90 doğrulama,
+  256×256'ya küçültülmüş. Etiket kullanılmaz (denetimsiz). Veri `training/veri_indir.sh` ve
+  `training/visa_hazirla.py` ile indirilip hazırlanır; repoya konmadı.
+- **Test verisi:** `test-seti/`: aynı bölünmenin test kısmı, 100 sağlam + 100 hatalı (toplam 200),
+  piksel maskeleriyle; segmentasyon biçimi (`goruntuler/` + `maskeler/`, 0 = sağlam, 1 = hata).
+  Eğitim ve kalibrasyonda hiçbir test görüntüsü kullanılmadı. Ayrıntı: [test-seti/README.md](test-seti/README.md).
+- **Eğitim süreci:** PC'de (RTX 4060 Laptop, WSL2 Ubuntu, PyTorch 2.5.1), 70 000 adım, toplu boyut 1,
+  Adam (öğrenme oranı 1e-4, %95'ten sonra 1e-5), 46.9 dakika. Öğretmen ön-eğitimli ve dondurulmuş;
+  öğrenci ve otokodlayıcı bu proje için sıfırdan eğitildi. Betikler `training/` altında; uçtan uca zincir
+  `training/gece.sh` (veri → eğitim → ONNX → TIDL 8/16 bit → ölçüm).
+- **Hızlandırıcıya derleme:** TI edgeai-tidl-tools 11_00_06_00 (AM67A) ile PC'de
+  (`training/tidl_derle.py`): 8 bit, eğitim kümesinden 10 sağlam kare × 3 iterasyon kalibrasyon.
+  Derlenmiş dosyalar `model/tidl_8bit/` altında; kartta onnxruntime'ın TIDL sağlayıcısıyla yüklenir.
+- **Hızlandırıcıda / CPU'da çalışan kısım:** 59 düğümün **54'ü C7x/MMA'da** tek alt grafik olarak
+  (öğretmen, öğrenci ve otokodlayıcının tüm evrişim, ReLU, havuzlama ve büyütme katmanları);
+  **5'i Arm CPU'da**: üç haritanın birleştirilmesi (Concat), normalizasyon (Add, Add, Mul) ve 1×1
+  toplayıcı evrişim. Ön işleme ve haritanın 256×256'ya büyütülmesi de Arm'da (numpy).
+- **Hazır model kullanıldıysa:** yalnızca öğretmen ağı: EfficientAD-S'in ImageNet üzerinde damıtılmış
+  öğretmen ağırlıkları (`teacher_small.pth`, [nelson1425/EfficientAD](https://github.com/nelson1425/EfficientAD), Apache-2.0).
+
+### TIDL uyarlaması: neden ve nasıl
+
+Özgün EfficientAD-S PC'de çok iyi çalıştı (FP32 görüntü AUROC 0.995), ama TIDL'e ilk derlemede 8 ve 16
+bitte görüntü AUROC'u **0.5'e** (rastgele tahmin) düştü. Katman katman karşılaştırmayla iki neden bulundu:
+
+1. **Dolgulu 4×4 evrişimler:** TIDL 11.00.06 dolgulu çift boyutlu çekirdeklerde kenar piksellerini yanlış
+   hesaplıyor (kenar hatası içtekinin ~600 katı). Otokodlayıcı 3×3 çekirdekler ve yalnızca 2× büyütmelerle
+   (1→2→…→64, ardından 56'ya orta kırpma) yeniden tasarlanıp yeniden eğitildi; FP32 başarımı korundu
+   (0.9934). Yeni otokodlayıcının tamamı C7x'te çalışıyor (önce 6 alt grafik ve 13 CPU düğümü vardı).
+2. **Çıkış tavanı:** kalibrasyon yalnızca sağlam karelerle yapıldığından son katmanların ölçeği sağlam
+   skorlara göre ayarlanıyor; her hatalı görüntünün skoru aynı değerde (~0.13) kesiliyor ve görüntüler
+   ayırt edilemiyordu. Skor katmanları (5 hafif eleman bazlı düğüm) Arm'a alındı; ağın gövdesi C7x'te kaldı.
+
+Bu iki düzeltmeyle 8 bit TIDL, FP32 ile aynı başarıma ulaştı (aşağıda). Karma hassasiyet ve
+nicemleme farkındalıklı eğitim (QAT) bu nedenle gerekmedi.
 
 ## Sonuçlar
 
-[`olcum/calistir.py` ile `test-seti/` üzerinde elde edilen sonuçlar (`sonuc.json`).]
+`test-seti/` (200 görüntü) üzerinde. **Kart üzerindeki ölçüm henüz yapılmadı**; aşağıdaki doğruluk
+sonuçları PC'deki TIDL öykünmesinden (aynı derlenmiş dosyalar, bit düzeyinde aynı hesap), FPS ve
+gecikme kartta `olcum/calistir.py` ile ölçülüp eklenecek.
 
-| | Değer |
-|---|---|
-| [Başarım metriği] | |
-| FPS | |
-| Gecikme ortalama / p95 (ms) | |
+| | FP32 (PC) | TIDL 16 bit (öykünme) | **TIDL 8 bit (öykünme)** |
+|---|---|---|---|
+| Görüntü AUROC | 0.9934 | 0.9933 | **0.9938** |
+| Piksel AUROC | 0.9987 | 0.9987 | **0.9986** |
+| FPS (kart) | — | — | ölçülecek |
+| Gecikme ortalama / p95 (ms, kart) | — | — | ölçülecek |
 
-[Varsa hızlandırıcılı ve yalnız CPU çalışmanın karşılaştırması: hız kazanımı, doğruluk farkı ve nedenleri.]
+TIDL düzeltmelerinin etkisi (8 bit, aynı test seti): ilk derleme 0.50 → 4×4 düzeltmesi 0.740 →
+yeni otokodlayıcı + skor katmanları Arm'da **0.994**. 8 bit haritaların FP32 haritalarıyla ortalama
+korelasyonu 0.964, görüntü skorlarının sıra korelasyonu 0.980.
 
 ## Demo videosu
 
-[YouTube bağlantısı (liste dışı ya da herkese açık); aynı bağlantı başvuru formunda da paylaşılır. 30–90 saniye uzunluğunda, kesintisiz ve kurgusuz canlı çalışma çekimi olmalıdır. Kart, düzenek ve modelin gerçek bir ortamda gerçek zamanlı çalışması anlaşılır biçimde gösterilmeli; test verisi olarak sunulan içeriğin modelin başarımında avantaj yaratmadığı gösterilmelidir. Anlatım ya da altyazı eklenebilir.]
+Düzenek kurulduktan sonra çekilecek; bağlantı buraya ve başvuru formuna eklenecek.
 
 ## Bu yarışmadaki katkı
 
-[Proje önceki bir çalışmadan (TEKNOFEST vb.) türetildiyse: önceki çalışma neydi ve bu yarışma süresinde ne yapıldı (O1'e taşıma, hızlandırıcıya uyarlama, yeni model vb.). Yeni bir projeyse "Proje bu yarışma için geliştirilmiştir." yazın.]
+Proje bu yarışma için geliştirilmiştir.
 
 ## Kullanılan yapay zekâ araçları
 
-[Geliştirmede kullanılan yapay zekâ asistanları ve ne için kullanıldıkları. Kullanılmadıysa "Kullanılmadı." yazın.]
+- **Claude Code (Anthropic):** kod yazımı (eğitim, ONNX dönüştürme, TIDL derleme ve değerlendirme
+  betikleri), TIDL derleme sorunlarının katman katman teşhisi için deney tasarımı, belge taslakları.
+  Proje kararları (problem, model, metrik, tasarım değişiklikleri) takım tarafından verildi; sonuçlar
+  betiklerle yeniden üretilebilir.
 
 ## Takım ve lisans
 
-- **Takım:** [takım adı]
-- **Takım Kaptanı:** [GitHub kullanıcı adı]
-- **Üyeler:** [GitHub kullanıcı adları]
-- **Danışman:** [var / yok; lise takımları için zorunludur]
+- **Takım:** Ede-Tek
+- **Takım Kaptanı:** OmerEmre46
+- **Üyeler:** OmerEmre46
+- **Danışman:** yok
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
-- **Üçüncü taraf model, veri seti ve kütüphaneler:** [adı, kaynağı, lisansı]
+- **Üçüncü taraf model, veri seti ve kütüphaneler:**
+  - VisA veri seti (Amazon; Zou ve ark., ECCV 2022) — CC BY 4.0; `test-seti/` küçültülmüş alt kümedir.
+  - EfficientAD öğretmen ağırlıkları ve eğitim döngüsü (nelson1425/EfficientAD; yöntem: Batzner ve ark., WACV 2024) — Apache-2.0.
+  - TI edgeai-tidl-tools ve onnxruntime (TIDL sağlayıcılı) — BSD-3-Clause / MIT.
+  - PyTorch, torchvision — BSD-3-Clause; onnx, onnxsim — Apache-2.0; numpy — BSD-3-Clause; Pillow — MIT-CMU (HPND).

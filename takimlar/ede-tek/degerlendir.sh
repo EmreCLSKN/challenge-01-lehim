@@ -1,27 +1,21 @@
 #!/usr/bin/env bash
-# Değerlendirme betiği. olcum/calistir.py bu dosyayı takım klasöründe çalıştırır
-# (ayrıntılar: olcum/README.md). Betik internet bağlantısı olmadan çalışır; gereken her şey
-# kurulum aşamasında (requirements.txt, apt.txt, model/indir.txt, kurulum.sh) hazırlanmış olmalıdır.
+# Değerlendirme betiği. olcum/calistir.py bu dosyayı takım klasöründe, internetsiz çalıştırır
+# (ayrıntılar: olcum/README.md).
 #
 # Tanımlı ortam değişkenleri:
 #   TAKIM_DIZINI   takım klasörünün çalışma kopyası (betik bu klasörde başlar)
 #   TEST_SETI      test-seti/ klasörünün yolu
 #   CIKTI_DIZINI   sonuçların yazılacağı klasör
 #
-# Betik, modeli TEST_SETI'ndeki veriyle çalıştırıp CIKTI_DIZINI/sonuc.json dosyasını yazmalıdır:
-#   {
-#     "metrik_adi": "mAP@0.5",                 zorunlu
-#     "metrik_degeri": 0.71,                   zorunlu, sayı
-#     "fps": 24.3,                             isteğe bağlı
-#     "gecikme_ort_ms": 41.2,                  isteğe bağlı
-#     "gecikme_p95_ms": 55.0,                  isteğe bağlı
-#     "ornek_sayisi": 500,                     isteğe bağlı
-#     "ek_metrikler": {"precision": 0.80}      isteğe bağlı
-#   }
+# Model test-seti/'ndeki her görüntüde TIDL hızlandırıcısıyla (8 bit) çalıştırılır; görüntü AUROC'u,
+# piksel AUROC'u, FPS ve gecikme $CIKTI_DIZINI/sonuc.json'a, görüntü skorları tahminler.csv'ye yazılır.
+# Yerel deneme için isteğe bağlı: ORNEK_SINIRI=<n> (yalnız ilk n görüntü), YALNIZ_CPU=1 (hızlandırıcısız).
 set -euo pipefail
+cd "${TAKIM_DIZINI:-$(dirname "$0")}"
 
-# Örnek:
-# python3 src/degerlendir.py --test-seti "$TEST_SETI" --sonuc "$CIKTI_DIZINI/sonuc.json"
+EK=()
+[ -n "${ORNEK_SINIRI:-}" ] && EK+=(--sinir "$ORNEK_SINIRI")
+[ "${YALNIZ_CPU:-0}" = 1 ] && EK+=(--cpu)
 
-echo "degerlendir.sh henüz doldurulmadı" >&2
-exit 1
+python3 src/degerlendir.py --test-seti "${TEST_SETI:-test-seti}" --model model \
+    --sonuc "${CIKTI_DIZINI:-cikti}/sonuc.json" "${EK[@]}"
