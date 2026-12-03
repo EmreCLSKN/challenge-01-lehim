@@ -29,7 +29,8 @@ if [ "$AE" = ozgun ]; then
     # boyut üreten iki evrişim TIDL bellek planlayıcısını çökerttiği için CPU'da çalışır.
     CPU_KATMAN=${CPU_KATMAN-/ae/ae.16/conv/Conv,/ae/ae.16/conv/Conv_slice_eksen2,/ae/ae.16/conv/Conv_slice_eksen3,/ae/ae.17/Relu,/ae/ae.24/conv/Conv,/ae/ae.24/conv/Conv_slice_eksen2,/ae/ae.24/conv/Conv_slice_eksen3,/ae/ae.25/Relu}
 else
-    CPU_KATMAN=${CPU_KATMAN-}
+    # Skor katmanları (kare, toplama) Arm'da: 8 bit nicemleme sadakati için
+    CPU_KATMAN=${CPU_KATMAN-/Concat,/Add,/Add_1,/Mul,/toplayici/Conv}
 fi
 mkdir -p "$G" "$CIK"
 rm -f "$G/HATA"
@@ -92,11 +93,17 @@ adim 05_onnx       egitim_py onnx_aktar.py --paket "$CIK/paket.pt" --cikti "$CIK
 if [ "${YALNIZ_EGITIM:-0}" = 1 ]; then
     not_ "YALNIZ_EGITIM=1: TIDL adımları atlandı"; touch "$G/BITTI"; exit 0
 fi
-KAL="--kalibrasyon ${KALIBRASYON:-10} --iterasyon ${ITERASYON:-3}"
-adim 06_tidl_8bit  tidl_py tidl_derle.py --onnx "$CIK/model.onnx" --veri "$VERI" --cikti "$CIK/tidl_8bit" \
-                       --bit 8 $KAL --cpu-katman "$CPU_KATMAN"
-adim 07_tidl_16bit tidl_py tidl_derle.py --onnx "$CIK/model.onnx" --veri "$VERI" --cikti "$CIK/tidl_16bit" \
-                       --bit 16 $KAL --cpu-katman "$CPU_KATMAN"
+# Kartta yanlış hesaplanan evrişimleri eşdeğerine çevir (kart_uyumlu.py); TIDL bu modelle derlenir.
+# $CIK/kart/ klasörü (model.onnx + tidl_8bit/) olduğu gibi model/'e kopyalanır.
+adim 05b_kart      tidl_py kart_uyumlu.py --onnx "$CIK/model.onnx" --cikti "$CIK/kart/model.onnx" \
+                       --cpu-katman "$CPU_KATMAN"
+# Dönüştürülmüş modelde 1'den fazla kalibrasyon karesi 11_00_06_00 derleyicisini çökertiyor (segfault)
+KAL="--kalibrasyon ${KALIBRASYON:-1} --iterasyon ${ITERASYON:-3}"
+KART_CPU=$(cat "$CIK/kart/cpu_katman.txt")
+adim 06_tidl_8bit  tidl_py tidl_derle.py --onnx "$CIK/kart/model.onnx" --veri "$VERI" --cikti "$CIK/kart/tidl_8bit" \
+                       --bit 8 $KAL --cpu-katman "$KART_CPU"
+adim 07_tidl_16bit tidl_py tidl_derle.py --onnx "$CIK/kart/model.onnx" --veri "$VERI" --cikti "$CIK/kart/tidl_16bit" \
+                       --bit 16 $KAL --cpu-katman "$KART_CPU"
 
 # Özet
 egitim_py - "$CIK" >"$G/ozet.json" <<'EOF'
@@ -105,8 +112,8 @@ from pathlib import Path
 c = Path(sys.argv[1])
 oku = lambda p: json.loads(p.read_text()) if p.exists() else None
 print(json.dumps({'fp32': oku(c / 'metrikler_fp32.json'),
-                  'tidl_8bit': oku(c / 'tidl_8bit' / 'metrikler.json'),
-                  'tidl_16bit': oku(c / 'tidl_16bit' / 'metrikler.json')}, indent=2, ensure_ascii=False))
+                  'tidl_8bit': oku(c / 'kart' / 'tidl_8bit' / 'metrikler.json'),
+                  'tidl_16bit': oku(c / 'kart' / 'tidl_16bit' / 'metrikler.json')}, indent=2, ensure_ascii=False))
 EOF
 not_ "HEPSI BITTI"
 touch "$G/BITTI"

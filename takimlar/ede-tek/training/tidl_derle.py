@@ -52,6 +52,8 @@ def derle(a, araclar):
         'advanced_options:output_feature_16bit_names_list': a.karma,
         'advanced_options:params_16bit_names_list': a.karma_param,
         'advanced_options:add_data_convert_ops': 3,
+        # Kartın C7x yazılımı 11_00_00_00; araçlar 11_00_06_00 (destek ekibinin önerisi)
+        'advanced_options:c7x_firmware_version': a.c7x_surum,
     }
     if a.cpu_katman:
         secenek['deny_list:layer_name'] = a.cpu_katman
@@ -147,8 +149,10 @@ def main():
     p.add_argument('--karma', default='', help='16 bit tutulacak katman çıktı adları (virgülle)')
     p.add_argument('--karma-param', default='', help='16 bit tutulacak parametreli katman adları')
     p.add_argument('--cpu-katman', default='', help='hızlandırıcıya verilmeyecek düğüm adları (virgülle; deny_list)')
-    p.add_argument('--kalibrasyon', type=int, default=20)
+    p.add_argument('--kalibrasyon', type=int, default=20,
+                   help='kart_uyumlu.py çıktısında 1 olmalı (fazlasında 11_00_06_00 derleyicisi çöküyor)')
     p.add_argument('--iterasyon', type=int, default=5)
+    p.add_argument('--c7x-surum', default='11_00_00_00', help='kartın C7x yazılım sürümü')
     p.add_argument('--sinir', type=int, default=0, help='testte en fazla bu kadar örnek (0 = hepsi)')
     p.add_argument('--yalniz-test', action='store_true')
     p.add_argument('--paralel', type=int, default=6, help='ölçümde paralel süreç sayısı (PC öykünmesi)')

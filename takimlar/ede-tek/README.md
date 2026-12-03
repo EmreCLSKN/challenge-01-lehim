@@ -54,8 +54,8 @@ sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py --kaynak /dev/vi
 - **Mimari:** EfficientAD-S (öğretmen–öğrenci + otokodlayıcı), giriş 256×256 RGB, çıkış 56×56 anomali
   haritası (256×256'ya büyütülür); görüntü skoru haritanın en büyük değeri. Otokodlayıcı TIDL için
   yeniden tasarlandı (aşağıda). Üç dal ve skor normalizasyonu tek bir ONNX grafiğinde birleştirildi.
-- **Model biçimi:** ONNX (opset 11) + TIDL 11.00.06 ile derlenmiş 8 bit alt grafik.
-- **Model dosyaları:** `model/model.onnx` (31 MB) ve `model/tidl_8bit/` (derlenmiş TIDL dosyaları, 9.4 MB).
+- **Model biçimi:** ONNX (opset 11) + TIDL 11.00.06 ile derlenmiş 8 bit alt grafikler (C7x yazılımı 11.00.00).
+- **Model dosyaları:** `model/model.onnx` (44 MB) ve `model/tidl_8bit/` (derlenmiş TIDL dosyaları, 15 MB).
 - **Görev türü:** denetimsiz görsel anomali tespiti ve segmentasyonu.
 - **Başarım metriği ve gerekçesi:** ana metrik **görüntü düzeyinde AUROC** (kart hatalı mı?), ek metrik
   **piksel düzeyinde AUROC** (hata nerede?). AUROC eşikten bağımsızdır: denetimsiz modelde eşik üretim
@@ -77,10 +77,12 @@ sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py --kaynak /dev/vi
 - **Hızlandırıcıya derleme:** TI edgeai-tidl-tools 11_00_06_00 (AM67A) ile PC'de
   (`training/tidl_derle.py`): 8 bit, eğitim kümesinden 10 sağlam kare × 3 iterasyon kalibrasyon.
   Derlenmiş dosyalar `model/tidl_8bit/` altında; kartta onnxruntime'ın TIDL sağlayıcısıyla yüklenir.
-- **Hızlandırıcıda / CPU'da çalışan kısım:** 59 düğümün **54'ü C7x/MMA'da** tek alt grafik olarak
-  (öğretmen, öğrenci ve otokodlayıcının tüm evrişim, ReLU, havuzlama ve büyütme katmanları);
-  **5'i Arm CPU'da**: üç haritanın birleştirilmesi (Concat), normalizasyon (Add, Add, Mul) ve 1×1
-  toplayıcı evrişim. Ön işleme ve haritanın 256×256'ya büyütülmesi de Arm'da (numpy).
+- **Hızlandırıcıda / CPU'da çalışan kısım:** 61 düğümün **51'i C7x/MMA'da**, 3 alt grafik olarak
+  (öğretmen, öğrenci ve otokodlayıcının evrişim, ReLU, havuzlama ve büyütme katmanları);
+  **10'u Arm CPU'da**: üç haritanın birleştirilmesi (Concat), normalizasyon (Add, Add, Mul), 1×1
+  toplayıcı evrişim, otokodlayıcının 8×8 darboğaz evrişimi (8×8 girişte tek çıkış, hafif) ve öğretmen ile
+  öğrencinin son evrişimlerinden sonraki 4 kırpma (Slice). Ön işleme ve haritanın 256×256'ya
+  büyütülmesi de Arm'da (numpy).
 - **Hazır model kullanıldıysa:** yalnızca öğretmen ağı: EfficientAD-S'in ImageNet üzerinde damıtılmış
   öğretmen ağırlıkları (`teacher_small.pth`, [nelson1425/EfficientAD](https://github.com/nelson1425/EfficientAD), Apache-2.0).
 
@@ -97,26 +99,56 @@ bitte görüntü AUROC'u **0.5'e** (rastgele tahmin) düştü. Katman katman kar
    skorlara göre ayarlanıyor; her hatalı görüntünün skoru aynı değerde (~0.13) kesiliyor ve görüntüler
    ayırt edilemiyordu. Skor katmanları (5 hafif eleman bazlı düğüm) Arm'a alındı; ağın gövdesi C7x'te kaldı.
 
-Bu iki düzeltmeyle 8 bit TIDL, FP32 ile aynı başarıma ulaştı (aşağıda). Karma hassasiyet ve
+Bu iki düzeltmeyle 8 bit TIDL, PC öykünmesinde FP32 ile aynı başarıma ulaştı. Karma hassasiyet ve
 nicemleme farkındalıklı eğitim (QAT) bu nedenle gerekmedi.
+
+### Kartta doğrulama: öykünme ile kart arasındaki fark
+
+PC öykünmesinde 0.994 veren aynı derlenmiş dosyalar kartta görüntü AUROC **0.15** verdi. TIDL
+seçeneklerini (C7x yazılım sürümü, 8/16 bit) değiştirmek sonucu düzeltmedi. Katman katman karşılaştırma
+ve tek katmanlı mikro modellerle kartta ölçülen kural:
+
+- Kartın TIDL çalışma zamanı (C7x yazılımı 11_00_00_00) **adım 1** evrişimleri yalnızca **tek boyutlu
+  çekirdekte ve dolgu 0 ya da (k-1)/2** iken doğru hesaplıyor (1×1, 3×3 p0/p1, 5×5 p0/p2, 7×7 p3 doğru).
+- 2×2, 4×4, 6×6, 8×8 adım 1 ile 5×5 p1, 3×3 p2 yanlış. Adım 2 çift çekirdekler (2×2, 4×4 p1) doğru.
+- PC öykünmesi bu hatayı göstermiyor.
+
+EfficientAD-S'in öğretmen ve öğrencisi dolgusuz 4×4 evrişimler kullanır. `training/kart_uyumlu.py`
+bunları ağırlıkları değiştirmeden eşdeğer 5×5'lere çevirir:
+
+1. 4×4 ağırlık 5×5'in sol-üst köşesine konur, kalan satır/sütun sıfırdır.
+2. Dalın son evrişimi dolgu 2 ve ardından kırpma ile hesaplanır.
+3. Otokodlayıcının 8×8 darboğazı ve kırpmalar Arm'da kalır.
+
+Dönüştürülmüş model CPU'da özgünüyle **birebir** aynı sonucu verir (fark 0). Model yeniden
+eğitilmedi; yalnızca katmanların biçimi değişti.
+
+Dönüştürülmüş modelde 1'den fazla kalibrasyon karesi 11_00_06_00 derleyicisini çökertti (segfault).
+Kalibrasyon 1 kare × 3 iterasyonla yapıldı; öykünmede başarım değişmedi.
 
 ## Sonuçlar
 
-`test-seti/` (200 görüntü) üzerinde. **Kart üzerindeki ölçüm henüz yapılmadı**; aşağıdaki doğruluk
-sonuçları PC'deki TIDL öykünmesinden (aynı derlenmiş dosyalar, bit düzeyinde aynı hesap), FPS ve
-gecikme kartta `olcum/calistir.py` ile ölçülüp eklenecek.
+`test-seti/` (200 görüntü) üzerinde. Kart sütunu T3-GEM-O1'de jüri akışıyla (`olcum/calistir.py`,
+internetsiz, repodaki `model/` ile) ölçüldü (3 Aralık 2026). Öykünme sütunu dönüşüm öncesi derlemeden.
 
-| | FP32 (PC) | TIDL 16 bit (öykünme) | **TIDL 8 bit (öykünme)** |
+| | FP32 (PC) | TIDL 8 bit (PC öykünmesi) | **TIDL 8 bit (kart, C7x)** |
 |---|---|---|---|
-| Görüntü AUROC | 0.9934 | 0.9933 | **0.9938** |
-| Piksel AUROC | 0.9987 | 0.9987 | **0.9986** |
-| FPS (kart) | — | — | ölçülecek |
-| Gecikme ortalama / p95 (ms, kart) | — | — | ölçülecek |
+| Görüntü AUROC | 0.9934 | 0.9938 | **0.9936** |
+| Piksel AUROC | 0.9987 | 0.9986 | **0.9986** |
+| FPS (uçtan uca, kart) | — | — | **5.78** |
+| Gecikme ortalama / p95 (ms, kart) | — | — | **173.1 / 179.8** |
+
+- Gecikme uçtan uca ölçüldü: görüntü okuma, ön işleme, model ve haritanın 256×256'ya büyütülmesi.
+  Yalnız model 159 ms (p95 164 ms).
+- Model yükleme 1.2 sn. Çıkarım sürecinin tepe belleği 392 MB; buna ek olarak TIDL paylaşımlı belleği
+  40 MB.
+- Aynı test seti kartta iki kez çalıştırıldı; 200 görüntü skoru birebir aynı çıktı.
 
 **Üretim hattı kararı (eşikli):** eşik hiçbir hatalı örnek görmeden, yalnızca 90 sağlam doğrulama
-görüntüsünün en büyük skoru olarak seçildi (0.301, `model/esik.json`, `training/esik_hesapla.py`).
-Bu eşikle TIDL 8 bit, test setindeki **100 hatalı kartın 100'ünü yakaladı** (kaçan hata 0); 100 sağlam
-karttan 5'inde yanlış alarm verdi. Doğruluk 0.975, hassasiyet 0.952, duyarlılık 1.000, F1 0.976.
+görüntüsünün en büyük skoru olarak seçildi (0.293, `model/esik.json`, `training/esik_hesapla.py`;
+teslim edilen derlenmiş dosyalarla hesaplandı). Bu eşikle kartta TIDL 8 bit, test setindeki **100 hatalı
+kartın 100'ünü yakaladı** (kaçan hata 0); 100 sağlam karttan 6'sında yanlış alarm verdi. Doğruluk 0.970,
+hassasiyet 0.943, duyarlılık 1.000, F1 0.971.
 Denetimde kaçan hata yanlış alarmdan pahalı olduğu için eşik bu yönde seçildi; yanlış alarm veren kart
 yalnızca ikinci bir göz kontrolüne gider.
 
@@ -124,7 +156,9 @@ yalnızca ikinci bir göz kontrolüne gider.
 skor katmanları Arm'da) kategoriye özel hiçbir ayar yapılmadan pcb2–4'e de uygulandı (`training/kategoriler.sh`).
 Her kategori kendi sağlam görüntüleriyle ayrı eğitildi (EfficientAD her ürün türü için ayrı model kullanır);
 ölçümler PC'deki TIDL öykünmesinde, her kategorinin resmî test bölümünde (200–201 görüntü). Teslim edilen
-model ve `test-seti/` pcb1'dir.
+model ve `test-seti/` pcb1'dir. Bu tablo kart uyumlu dönüşümden önceki derlemeyle elde edildi (54 C7x /
+5 CPU düğüm); dönüşüm CPU'da birebir eşdeğer olduğundan FP32 sütunları değişmez. pcb1'de 8 bit sonuç öykünmede
+0.9938, kartta 0.9936.
 
 | Kategori | FP32 görüntü AUROC | **TIDL 8 bit görüntü AUROC** | FP32 piksel AUROC | TIDL 8 bit piksel AUROC | C7x / CPU düğüm |
 |---|---|---|---|---|---|
