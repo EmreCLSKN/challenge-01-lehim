@@ -41,8 +41,13 @@ def haritayi_buyut(harita, boyut=BOYUT, dolgu=4):
 class AnomaliModeli:
     """model_dizini: model.onnx ve tidl_<bit>bit/ derlenmiş dosyalarını içeren klasör."""
 
-    def __init__(self, model_dizini, bit=8, hizlandirici=True):
+    def __init__(self, model_dizini, bit=8, hizlandirici=True, bekleyen_is_parcacigi_donmesin=False):
+        """bekleyen_is_parcacigi_donmesin: ORT'nin CPU iş parçacıkları iş beklerken çekirdeği meşgul etmesin
+        (canlı demoda kamera, çizim ve model aynı anda çalıştığı için; değerlendirmede kapalı)."""
         model_dizini = Path(model_dizini)
+        ayar = rt.SessionOptions()
+        if bekleyen_is_parcacigi_donmesin:
+            ayar.add_session_config_entry('session.intra_op.allow_spinning', '0')
         onnx_yolu = model_dizini / 'model.onnx'
         artifact = model_dizini / f'tidl_{bit}bit'
         self.hizlandirici = hizlandirici and 'TIDLExecutionProvider' in rt.get_available_providers()
@@ -54,9 +59,9 @@ class AnomaliModeli:
                 secenek['tidl_tools_path'] = os.environ['TIDL_TOOLS_PATH']
             self.oturum = rt.InferenceSession(str(onnx_yolu),
                                               providers=['TIDLExecutionProvider', 'CPUExecutionProvider'],
-                                              provider_options=[secenek, {}], sess_options=rt.SessionOptions())
+                                              provider_options=[secenek, {}], sess_options=ayar)
         else:
-            self.oturum = rt.InferenceSession(str(onnx_yolu), providers=['CPUExecutionProvider'])
+            self.oturum = rt.InferenceSession(str(onnx_yolu), providers=['CPUExecutionProvider'], sess_options=ayar)
         self.girdi_adi = self.oturum.get_inputs()[0].name
 
     def ham_harita(self, x):

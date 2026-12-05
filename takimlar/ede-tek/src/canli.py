@@ -6,6 +6,7 @@ Kaynaklar:
   --kaynak imx219          kartta CSI kamera (IMX219, TI ISP ile)
   --kaynak /dev/video2     kartta USB (UVC) kamera, GStreamer ile
   --kaynak 0               PC'de ya da kartta OpenCV kamera numarası
+  --kaynak http://<telefon-ip>:8080/video   aynı ağdaki telefonun MJPEG akışı (ör. IP Webcam uygulaması)
   --kaynak demo.mp4        video dosyası (döngüde)
   --kaynak klasor/         görüntü klasörü (döngüde; ör. test-seti/goruntuler)
 
@@ -18,9 +19,11 @@ Kamera ardışık düzenleri t3gemstone/examples (Apache-2.0) örneğindekilerle
 """
 import argparse
 import json
+import signal
 import sys
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -52,6 +55,20 @@ class Kaynak:
     def __init__(self, tanim, fps=15):
         self.kare, self.kilit, self.calisiyor = None, threading.Lock(), True
         self.dosyalar, self.aralik = None, 1.0 / fps
+        self.jpeg, self.cozulen, self.url = None, None, None
+        if tanim.startswith(('http://', 'https://')):
+            # MJPEG akışı: okuyucu yalnızca son JPEG'i tutar, çözme oku() istendiğinde yapılır. OpenCV ile
+            # okumak her kareyi (telefonda 30 FPS) çözdüğü için kartta bir çekirdeği boşuna meşgul ediyordu.
+            self.url, self.cap, self.dosya_mi = tanim, None, False
+            self.is_parcacigi = threading.Thread(target=self._oku_mjpeg, daemon=True)
+            self.is_parcacigi.start()
+            bitis = time.time() + 10
+            while self.jpeg is None and time.time() < bitis:
+                time.sleep(0.05)
+            if self.jpeg is None:
+                self.calisiyor = False
+                raise RuntimeError(f'kaynak açılamadı: {tanim}')
+            return
         yol = Path(tanim)
         if tanim == 'imx219':
             self.cap = cv2.VideoCapture(IMX219, cv2.CAP_GSTREAMER)
@@ -62,6 +79,8 @@ class Kaynak:
                     break
             else:                         # GStreamer'sız OpenCV (ör. PC)
                 self.cap = self._v4l2(cv2.VideoCapture(tanim, cv2.CAP_V4L2))
+        elif '://' in tanim:              # öteki ağ akışları (ör. rtsp://); Path '//'yi bozacağı için düz metin
+            self.cap = cv2.VideoCapture(tanim, cv2.CAP_FFMPEG)
         elif tanim.isdigit():
             self.cap = self._v4l2(cv2.VideoCapture(int(tanim)))
         elif yol.is_dir():
@@ -110,9 +129,37 @@ class Kaynak:
             if self.dosya_mi:
                 time.sleep(self.aralik)                  # dosyada gerçek zamanlı akış hızı
 
+    def _oku_mjpeg(self):
+        """multipart/x-mixed-replace akışından Content-Length'e göre JPEG'leri ayırır; koparsa yeniden bağlanır."""
+        while self.calisiyor:
+            try:
+                with urllib.request.urlopen(self.url, timeout=10) as yanit:
+                    while self.calisiyor:
+                        satir = yanit.readline()
+                        if not satir:
+                            break
+                        if satir.lower().startswith(b'content-length:'):
+                            uzunluk = int(satir.split(b':', 1)[1])
+                            while yanit.readline().strip():       # kalan başlıklar, boş satıra kadar
+                                pass
+                            veri = yanit.read(uzunluk)
+                            with self.kilit:
+                                self.jpeg = veri
+            except (OSError, ValueError):
+                time.sleep(1)
+
     def oku(self):
+        if self.url is not None:
+            with self.kilit:
+                jpeg = self.jpeg
+            if jpeg is not None and jpeg is not self.cozulen:
+                kare = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+                if kare is not None:
+                    self.kare, self.cozulen = kare, jpeg
+            return None if self.kare is None else self.kare.copy()
         with self.kilit:
             return None if self.kare is None else self.kare.copy()
+
 
 
 def bolgeyi_kirp(kare, bolge):
@@ -126,12 +173,12 @@ def bolgeyi_kirp(kare, bolge):
 
 def ciz(bolge_bgr, harita, skor, esik, sure_ms, hizlandirici, fps, boyut=512):
     """Bölge görüntüsünün üstüne ısı haritası, hata konturu ve bilgi şeridi."""
-    goruntu = cv2.resize(bolge_bgr, (boyut, boyut))
-    h = cv2.resize(harita, (boyut, boyut))
-    # yalnızca eşiğin yarısını aşan bölgeler renklenir; sağlam alan temiz kalır
-    agirlik = np.clip((h - 0.5 * esik) / esik, 0, 1)[..., None] * 0.6
-    renk = cv2.applyColorMap(np.clip(h / (2 * esik) * 255, 0, 255).astype(np.uint8), cv2.COLORMAP_JET)
-    goruntu = (goruntu * (1 - agirlik) + renk * agirlik).astype(np.uint8)
+    goruntu = cv2.resize(bolge_bgr, (boyut, boyut), interpolation=cv2.INTER_AREA)
+    h = cv2.resize(harita.astype(np.float32), (boyut, boyut))
+    # yalnızca eşiğin yarısını aşan bölgeler renklenir; sağlam alan temiz kalır (float32 + OpenCV: kartta hızlı)
+    agirlik = np.clip((h - np.float32(0.5 * esik)) * np.float32(0.6 / esik), 0, 0.6)
+    renk = cv2.applyColorMap(cv2.convertScaleAbs(h, alpha=255 / (2 * esik)), cv2.COLORMAP_JET)
+    goruntu = cv2.blendLinear(goruntu, renk, 1 - agirlik, agirlik)
     hatali = skor > esik
     if hatali:
         maske = (h > esik).astype(np.uint8)
@@ -140,10 +187,10 @@ def ciz(bolge_bgr, harita, skor, esik, sure_ms, hizlandirici, fps, boyut=512):
     serit = np.zeros((90, boyut, 3), np.uint8)
     renk_k = (0, 0, 255) if hatali else (0, 200, 0)
     cv2.putText(serit, 'HATALI' if hatali else 'SAGLAM', (12, 52), cv2.FONT_HERSHEY_SIMPLEX, 1.4, renk_k, 3)
-    cv2.putText(serit, f'skor {skor:.2f} / esik {esik:.2f}', (250, 32), cv2.FONT_HERSHEY_SIMPLEX, 0.6,
+    cv2.putText(serit, f'skor {skor:.2f} / esik {esik:.2f}', (215, 32), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
                 (255, 255, 255), 1)
     cv2.putText(serit, f'{"C7x TIDL 8 bit" if hizlandirici else "CPU"}  {sure_ms:.0f} ms  {fps:.1f} FPS',
-                (250, 62), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
+                (215, 62), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
     # skorun eşiğe göre çubuğu
     oran = min(skor / (2 * esik), 1.0)
     cv2.rectangle(serit, (12, 72), (boyut - 12, 82), (60, 60, 60), -1)
@@ -194,6 +241,47 @@ class Yayin:
                 self.kosul.notify_all()
 
 
+class Cizici:
+    """Sonuç karesini çizip yayınlar (ve isteğe bağlı videoya yazar). Ayrı iş parçacığında çalışır; böylece
+    sıradaki kare çizim sürerken modele girer. Yetişemezse yalnızca en son sonuç çizilir."""
+
+    def __init__(self, yayin, esik, hizlandirici, kayit=None):
+        self.yayin, self.esik, self.hizlandirici, self.kayit = yayin, esik, hizlandirici, kayit
+        self.is_, self.kosul, self.calisiyor, self.yazici = None, threading.Condition(), True, None
+        self.is_parcacigi = threading.Thread(target=self._calis, daemon=True)
+        self.is_parcacigi.start()
+
+    def ver(self, bolge_bgr, harita, sure_ms, fps):
+        with self.kosul:
+            self.is_ = (bolge_bgr, harita, sure_ms, fps)
+            self.kosul.notify()
+
+    def _calis(self):
+        while True:
+            with self.kosul:
+                while self.is_ is None and self.calisiyor:
+                    self.kosul.wait()
+                if self.is_ is None:
+                    return
+                bolge_bgr, harita, sure_ms, fps = self.is_
+                self.is_ = None
+            cikti = ciz(bolge_bgr, harita, float(harita.max()), self.esik, sure_ms, self.hizlandirici, fps)
+            self.yayin.gonder(cikti)
+            if self.kayit:
+                if self.yazici is None:
+                    self.yazici = cv2.VideoWriter(str(self.kayit), cv2.VideoWriter_fourcc(*'mp4v'), 10,
+                                                  (cikti.shape[1], cikti.shape[0]))
+                self.yazici.write(cikti)
+
+    def durdur(self):
+        with self.kosul:
+            self.calisiyor = False
+            self.kosul.notify()
+        self.is_parcacigi.join(timeout=5)
+        if self.yazici is not None:
+            self.yazici.release()
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--kaynak', default='imx219')
@@ -209,13 +297,19 @@ def main():
 
     esik = a.esik if a.esik is not None else json.loads((a.model / 'esik.json').read_text())['esik']
     bolge = tuple(int(v) for v in a.bolge.split(',')) if a.bolge else None
-    model = AnomaliModeli(a.model, bit=a.bit, hizlandirici=not a.cpu)
+    model = AnomaliModeli(a.model, bit=a.bit, hizlandirici=not a.cpu, bekleyen_is_parcacigi_donmesin=True)
     kaynak = Kaynak(a.kaynak)
     yayin = Yayin(a.port)
     print(f'yayın: http://<bu-cihazın-ip>:{a.port}   eşik {esik:.3f}   hızlandırıcı {model.hizlandirici}',
           flush=True)
 
-    yazici, son, fps, bas = None, time.perf_counter(), 0.0, time.perf_counter()
+    # systemctl stop / kill SIGTERM gönderir; süreç TIDL kapatılmadan ölürse sonraki açılışta C7x takılabiliyor
+    def sonlandir(*_):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, sonlandir)
+
+    cizici = Cizici(yayin, esik, model.hizlandirici, a.kayit)
+    son, fps, bas = time.perf_counter(), 0.0, time.perf_counter()
     try:
         while not a.sure or time.perf_counter() - bas < a.sure:
             kare = kaynak.oku()
@@ -230,20 +324,13 @@ def main():
             simdi = time.perf_counter()
             fps = 0.9 * fps + 0.1 / max(simdi - son, 1e-6) if fps else 1 / max(simdi - son, 1e-6)
             son = simdi
-            cikti = ciz(bolge_bgr, harita, float(harita.max()), esik, sure_ms, model.hizlandirici, fps)
-            yayin.gonder(cikti)
-            if a.kayit:
-                if yazici is None:
-                    yazici = cv2.VideoWriter(str(a.kayit), cv2.VideoWriter_fourcc(*'mp4v'), 10,
-                                             (cikti.shape[1], cikti.shape[0]))
-                yazici.write(cikti)
+            cizici.ver(bolge_bgr, harita, sure_ms, fps)     # çizim ve JPEG ayrı iş parçacığında
     except KeyboardInterrupt:
         pass
     finally:
+        cizici.durdur()
         kaynak.durdur()
         yayin.sunucu.shutdown()
-        if yazici is not None:
-            yazici.release()
 
 
 if __name__ == '__main__':
