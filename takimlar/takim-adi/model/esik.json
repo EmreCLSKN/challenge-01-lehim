@@ -1,0 +1,5 @@
+{
+  "T": 1.0,
+  "esik": null,
+  "_not": "esik=null: 'emin değilim' reddi kapalı. Doğrulama setinde kalibre edip enerji eşiğini yazın (training/README.md)."
+}
