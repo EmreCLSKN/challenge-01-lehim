@@ -41,11 +41,12 @@ sudo python3 olcum/calistir.py --takim takim-adi
 
 ## Model
 
-- **Mimari:** MobileNetV2, giriş 224×224, 4 sınıf
-- **Model biçimi:** ONNX (`model/model.onnx`), TIDL int8 PTQ ile derlenmiş eserler `model/artifacts/`
+- **Mimari:** MobileNetV2, giriş 224×224, 4 sınıf (planlanan; eğitim henüz yapılmadı)
+- **Model biçimi:** ONNX (`model/model.onnx`); TIDL int8 PTQ ile derlenecek eserler `model/artifacts/` altına konacak (TODO: henüz derlenmedi)
 - **Model dosyaları:** TODO: repoda mı, HuggingFace bağlantısı (`model/indir.txt`) mı
 - **Görev türü:** görüntü sınıflandırma (4 sınıf) + belirsizlik reddi
-- **Başarım metriği ve gerekçesi:** top-1 doğruluk (`dogruluk`). Sınıflar dengeli tutulduğu için doğruluk yeterince bilgilendiricidir; makro-F1, sınıf bazlı doğruluk, karışıklık matrisi, "emin değilim" oranı ve kabul edilenlerdeki doğruluk ek metrik olarak raporlanır. Karışıklık matrisi `ayrinti.json`'a ve ek metriklere yazılır.
+- **Başarım metriği ve gerekçesi:** top-1 doğruluk (`dogruluk`). Sınıf dağılımı dengeliyse doğruluk yeterince bilgilendiricidir (TODO: test setinde sınıf başına örnek sayısını yaz); makro-F1, sınıf bazlı doğruluk, karışıklık matrisi, "emin değilim" oranı ve kabul edilenlerdeki doğruluk ek metrik olarak raporlanır. Karışıklık matrisi `ayrinti.json`'a ve ek metriklere yazılır. Örneği olmayan sınıflar makro-F1 ortalamasına katılmaz; okunamayan görüntüler atlanır ve `okunamayan_goruntu` ile sayılır.
+- **Gecikme tanımı:** `gecikme_ort_ms` ve `gecikme_p95_ms` yalnızca `onnxruntime` `run()` çağrısının süresidir (önişleme ve görüntü okuma dahil değil; 5 ısınma çalıştırması ölçüme girmez); `fps = 1000 / gecikme_ort_ms`. Görüntü okuma + önişleme + çıkarımı kapsayan uçtan uca değerler `ek_metrikler` içinde `gecikme_uctan_uca_ort_ms`, `gecikme_uctan_uca_p95_ms` ve `fps_uctan_uca` olarak verilir. Karar katmanı süresi ölçülmez (ihmal edilebilir).
 - **Eğitim verisi:** TODO: kendi çektiğimiz ışık kutusu fotoğrafları (adet, nesne sayısı, kamera) ve TrashNet/TACO'dan alınan örnekler. Üçüncü taraf veriler yalnızca indirme betiğiyle alınır, repoya kopyalanmaz.
 - **Test verisi:** `test-seti/goruntuler/<sinif>/` (Test Seti Biçimleri'ndeki sınıflandırma düzeni, `siniflar.txt`). TODO: adet ve kaynak. Test seti kilitlidir; eğitim ve doğrulamada kullanılan nesnelerden ayrıdır.
 - **Eğitim süreci:** nesne-grubu bölme (`training/bolme.py`: aynı nesnenin fotoğrafları aynı bölmede, bölmeler arası yakın-kopya denetimi), ışık kutusunda standart çekim, ImageNet ön eğitimli ağırlıklarla ince ayar. TODO: ortam, süre, ayarlar.
@@ -85,7 +86,7 @@ Claude Code (Anthropic): repo iskeleti, değerlendirme ve bölme betiklerinin il
 - **Takım:** takim-adi (placeholder; takım adı belli olunca değişecek)
 - **Takım Kaptanı:** TODO: GitHub kullanıcı adı
 - **Üyeler (görev dağılımı):** otomasyon ve veri işleme / repo; matematik ve metrik; canlı demo; donanım ve saha; dokümantasyon. TODO: GitHub kullanıcı adları (kişisel veri kuralı nedeniyle ad soyad yazılmaz).
-- **Danışman:** var
+- **Danışman:** TODO: var mı, rolü (ad yazılmaz)
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
 - **Üçüncü taraf model, veri seti ve kütüphaneler:**
   - TrashNet (MIT): yalnızca indirme betiğiyle alınır, repoya kopyalanmaz.

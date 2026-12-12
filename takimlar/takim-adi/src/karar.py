@@ -24,6 +24,8 @@ def esik_yukle(yol) -> dict:
     yol = Path(yol)
     if yol.is_file():
         ayar.update(json.loads(yol.read_text(encoding="utf-8")))
+    if not float(ayar["T"]) > 0:
+        raise ValueError(f"esik.json: T pozitif olmalı, bulundu: {ayar['T']}")
     return ayar
 
 
