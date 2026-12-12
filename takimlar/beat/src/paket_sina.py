@@ -28,6 +28,7 @@ import numpy as np
 ISINMA = 5
 VARSAYILAN_TEKRAR = 50
 ZAMAN_ASIMI_SN = 600   # tek paket için (ilk yükleme kartta birkaç saniye sürebilir)
+YOGUN_ADAY = 3000      # kalabalık sahne sınaması: güven eşiğini geçen aday sayısı (gerçek kalabalık karelerde görülebilir)
 
 
 def tek_paket_olc(model_dizini: Path, goruntu: Path | None, tekrar: int) -> dict:
@@ -43,14 +44,18 @@ def tek_paket_olc(model_dizini: Path, goruntu: Path | None, tekrar: int) -> dict
     tensor, _, _ = tespitci.on_isle(kare)
     for _ in range(ISINMA):
         tespitci.tespit_et(kare)
-    uctan_uca, hizlandirici = [], []
+    uctan_uca, hizlandirici, on_isleme = [], [], []
     for _ in range(tekrar):
         baslangic = time.perf_counter()
         tespitler = tespitci.tespit_et(kare)
         uctan_uca.append((time.perf_counter() - baslangic) * 1000)
         baslangic = time.perf_counter()
-        tespitci.oturum.run(tespitci.cikis_adlari, {tespitci.giris_adi: tensor})
+        ciktilar = tespitci.oturum.run(tespitci.cikis_adlari, {tespitci.giris_adi: tensor})
         hizlandirici.append((time.perf_counter() - baslangic) * 1000)
+        baslangic = time.perf_counter()
+        tespitci.on_isle(kare)
+        on_isleme.append((time.perf_counter() - baslangic) * 1000)
+    son_isleme = yogun_son_isleme(tespitci, kare, ciktilar)
     return {
         "durum": "calisti",
         "derleme": tespitci.ayarlar.get("derleme", {}),
@@ -58,8 +63,44 @@ def tek_paket_olc(model_dizini: Path, goruntu: Path | None, tekrar: int) -> dict
         "uctan_uca_ort_ms": round(float(np.mean(uctan_uca)), 2),
         "uctan_uca_p95_ms": round(float(np.percentile(uctan_uca, 95)), 2),
         "yalniz_oturum_ort_ms": round(float(np.mean(hizlandirici)), 2),
+        "on_isleme_ort_ms": round(float(np.mean(on_isleme)), 2),
+        "son_isleme_ort_ms": round(float(np.mean(uctan_uca) - np.mean(hizlandirici) - np.mean(on_isleme)), 2),
+        "son_isleme_yogun_ms": son_isleme,
         "tespit_sayisi_guven_0_3": int((tespitler[:, 1] >= 0.3).sum()),
     }
+
+
+def yogun_son_isleme(tespitci, kare, ciktilar) -> float:
+    """Kalabalık sahnenin kötü durumu: YOGUN_ADAY hücrede güveni eşiğin üstüne çıkarılmış sahte çıktıyla kutu çözümü
+    + NMS süresi (ms, ön işleme dahil değil). Gerçek görüntüde aday azdır; ölçümü bozan bu kötü durumdur."""
+    rastgele = np.random.default_rng(0)
+    sahte = [np.array(cikti, dtype=np.float32, copy=True) for cikti in ciktilar]
+    sinif_kanali = 4 * tespitci.reg_max
+    hucreler = [(seviye, satir, sutun) for seviye, cikti in enumerate(sahte)
+                for satir in range(cikti.shape[2]) for sutun in range(cikti.shape[3])]
+    for cikti in sahte:
+        cikti[0, sinif_kanali:] = -20.0
+    for indis in rastgele.choice(len(hucreler), min(YOGUN_ADAY, len(hucreler)), replace=False):
+        seviye, satir, sutun = hucreler[indis]
+        sahte[seviye][0, sinif_kanali, satir, sutun] = rastgele.uniform(-5, 3)
+
+    class SabitOturum:
+        def run(self, adlar, girisler):
+            return sahte
+    gercek_oturum, tespitci.oturum = tespitci.oturum, SabitOturum()
+    try:
+        tespitci.tespit_et(kare)
+        sureler = []
+        for _ in range(5):
+            baslangic = time.perf_counter()
+            tespitci.tespit_et(kare)
+            sureler.append((time.perf_counter() - baslangic) * 1000)
+        baslangic = time.perf_counter()
+        tespitci.on_isle(kare)
+        on_isleme = (time.perf_counter() - baslangic) * 1000
+    finally:
+        tespitci.oturum = gercek_oturum
+    return round(float(np.median(sureler)) - on_isleme, 2)
 
 
 def main() -> int:
@@ -98,6 +139,9 @@ def main() -> int:
             print(f"  ÇALIŞTI | TIDL {derleme.get('tidl_araclari')} | {derleme.get('tensor_bit')} bit | "
                   f"uçtan uca {sonuc['uctan_uca_ort_ms']} ms (p95 {sonuc['uctan_uca_p95_ms']}) | "
                   f"yalnız oturum {sonuc['yalniz_oturum_ort_ms']} ms | yükleme {sonuc['yukleme_ms']} ms")
+            print(f"  döküm: ön işleme {sonuc['on_isleme_ort_ms']} ms + hızlandırıcı {sonuc['yalniz_oturum_ort_ms']} ms + "
+                  f"son işleme {sonuc['son_isleme_ort_ms']} ms | kalabalık sahnede ({YOGUN_ADAY} aday) son işleme "
+                  f"{sonuc['son_isleme_yogun_ms']} ms")
         else:
             print(f"  ÇALIŞMADI ({sonuc['durum']}): " + " | ".join(sonuc.get("son_satirlar", [])))
     if ayarlar.json:

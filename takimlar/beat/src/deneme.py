@@ -110,6 +110,8 @@ def main() -> int:
             satirlar.append(f"ÇALIŞTI   {paket.name}: TIDL {sonuc['derleme'].get('tidl_araclari')}, uçtan uca "
                             f"{sonuc['uctan_uca_ort_ms']} ms (p95 {sonuc['uctan_uca_p95_ms']}), yalnız oturum "
                             f"{sonuc['yalniz_oturum_ort_ms']} ms")
+            satirlar.append(f"          döküm: ön işleme {sonuc.get('on_isleme_ort_ms')} ms, son işleme "
+                            f"{sonuc.get('son_isleme_ort_ms')} ms, kalabalık sahnede son işleme {sonuc.get('son_isleme_yogun_ms')} ms")
         else:
             satirlar.append(f"ÇALIŞMADI {paket.name}: {sonuc.get('durum')} {' | '.join(sonuc.get('son_satirlar', []))[-300:]}")
     surumler = sorted({sonuclar[str(paket)]["derleme"].get("tidl_araclari") for paket in calisanlar})

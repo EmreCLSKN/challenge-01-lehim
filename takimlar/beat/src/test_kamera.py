@@ -64,6 +64,35 @@ class YayinTesti(unittest.TestCase):
         is_parcacigi.join(timeout=1.0)
         self.assertEqual((sonuc["jpeg"], sonuc["sira"]), (b"kare-1", 1))
 
+    def test_kare_bir_kez_kodlanir_istemciler_paylasir(self):
+        kodlamalar = []
+        yayin = Yayin(kodlayici=lambda kare: (kodlamalar.append(kare), f"jpeg-{kare}".encode())[1])
+        yayin.guncelle("k1")
+        self.assertEqual(yayin.bekle(0, 0.1), (b"jpeg-k1", 1))
+        self.assertEqual(yayin.bekle(0, 0.1), (b"jpeg-k1", 1))   # ikinci istemci: yeniden kodlanmaz
+        self.assertEqual(kodlamalar, ["k1"])
+        self.assertEqual(Yayin().bekle(0, 0.01), (b"", 0))         # henüz kare yok
+
+    def test_kaydedici_kareleri_sirayla_yazar(self):
+        import kamera
+        yazilan = []
+
+        class SahteYazici:
+            def write(self, kare): yazilan.append(int(kare[0, 0, 0]))
+            def release(self): yazilan.append("kapandı")
+
+        eski_yazici = kamera.cv2.VideoWriter
+        kamera.cv2.VideoWriter = lambda *argumanlar: SahteYazici()
+        try:
+            kaydedici = kamera.Kaydedici(Path("yok.mp4"), 15.0)
+            kaydedici.start()
+            for no in range(100):   # kuyruktan uzun: döngü beklemeli, kare atlanmamalı
+                kaydedici.ekle(np.full((4, 4, 3), no % 256, dtype=np.uint8))
+            kaydedici.bitir()
+        finally:
+            kamera.cv2.VideoWriter = eski_yazici
+        self.assertEqual(yazilan, list(range(100)) + ["kapandı"])
+
     def test_kapanirken_bekleyen_istemci_takilmaz(self):
         yayin = Yayin()
         baslangic = time.perf_counter()

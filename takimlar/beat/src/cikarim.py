@@ -36,6 +36,7 @@ BEYAZ_OLCUM_GUVENI = 0.001
 BEYAZ_NMS_IOU = 0.7
 BEYAZ_EN_COK_TESPIT = 300
 BEYAZ_EN_COK_ADAY = 30000                   # NMS öncesi üst sınır (yalnız aşırı durumda devreye girer)
+NMS_BLOGU = 256                             # NMS adayları bu büyüklükte bloklarla işlenir (hız; sonuç değişmez)
 SAGLAYICILAR = {
     "tidl": ["TIDLExecutionProvider", "CPUExecutionProvider"],
     "cpu": ["CPUExecutionProvider"],
@@ -105,40 +106,72 @@ class Tespitci:
 # Beyaz paketi
 # ---------------------------------------------------------------------------------------------------
 
-def beyaz_boyutlandir(goruntu: np.ndarray, genislik: int, yukseklik: int, dolgu: int) -> tuple[np.ndarray, float]:
+def beyaz_boyutlandir(goruntu: np.ndarray, genislik: int, yukseklik: int, dolgu: int,
+                      tuval: np.ndarray | None = None) -> tuple[np.ndarray, float]:
     """Beyaz eğitimindeki yerleşim: oran korunarak sığdır, sol üste koy, sağ/alt dolgu. (tuval, oran) döndürür.
-    Küçültmede INTER_AREA (Beyaz'ın resize'ı ile aynı; INTER_LINEAR küçük nesnelerde farklı piksel üretir)."""
+    Küçültmede INTER_AREA (Beyaz'ın resize'ı ile aynı; INTER_LINEAR daha hızlı ama farklı piksel üretir ve modelin
+    doğruluğu o girdiyle ölçülmedi). tuval verilirse her karede yeniden bellek ayrılmaz (kartta her ayırma pahalı)."""
     oran = min(genislik / goruntu.shape[1], yukseklik / goruntu.shape[0])
     yeni_g = max(1, int(round(goruntu.shape[1] * oran)))
     yeni_y = max(1, int(round(goruntu.shape[0] * oran)))
-    if (yeni_g, yeni_y) != goruntu.shape[1::-1]:
-        if cv2 is not None:
-            yontem = cv2.INTER_AREA if yeni_g < goruntu.shape[1] else cv2.INTER_LINEAR
-            goruntu = cv2.resize(goruntu, (yeni_g, yeni_y), interpolation=yontem)
-        else:  # pragma: no cover - ortama bağlı
-            from PIL import Image
-            goruntu = np.asarray(Image.fromarray(goruntu).resize((yeni_g, yeni_y), Image.BILINEAR))
-    tuval = np.full((yukseklik, genislik, 3), dolgu, dtype=np.uint8)
-    tuval[:yeni_y, :yeni_g] = goruntu
+    if tuval is None:
+        tuval = np.empty((yukseklik, genislik, 3), dtype=np.uint8)
+    if (yeni_g, yeni_y) == goruntu.shape[1::-1]:
+        tuval[:yeni_y, :yeni_g] = goruntu
+    elif cv2 is not None:
+        yontem = cv2.INTER_AREA if yeni_g < goruntu.shape[1] else cv2.INTER_LINEAR
+        if yeni_g == genislik:  # tam genişlik: satırlar bitişik, OpenCV doğrudan tuvale yazar (ara kopya yok)
+            cv2.resize(goruntu, (yeni_g, yeni_y), dst=tuval[:yeni_y], interpolation=yontem)
+        else:
+            tuval[:yeni_y, :yeni_g] = cv2.resize(goruntu, (yeni_g, yeni_y), interpolation=yontem)
+    else:  # pragma: no cover - ortama bağlı
+        from PIL import Image
+        tuval[:yeni_y, :yeni_g] = np.asarray(Image.fromarray(goruntu).resize((yeni_g, yeni_y), Image.BILINEAR))
+    tuval[yeni_y:] = dolgu          # yalnız dolgu bölgesi yazılır (önceki kareden kalan görüntü silinsin)
+    tuval[:yeni_y, yeni_g:] = dolgu
     return tuval, oran
 
 
-def nms(kutular: np.ndarray, guvenler: np.ndarray, iou_esigi: float, en_cok: int) -> np.ndarray:
-    """Klasik açgözlü NMS: en güvenli kutuyu al, onunla IoU'su eşiği aşanları at. Seçilen indisler (güvene göre)."""
+def nms(kutular: np.ndarray, guvenler: np.ndarray, iou_esigi: float, en_cok: int, blok: int = NMS_BLOGU) -> np.ndarray:
+    """Açgözlü NMS: en güvenli kutuyu al, onunla IoU'su eşiği aşanları at. Seçilen indisler (güven sırasıyla).
+
+    Klasik yazımda her tutulan kutu KALAN BÜTÜN adaylarla karşılaştırılır: kalabalık sahnede (0,001 eşiğinde binlerce
+    aday) bu, kartın CPU'sunda ağın kendisi kadar sürer. Burada adaylar güven sırasıyla bloklara bölünür:
+      1) bloğun adayları önce önceki bloklarda tutulan kutularla (en çok 300) tek matris işlemiyle elenir,
+      2) blok içinde kalanlar sırayla dolaşılır; her tutulan kutu yalnız kendi bloğunun geri kalanıyla karşılaştırılır.
+    Bir aday ancak kendisinden güvenli bir tutulan kutuyla IoU > eşik ise atılır; bu koşul iki yazımda da aynıdır ve
+    IoU her çift için aynı işlem sırasıyla hesaplanır: sonuç klasik yazımla BİREBİR aynıdır (test_cikarim.py sınar)."""
     sira = np.argsort(-guvenler, kind="stable")
-    alanlar = (kutular[:, 2] - kutular[:, 0]).clip(0) * (kutular[:, 3] - kutular[:, 1]).clip(0)
-    kalan = []
-    while sira.size and len(kalan) < en_cok:
-        ilk, digerleri = sira[0], sira[1:]
-        kalan.append(ilk)
-        x1 = np.maximum(kutular[ilk, 0], kutular[digerleri, 0])
-        y1 = np.maximum(kutular[ilk, 1], kutular[digerleri, 1])
-        x2 = np.minimum(kutular[ilk, 2], kutular[digerleri, 2])
-        y2 = np.minimum(kutular[ilk, 3], kutular[digerleri, 3])
-        kesisim = (x2 - x1).clip(0) * (y2 - y1).clip(0)
-        iou = kesisim / (alanlar[ilk] + alanlar[digerleri] - kesisim + 1e-9)
-        sira = digerleri[iou <= iou_esigi]
-    return np.asarray(kalan, dtype=np.int64)
+    sirali = kutular[sira]
+    sol, ust, sag, alt = (np.ascontiguousarray(sirali[:, kolon]) for kolon in range(4))
+    alanlar = np.maximum(sag - sol, 0) * np.maximum(alt - ust, 0)
+    tutulan: list[int] = []
+
+    def iou_hesapla(birinci, ikinci):
+        """birinci ve ikinci konum dizileri (yayınlanabilir şekillerde) arasındaki IoU."""
+        kesisim = (np.maximum(np.minimum(sag[birinci], sag[ikinci]) - np.maximum(sol[birinci], sol[ikinci]), 0)
+                   * np.maximum(np.minimum(alt[birinci], alt[ikinci]) - np.maximum(ust[birinci], ust[ikinci]), 0))
+        return kesisim / (alanlar[birinci] + alanlar[ikinci] - kesisim + 1e-9)
+
+    for blok_basi in range(0, len(sira), blok):
+        blok_sonu = min(blok_basi + blok, len(sira))
+        canli = np.ones(blok_sonu - blok_basi, dtype=bool)
+        if tutulan:  # 1) önceki bloklarda tutulanlarla eleme: (tutulan, blok) matrisi
+            canli &= (iou_hesapla(np.asarray(tutulan)[:, None], np.arange(blok_basi, blok_sonu)[None, :])
+                      <= iou_esigi).all(0)
+        konum = 0
+        while True:  # 2) blok içi: döngü yalnız TUTULAN kutu sayısı kadar döner (atılanlar argmax ile atlanır)
+            bakilacak = canli[konum:]
+            if not bakilacak.any():
+                break
+            secilen = konum + int(bakilacak.argmax())
+            tutulan.append(blok_basi + secilen)
+            if len(tutulan) >= en_cok:
+                return sira[np.asarray(tutulan, dtype=np.int64)]
+            geri_kalan = np.arange(blok_basi + secilen + 1, blok_sonu)
+            canli[secilen + 1:] &= iou_hesapla(blok_basi + secilen, geri_kalan) <= iou_esigi
+            konum = secilen + 1
+    return sira[np.asarray(tutulan, dtype=np.int64)]
 
 
 class BeyazTespitci(Tespitci):
@@ -165,6 +198,9 @@ class BeyazTespitci(Tespitci):
         self.sinif_eslesmesi, self.atilan_siniflar = self.siniflari_eslestir(sinif_adlari)
         self.sinif_sayisi = int(self.sinif_eslesmesi.max()) + 1
         self.izgara = self.izgara_hazirla()
+        # Her karede yeniden ayrılmayan ara bellekler (kartın CPU'sunda bellek ayırma ve sıfırlama ölçülür derecede pahalı)
+        self.tuval = np.empty((self.yukseklik, self.genislik, 3), dtype=np.uint8)
+        self.tensor = np.empty((1, 3, self.yukseklik, self.genislik), dtype=np.float32)
         self.oturum = oturum_ac(model_dizini / "model.onnx", model_dizini / "artifacts", saglayici)
         self.saglayici = saglayici
 
@@ -197,9 +233,11 @@ class BeyazTespitci(Tespitci):
         return np.concatenate(merkezler), np.concatenate(adimlar)
 
     def on_isle(self, goruntu_bgr: np.ndarray) -> tuple[np.ndarray, float, float]:
-        tuval, oran = beyaz_boyutlandir(goruntu_bgr, self.genislik, self.yukseklik, self.dolgu)
-        tensor = tuval.transpose(2, 0, 1)[None].astype(np.float32) / np.float32(255.0)
-        return tensor, oran, oran
+        tuval, oran = beyaz_boyutlandir(goruntu_bgr, self.genislik, self.yukseklik, self.dolgu, self.tuval)
+        # HWC uint8 -> CHW float32 /255 tek geçişte, hazır belleğe. dtype açıkça float32: numpy 1.x'te uint8 / float32
+        # sayı kuralı daha düşük duyarlılık seçebiliyor. Değerler astype(float32) / 255 ile bit bit aynı.
+        np.divide(tuval.transpose(2, 0, 1), np.float32(255.0), out=self.tensor[0], dtype=np.float32)
+        return self.tensor, oran, oran
 
     def kutulari_coz(self, ciktilar) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Ham çıktılar -> (xyxy kutular giriş pikselinde, güven, model sınıfı). Beyaz'ın decode_boxes'ının
@@ -246,10 +284,11 @@ class BeyazTespitci(Tespitci):
         kaydirma = 0.0 if self.sinif_bagimsiz_nms else siniflar.astype(np.float32)[:, None] * (float(kutular.max(initial=0)) + 1.0)
         kalan = nms(kutular + kaydirma, guvenler, BEYAZ_NMS_IOU, BEYAZ_EN_COK_TESPIT)
         kutular, guvenler, siniflar = kutular[kalan].astype(np.float64) / oran, guvenler[kalan], siniflar[kalan]
-        x1 = np.clip(kutular[:, 0], 0, genislik) / genislik
-        y1 = np.clip(kutular[:, 1], 0, yukseklik) / yukseklik
-        x2 = np.clip(kutular[:, 2], 0, genislik) / genislik
-        y2 = np.clip(kutular[:, 3], 0, yukseklik) / yukseklik
+        # np.clip yerine minimum/maksimum: aynı değerler, numpy'ın clip sarmalayıcısı küçük dizilerde belirgin yavaş
+        x1 = np.minimum(np.maximum(kutular[:, 0], 0), genislik) / genislik
+        y1 = np.minimum(np.maximum(kutular[:, 1], 0), yukseklik) / yukseklik
+        x2 = np.minimum(np.maximum(kutular[:, 2], 0), genislik) / genislik
+        y2 = np.minimum(np.maximum(kutular[:, 3], 0), yukseklik) / yukseklik
         test_sinifi = self.sinif_eslesmesi[siniflar].astype(np.float64)
         return np.stack([test_sinifi, guvenler.astype(np.float64), x1, y1, x2, y2], axis=1).reshape(-1, 6)
 

@@ -18,6 +18,7 @@ Uygulama internet gerektirmez. Ctrl+C ile durur.
 from __future__ import annotations
 
 import argparse
+import queue
 import sys
 import threading
 import time
@@ -35,6 +36,8 @@ VARSAYILAN_PORT = 8080
 VARSAYILAN_ADRES = "127.0.0.1"   # yalnız kartın kendisi; ağa açmak için --adres 0.0.0.0
 GOSTERIM_ESIGI = 0.3             # ekrana çizilecek en düşük güven (mAP ölçümünde eşik yoktur)
 JPEG_KALITESI = 80
+YAYIN_GENISLIGI = 960            # tarayıcı akışı bu genişliğe küçültülür (tespiti ve kaydı etkilemez; 0 = küçültme)
+KAYIT_KUYRUGU = 64               # kayıt iş parçacığı geride kalırsa en çok bu kadar kare bekler (sonra döngü bekler)
 RAPOR_ARALIGI_SN = 5.0           # konsola FPS/gecikme yazma aralığı
 ASCII_HARFLER = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
 RENKLER = [(0, 140, 255), (0, 220, 255), (80, 200, 80), (255, 120, 0), (200, 80, 200)]  # BGR, sınıf sırasıyla
@@ -45,24 +48,76 @@ img{max-width:100vw;max-height:92vh}</style></head>
 <body><p>BEAT - T3 Gemstone O1 canlı taşıt tespiti</p><img src="/akis" alt="canlı akış"></body></html>"""
 
 
-class Yayin:
-    """Son çizilmiş karenin JPEG'ini tutar; HTTP istemcileri yeni kare gelince uyandırılır."""
+def jpeg_kodlayici(genislik: int = YAYIN_GENISLIGI):
+    """Kareyi (gerekirse küçültüp) JPEG'e çeviren işlev. Kodlama tespit döngüsünde DEĞİL, akışı isteyen HTTP
+    iş parçacığında yapılır: 1920x1080 JPEG kartın CPU'sunda kare başına onlarca ms tutar ve izleyen yoksa hiç yapılmaz."""
+    def kodla(kare):
+        if genislik and kare.shape[1] > genislik:
+            kare = cv2.resize(kare, (genislik, int(round(kare.shape[0] * genislik / kare.shape[1]))),
+                              interpolation=cv2.INTER_AREA)
+        basarili, jpeg = cv2.imencode(".jpg", kare, [cv2.IMWRITE_JPEG_QUALITY, JPEG_KALITESI])
+        return jpeg.tobytes() if basarili else b""
+    return kodla
 
-    def __init__(self):
+
+class Yayin:
+    """Son çizilmiş kareyi tutar; HTTP istemcileri yeni kare gelince uyandırılır. Kare ilk isteyen istemci için bir
+    kez kodlanır, aynı kareyi isteyen diğer istemciler bu kodlamayı paylaşır."""
+
+    def __init__(self, kodlayici=None):
         self.kosul = threading.Condition()
-        self.jpeg = b""
-        self.sira = 0
+        self.kodlama_kilidi = threading.Lock()
+        self.kodlayici = kodlayici or (lambda kare: kare)
+        self.kare, self.sira = None, 0
+        self.kodlu, self.kodlu_sira = b"", -1
         self.kapaniyor = False
 
-    def guncelle(self, jpeg: bytes) -> None:
+    def guncelle(self, kare) -> None:
         with self.kosul:
-            self.jpeg, self.sira = jpeg, self.sira + 1
+            self.kare, self.sira = kare, self.sira + 1
             self.kosul.notify_all()
 
     def bekle(self, son_sira: int, zaman_asimi: float = 2.0) -> tuple[bytes, int]:
         with self.kosul:
             self.kosul.wait_for(lambda: self.sira != son_sira or self.kapaniyor, timeout=zaman_asimi)
-            return self.jpeg, self.sira
+            kare, sira = self.kare, self.sira
+        if kare is None:
+            return b"", sira
+        with self.kodlama_kilidi:  # tespit döngüsünü bekletmeden, kosul kilidinin DIŞINDA kodlanır
+            if self.kodlu_sira != sira:
+                self.kodlu, self.kodlu_sira = self.kodlayici(kare), sira
+            return self.kodlu, sira
+
+
+class Kaydedici(threading.Thread):
+    """Çizilmiş kareleri ayrı iş parçacığında .mp4'e yazar: video kodlama tespit döngüsünü yavaşlatmasın.
+    Kayıtta kare atlanmaz; kuyruk dolarsa döngü bekler (demo videosu eksiksiz olmalı)."""
+
+    def __init__(self, yol: Path, fps: float):
+        super().__init__(daemon=True)
+        self.yol, self.fps = yol, fps
+        self.kuyruk: queue.Queue = queue.Queue(maxsize=KAYIT_KUYRUGU)
+        self.yazici = None
+
+    def ekle(self, kare) -> None:
+        self.kuyruk.put(kare)
+
+    def run(self):
+        while True:
+            kare = self.kuyruk.get()
+            if kare is None:
+                break
+            if self.yazici is None:
+                self.yol.parent.mkdir(parents=True, exist_ok=True)
+                self.yazici = cv2.VideoWriter(str(self.yol), cv2.VideoWriter_fourcc(*"mp4v"), self.fps,
+                                              (kare.shape[1], kare.shape[0]))
+            self.yazici.write(kare)
+        if self.yazici is not None:
+            self.yazici.release()
+
+    def bitir(self) -> None:
+        self.kuyruk.put(None)
+        self.join()
 
 
 def istek_isleyici(yayin: Yayin):
@@ -180,6 +235,8 @@ def main() -> int:
     ayristirici.add_argument("--saglayici", choices=("tidl", "cpu"), default="tidl")
     ayristirici.add_argument("--adres", default=VARSAYILAN_ADRES, help="yayın adresi (ağa açmak için 0.0.0.0)")
     ayristirici.add_argument("--port", type=int, default=VARSAYILAN_PORT, help="0 = yayın yok")
+    ayristirici.add_argument("--yayin-genisligi", type=int, default=YAYIN_GENISLIGI,
+                             help="tarayıcı akışının genişliği (0 = özgün boyut; tespiti etkilemez)")
     ayristirici.add_argument("--kayit", type=Path, help="çizilmiş videonun kaydedileceği .mp4 dosyası")
     ayristirici.add_argument("--dongu", action="store_true", help="video dosyası bitince baştan başla")
     ayristirici.add_argument("--kare-sayisi", type=int, default=0, help="bu kadar kareden sonra dur (0 = sınırsız)")
@@ -196,7 +253,7 @@ def main() -> int:
     if okuyucu:
         okuyucu.start()
 
-    yayin, sunucu = Yayin(), None
+    yayin, sunucu = Yayin(jpeg_kodlayici(ayarlar.yayin_genisligi)), None
     if ayarlar.port:
         try:
             sunucu = ThreadingHTTPServer((ayarlar.adres, ayarlar.port), istek_isleyici(yayin))
@@ -210,7 +267,7 @@ def main() -> int:
         if ayarlar.adres not in ("127.0.0.1", "localhost"):
             print("UYARI: yayın ağa açık; aynı ağdaki herkes kamera görüntüsünü izleyebilir.", flush=True)
 
-    yazici, sira, islenen = None, 0, 0
+    kaydedici, sira, islenen = None, 0, 0
     sureler_ms: list[float] = []
     son_rapor = baslangic = time.perf_counter()
     try:
@@ -239,16 +296,12 @@ def main() -> int:
                      f"{islenen / gecen:.1f} FPS | {gorunen} tespit")
             cizili = ciz(kare, tespitler, sinif_adlari, bilgi)
             if ayarlar.kayit is not None:
-                if yazici is None:
-                    ayarlar.kayit.parent.mkdir(parents=True, exist_ok=True)
-                    fps = yakalayici.get(cv2.CAP_PROP_FPS) or 15.0
-                    yazici = cv2.VideoWriter(str(ayarlar.kayit), cv2.VideoWriter_fourcc(*"mp4v"), fps,
-                                             (cizili.shape[1], cizili.shape[0]))
-                yazici.write(cizili)
+                if kaydedici is None:
+                    kaydedici = Kaydedici(ayarlar.kayit, yakalayici.get(cv2.CAP_PROP_FPS) or 15.0)
+                    kaydedici.start()
+                kaydedici.ekle(cizili)
             if sunucu:
-                basarili, jpeg = cv2.imencode(".jpg", cizili, [cv2.IMWRITE_JPEG_QUALITY, JPEG_KALITESI])
-                if basarili:
-                    yayin.guncelle(jpeg.tobytes())
+                yayin.guncelle(cizili)
             if time.perf_counter() - son_rapor >= RAPOR_ARALIGI_SN:
                 son = sureler_ms[-100:]
                 print(f"{islenen} kare | {islenen / gecen:.1f} FPS | çıkarım ort {np.mean(son):.1f} ms, "
@@ -265,8 +318,8 @@ def main() -> int:
             yayin.kosul.notify_all()
         if sunucu:
             sunucu.shutdown()
-        if yazici is not None:
-            yazici.release()
+        if kaydedici is not None:
+            kaydedici.bitir()  # kuyruktaki kareler yazılıp dosya kapanır
         yakalayici.release()
     if sureler_ms:
         print(f"Toplam {islenen} kare, çıkarım ort {np.mean(sureler_ms):.1f} ms, p95 {np.percentile(sureler_ms, 95):.1f} ms"

@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cikarim import BeyazTespitci, beyaz_boyutlandir, sinif_adi_sadele  # noqa: E402
+from cikarim import BeyazTespitci, beyaz_boyutlandir, nms, sinif_adi_sadele  # noqa: E402
 
 
 class SahteOturum:
@@ -63,6 +63,8 @@ def sahte_beyaz(ciktilar, sinif_adlari=("tasit",), model_siniflari=("Taşıt", "
     tespitci.sinif_eslesmesi, tespitci.atilan_siniflar = tespitci.siniflari_eslestir(
         None if sinif_adlari is None else list(sinif_adlari))
     tespitci.izgara = tespitci.izgara_hazirla()
+    tespitci.tuval = np.empty((GIRIS_Y, GIRIS_G, 3), dtype=np.uint8)
+    tespitci.tensor = np.empty((1, 3, GIRIS_Y, GIRIS_G), dtype=np.float32)
     tespitci.oturum = SahteOturum(*ciktilar[:2])
     tespitci.oturum.run = lambda adlar, girisler: (setattr(tespitci.oturum, "son_giris", girisler), ciktilar)[1]
     return tespitci
@@ -151,6 +153,64 @@ class BeyazKutuCozumuTesti(unittest.TestCase):
         ciktilar = bos_ciktilar(sinif_sayisi=3)   # model 3 sınıflı, bilgi dosyası 2 sınıf diyor
         with self.assertRaises(ValueError):
             sahte_beyaz(ciktilar).tespit_et(np.zeros((GIRIS_Y, GIRIS_G, 3), dtype=np.uint8))
+
+
+def klasik_nms(kutular, guvenler, iou_esigi, en_cok):
+    """Hızlandırılmadan önceki NMS (referans): her tutulan kutu kalan bütün adaylarla karşılaştırılır."""
+    sira = np.argsort(-guvenler, kind="stable")
+    alanlar = (kutular[:, 2] - kutular[:, 0]).clip(0) * (kutular[:, 3] - kutular[:, 1]).clip(0)
+    kalan = []
+    while sira.size and len(kalan) < en_cok:
+        ilk, digerleri = sira[0], sira[1:]
+        kalan.append(ilk)
+        x1 = np.maximum(kutular[ilk, 0], kutular[digerleri, 0])
+        y1 = np.maximum(kutular[ilk, 1], kutular[digerleri, 1])
+        x2 = np.minimum(kutular[ilk, 2], kutular[digerleri, 2])
+        y2 = np.minimum(kutular[ilk, 3], kutular[digerleri, 3])
+        kesisim = (x2 - x1).clip(0) * (y2 - y1).clip(0)
+        iou = kesisim / (alanlar[ilk] + alanlar[digerleri] - kesisim + 1e-9)
+        sira = digerleri[iou <= iou_esigi]
+    return np.asarray(kalan, dtype=np.int64)
+
+
+class HizlandirmaEsdegerlikTesti(unittest.TestCase):
+    """Kart için yapılan hızlandırmalar sonucu DEĞİŞTİRMEMELİ: eski yazımla bit bit aynı çıktı."""
+
+    def test_blok_nms_klasik_ile_ayni(self):
+        rastgele = np.random.default_rng(7)
+        for deneme in range(60):
+            aday = int(rastgele.choice([0, 1, 5, 50, 300, 1000, 3000]))
+            merkez = rastgele.uniform(0, 640, (aday, 2)).astype(np.float32)
+            if deneme % 3 == 0:  # kalabalık: adaylar birkaç nesnenin çevresine yığılmış (gerçek çıktı gibi)
+                merkez = (rastgele.uniform(0, 640, (8, 2))[rastgele.integers(0, 8, aday)]
+                          + rastgele.normal(0, 4, (aday, 2))).astype(np.float32)
+            boy = rastgele.uniform(2, 120, (aday, 2)).astype(np.float32)
+            kutular = np.concatenate([merkez - boy / 2, merkez + boy / 2], 1)
+            guvenler = rastgele.uniform(0.001, 1, aday).astype(np.float32)
+            if deneme % 4 == 0 and aday:  # eşit güvenler: sıralama kararlılığı da aynı olmalı
+                guvenler = np.round(guvenler, 1)
+            for esik, en_cok in ((0.7, 300), (0.45, 50), (0.0, 300)):
+                beklenen = klasik_nms(kutular, guvenler, esik, en_cok)
+                for blok in (1, 7, 256):
+                    sonuc = nms(kutular, guvenler, esik, en_cok, blok)
+                    self.assertTrue(np.array_equal(sonuc, beklenen), f"deneme {deneme}, aday {aday}, eşik {esik}, blok {blok}")
+
+    def test_on_isleme_tensoru_eski_yolla_bit_bit_ayni(self):
+        rastgele = np.random.default_rng(3)
+        tespitci = sahte_beyaz(bos_ciktilar())
+        for yukseklik, genislik in ((96, 160), (32, 64), (50, 333), (64, 20)):
+            goruntu = rastgele.integers(0, 256, (yukseklik, genislik, 3), dtype=np.uint8)
+            tuval, _ = beyaz_boyutlandir(goruntu, GIRIS_G, GIRIS_Y, 114)
+            beklenen = tuval.transpose(2, 0, 1)[None].astype(np.float32) / np.float32(255.0)
+            tensor, _, _ = tespitci.on_isle(goruntu)
+            self.assertTrue(np.array_equal(tensor, beklenen))
+
+    def test_hazir_tuvalde_onceki_kare_kalmaz(self):
+        tuval = np.empty((GIRIS_Y, GIRIS_G, 3), dtype=np.uint8)
+        beyaz_boyutlandir(np.full((32, 64, 3), 200, np.uint8), GIRIS_G, GIRIS_Y, 114, tuval)   # tuvali doldurur
+        beyaz_boyutlandir(np.full((64, 32, 3), 50, np.uint8), GIRIS_G, GIRIS_Y, 114, tuval)    # dar görüntü: 16x32
+        self.assertTrue((tuval[:, :16] == 50).all())
+        self.assertTrue((tuval[:, 16:] == 114).all())
 
 
 if __name__ == "__main__":

@@ -30,6 +30,24 @@ Akışı denemek için ilk deneme modeli kullanıldı: Beyaz-m, 2 sınıf, 30000
   - Güvenler 8 bit niceleme yüzünden biraz farklı (ör. 0,57 → 0,68).
 - **Kamera uygulaması:** `src/kamera.py` video dosyasından kutulu kayıt üretti.
 
+## Kart için hızlandırma (12 Aralık 2026)
+
+Kartta ağ C7x'te çalışırken ön ve son işleme ARM Cortex-A53'te Python/numpy ile yapılır; bu çekirdekler bilgisayardan birkaç kat yavaştır. Bilgisayarda tek çekirdekle ölçülen paylar (1920×1080 kare, 640×384 giriş):
+
+- **Ön işleme:** ~3,5 ms. Payın çoğu INTER_AREA ile küçültme (~2 ms), float'a çevirme ~1 ms.
+- **Kutu çözümü:** ~0,5 ms.
+- **NMS:** birkaç aday varken ~1 ms. Kalabalık sahnede (0,001 eşiğinde 3000-5000 aday) son işleme 30-43 ms'ye çıkıyordu; NMS bunun ~%85'iydi.
+
+Sonucu değiştirmeyen iyileştirmeler:
+
+- **NMS:** blok blok işleniyor; kalabalık sahnede 43 ms → 14 ms. 540 rastgele durumda klasik NMS ile birebir aynı sonuç (`test_cikarim.py`).
+- **Ön işleme:** hazır bellek ve tek geçişte float dönüşümü. Tensör bit bit aynı.
+- **Gerçek modelde denetim:** Beyaz'ın kendi tespitiyle 368/368 kutu, 0,000 piksel fark.
+
+Bilerek yapılmayan: INTER_AREA yerine INTER_LINEAR (~5 kat hızlı) eğitimdekinden farklı piksel üretir. Doğruluğa etkisi gerçek test setiyle ölçülmeden değiştirilmeyecek.
+
+Kartta gerçek paylar `src/paket_sina.py` (ve `deneme.py`) dökümünden okunacak. Ağ girişini uint8 yapıp /255'i modele katmak, ancak kart ölçümü float dönüşümünün belirgin pay aldığını gösterirse denenecek; bu, yeniden dışa aktarma ve derleme ister.
+
 ## Test setini ayırma kuralları
 
 Şartname md. 5, demo videosunda test verisinin modele avantaj sağlamadığının gösterilmesini ister. Bunun için:
