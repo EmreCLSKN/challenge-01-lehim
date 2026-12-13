@@ -41,6 +41,8 @@ import onisleme  # noqa: E402
 from canli_mantik import CanliKarar, KareKapisi, Oylama  # noqa: E402
 
 SINIR = b"kare"
+DUZ_METIN = "text/plain; charset=utf-8"
+BULUNAMADI = "bulunamadı".encode("utf-8")
 
 
 class Yayin:
@@ -157,14 +159,14 @@ def sunucu_olustur(host: str, port: int, yayin: Yayin, referans_iste: Callable[[
             elif yol == "/akis.mjpg":
                 self._akis()
             else:
-                self._gonder(404, "text/plain; charset=utf-8", "bulunamadı".encode("utf-8"))
+                self._gonder(404, DUZ_METIN, BULUNAMADI)
 
         def do_POST(self):
             if self.path.split("?", 1)[0] == "/referans":
                 referans_iste()
-                self._gonder(200, "text/plain; charset=utf-8", b"tamam")
+                self._gonder(200, DUZ_METIN, b"tamam")
             else:
-                self._gonder(404, "text/plain; charset=utf-8", "bulunamadı".encode("utf-8"))
+                self._gonder(404, DUZ_METIN, BULUNAMADI)
 
         def _akis(self):
             self.send_response(HTTPStatus.OK)
@@ -251,8 +253,9 @@ def main() -> int:
             if referans_istegi.is_set():
                 referans_istegi.clear()
                 ck.kapi.referans_al(gri)
-            durum = ck.isle(gri, lambda: oturum.run(
-                None, {girdi: onisleme.dizi_hazirla(cv2.cvtColor(kare, cv2.COLOR_BGR2RGB))})[0])
+            # Model yalnızca nesne sabitken, isle() içinde bu karede çağrılır.
+            durum = ck.isle(gri, lambda bgr=kare: oturum.run(
+                None, {girdi: onisleme.dizi_hazirla(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))})[0])
 
             simdi = time.perf_counter()
             anlik_fps = 1.0 / max(simdi - onceki_zaman, 1e-6)

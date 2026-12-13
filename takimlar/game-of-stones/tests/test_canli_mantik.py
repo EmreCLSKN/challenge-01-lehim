@@ -201,10 +201,12 @@ class CanliKararTesti(unittest.TestCase):
         self.assertGreaterEqual(durum["cikarim_ms"], 0.0)
 
     def test_model_cikisi_sinif_sayisiyla_uyusmazsa_hata(self):
-        ck, model = yeni_karar(), SayanModel(np.zeros(1000))
+        ck, model = yeni_karar(sabit_kare=3), SayanModel(np.zeros(1000))
+        for _ in range(3):  # nesne henüz sabit değil: model çağrılmaz
+            ck.isle(nesneli(), model)
+        self.assertEqual(model.cagri, 0)
         with self.assertRaises(ValueError):
-            for _ in range(10):
-                ck.isle(nesneli(), model)
+            ck.isle(nesneli(), model)  # ilk sabit kare: model çağrılır, çıktı 1000 değer
 
 
 if __name__ == "__main__":
