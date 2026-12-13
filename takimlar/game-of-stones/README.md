@@ -36,7 +36,7 @@ bash degerlendir.sh
 python3 src/canli.py --kamera 0
 
 # test-seti/ ile değerlendirme (repo kök dizininden; degerlendir.sh'ı çalıştırır)
-sudo python3 olcum/calistir.py --takim takim-adi
+sudo python3 olcum/calistir.py --takim game-of-stones
 ```
 
 ## Model
@@ -83,7 +83,7 @@ Claude Code (Anthropic): repo iskeleti, değerlendirme ve bölme betiklerinin il
 
 ## Takım ve lisans
 
-- **Takım:** takim-adi (placeholder; takım adı belli olunca değişecek)
+- **Takım:** game-of-stones (placeholder; takım adı belli olunca değişecek)
 - **Takım Kaptanı:** TODO: GitHub kullanıcı adı
 - **Üyeler (görev dağılımı):** otomasyon ve veri işleme / repo; matematik ve metrik; canlı demo; donanım ve saha; dokümantasyon. TODO: GitHub kullanıcı adları (kişisel veri kuralı nedeniyle ad soyad yazılmaz).
 - **Danışman:** TODO: var mı, rolü (ad yazılmaz)
