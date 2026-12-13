@@ -1,0 +1,121 @@
+{
+  "model": "SiMLPe2D",
+  "parametre_sayisi": 123106,
+  "onnx_dosya": "takimlar/azizvision/model/simlpe_2d.onnx",
+  "onnx_boyut_kb": 483.1,
+  "onnx_op_turleri": [
+    "Add",
+    "Conv",
+    "Relu"
+  ],
+  "train_pencere": 97364,
+  "val_pencere": 20928,
+  "epoch": 12,
+  "toplam_sure_sn": 447.7,
+  "en_iyi_val_metrikleri": {
+    "n_mpjpe_0.5s": 0.18436,
+    "taban_zero_vel_0.5s": 0.21267,
+    "n_mpjpe_1.0s": 0.24558,
+    "taban_zero_vel_1.0s": 0.28845,
+    "n_mpjpe_2.0s": 0.3067,
+    "taban_zero_vel_2.0s": 0.36993
+  },
+  "epoch_gecmisi": [
+    {
+      "epoch": 1,
+      "train_loss": 0.18113,
+      "val_n_mpjpe_0.5s": 0.1964,
+      "val_n_mpjpe_1.0s": 0.2602,
+      "val_n_mpjpe_2.0s": 0.3246,
+      "sure_sn": 38.6
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.17164,
+      "val_n_mpjpe_0.5s": 0.1921,
+      "val_n_mpjpe_1.0s": 0.254,
+      "val_n_mpjpe_2.0s": 0.3167,
+      "sure_sn": 38.8
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.16728,
+      "val_n_mpjpe_0.5s": 0.1901,
+      "val_n_mpjpe_1.0s": 0.2518,
+      "val_n_mpjpe_2.0s": 0.3151,
+      "sure_sn": 38.6
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.16441,
+      "val_n_mpjpe_0.5s": 0.1897,
+      "val_n_mpjpe_1.0s": 0.2512,
+      "val_n_mpjpe_2.0s": 0.3125,
+      "sure_sn": 36.3
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.16224,
+      "val_n_mpjpe_0.5s": 0.1884,
+      "val_n_mpjpe_1.0s": 0.2495,
+      "val_n_mpjpe_2.0s": 0.3113,
+      "sure_sn": 37.2
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.16013,
+      "val_n_mpjpe_0.5s": 0.1869,
+      "val_n_mpjpe_1.0s": 0.248,
+      "val_n_mpjpe_2.0s": 0.3081,
+      "sure_sn": 37.8
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.15825,
+      "val_n_mpjpe_0.5s": 0.1863,
+      "val_n_mpjpe_1.0s": 0.248,
+      "val_n_mpjpe_2.0s": 0.3099,
+      "sure_sn": 39.6
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.15656,
+      "val_n_mpjpe_0.5s": 0.1856,
+      "val_n_mpjpe_1.0s": 0.2469,
+      "val_n_mpjpe_2.0s": 0.3078,
+      "sure_sn": 35.6
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.1549,
+      "val_n_mpjpe_0.5s": 0.1851,
+      "val_n_mpjpe_1.0s": 0.247,
+      "val_n_mpjpe_2.0s": 0.3082,
+      "sure_sn": 32.5
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.15346,
+      "val_n_mpjpe_0.5s": 0.1848,
+      "val_n_mpjpe_1.0s": 0.2465,
+      "val_n_mpjpe_2.0s": 0.3081,
+      "sure_sn": 32.2
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.15252,
+      "val_n_mpjpe_0.5s": 0.1844,
+      "val_n_mpjpe_1.0s": 0.2456,
+      "val_n_mpjpe_2.0s": 0.3067,
+      "sure_sn": 35.7
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.15182,
+      "val_n_mpjpe_0.5s": 0.1844,
+      "val_n_mpjpe_1.0s": 0.246,
+      "val_n_mpjpe_2.0s": 0.3073,
+      "sure_sn": 37.8
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "ad": "AzizVision Kontrollu Sokak/Yaya Gecidi Test Seti (Sentetik Baslangic)",
+  "fps": 20.0,
+  "ufuklar_s": [
+    0.5,
+    1.0,
+    2.0
+  ],
+  "serit_poligonlari": [
+    [
+      [
+        40.0,
+        210.0
+      ],
+      [
+        600.0,
+        210.0
+      ],
+      [
+        600.0,
+        325.0
+      ],
+      [
+        40.0,
+        325.0
+      ]
+    ]
+  ],
+  "dizi_sayisi": 5,
+  "toplam_kare": 400,
+  "gizlilik": "Sifir kisisel veri — tamamen sentetik geometrik sahneler; gercek yetiskin gonullu saha cekimi ile ayni semada degistirilebilir."
+}

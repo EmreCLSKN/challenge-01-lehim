@@ -1,0 +1,166 @@
+"""Coklu yaya ve arac takipci (IoU eslestirme + T=20 kayan pencere tamponu)."""
+
+from __future__ import annotations
+
+from collections import deque
+from dataclasses import dataclass, field
+from typing import Deque, Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+
+from ongoru import SingerKalman2D
+
+
+def kutu_iou(a: Tuple[float, float, float, float], b: Tuple[float, float, float, float]) -> float:
+    ix1 = max(a[0], b[0])
+    iy1 = max(a[1], b[1])
+    ix2 = min(a[2], b[2])
+    iy2 = min(a[3], b[3])
+    iw = max(0.0, ix2 - ix1)
+    ih = max(0.0, iy2 - iy1)
+    kes = iw * ih
+    if kes <= 0.0:
+        return 0.0
+    aa = max(0.0, a[2] - a[0]) * max(0.0, a[3] - a[1])
+    ab = max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1])
+    return kes / max(aa + ab - kes, 1e-6)
+
+
+@dataclass
+class YayaIzi:
+    iz_id: int
+    son_bbox: Tuple[float, float, float, float]
+    son_gorulme: int
+    pencere_uzunlugu: int = 20
+    poz_tampon: Deque[np.ndarray] = field(default_factory=lambda: deque(maxlen=20))
+    guven_tampon: Deque[np.ndarray] = field(default_factory=lambda: deque(maxlen=20))
+    kok_filtre: SingerKalman2D = field(default_factory=lambda: SingerKalman2D(alpha=2.0))
+
+    def __post_init__(self) -> None:
+        self.poz_tampon = deque(maxlen=self.pencere_uzunlugu)
+        self.guven_tampon = deque(maxlen=self.pencere_uzunlugu)
+
+    def ekle(self, t: float, kare: int, bbox: Tuple[float, float, float, float], poz: np.ndarray, guven: np.ndarray) -> None:
+        self.son_bbox = bbox
+        self.son_gorulme = kare
+        p = np.asarray(poz, dtype=np.float32).copy()
+        g = np.asarray(guven, dtype=np.float32).copy()
+        # Eksik/dusuk guvenli eklemleri bir onceki kareden doldur
+        if len(self.poz_tampon) > 0:
+            onceki = self.poz_tampon[-1]
+            maske = g < 0.30
+            p[maske] = onceki[maske]
+        self.poz_tampon.append(p)
+        self.guven_tampon.append(g)
+        kok = 0.5 * (p[11] + p[12])
+        self.kok_filtre.guncelle(t, float(kok[0]), float(kok[1]))
+
+    @property
+    def hazir_mi(self) -> bool:
+        return len(self.poz_tampon) == self.pencere_uzunlugu
+
+    def gecmis_dizi(self) -> np.ndarray:
+        return np.stack(list(self.poz_tampon), axis=0)
+
+
+@dataclass
+class AracIzi:
+    iz_id: int
+    son_bbox: Tuple[float, float, float, float]
+    sinif_adi: str
+    son_gorulme: int
+    filtre: SingerKalman2D = field(default_factory=lambda: SingerKalman2D(alpha=1.5, sigma_a=6.0))
+
+    def ekle(self, t: float, kare: int, bbox: Tuple[float, float, float, float]) -> None:
+        self.son_bbox = bbox
+        self.son_gorulme = kare
+        cx = 0.5 * (bbox[0] + bbox[2])
+        cy = float(bbox[3])
+        self.filtre.guncelle(t, cx, cy)
+
+    def gelecek_kutu(self, dt: float) -> Tuple[Tuple[float, float, float, float], Tuple[float, float]]:
+        (px, py), (sx, sy) = self.filtre.ongor(dt)
+        w = self.son_bbox[2] - self.son_bbox[0]
+        h = self.son_bbox[3] - self.son_bbox[1]
+        return (px - 0.5 * w, py - h, px + 0.5 * w, py), (sx, sy)
+
+
+class CokluTakipci:
+    """Yaya ve arac izlerini ayni kare zaman damgasiyla gunceller."""
+
+    def __init__(self, pencere: int = 20, iou_esigi: float = 0.25, max_kayip_kare: int = 15) -> None:
+        self.pencere = pencere
+        self.iou_esigi = iou_esigi
+        self.max_kayip_kare = max_kayip_kare
+        self.yayalar: Dict[int, YayaIzi] = {}
+        self.araclar: Dict[int, AracIzi] = {}
+        self._sonraki_yaya_id = 1
+        self._sonraki_arac_id = 1
+
+    def _eslestir(
+        self,
+        mevcut_kutular: Dict[int, Tuple[float, float, float, float]],
+        yeni_kutular: Sequence[Tuple[float, float, float, float]],
+    ) -> Tuple[List[Tuple[int, int]], List[int]]:
+        eslesenler: List[Tuple[int, int]] = []
+        kullanilan_iz = set()
+        kullanilan_tespit = set()
+        adaylar = []
+        for iz_id, k1 in mevcut_kutular.items():
+            for idx, k2 in enumerate(yeni_kutular):
+                iou = kutu_iou(k1, k2)
+                if iou >= self.iou_esigi:
+                    adaylar.append((iou, iz_id, idx))
+        adaylar.sort(reverse=True)
+        for _, iz_id, idx in adaylar:
+            if iz_id in kullanilan_iz or idx in kullanilan_tespit:
+                continue
+            kullanilan_iz.add(iz_id)
+            kullanilan_tespit.add(idx)
+            eslesenler.append((iz_id, idx))
+        yeni_kalan = [i for i in range(len(yeni_kutular)) if i not in kullanilan_tespit]
+        return eslesenler, yeni_kalan
+
+    def guncelle(
+        self,
+        t: float,
+        kare: int,
+        yaya_tespitleri: Sequence[Tuple[Tuple[float, float, float, float], np.ndarray, np.ndarray]],
+        arac_tespitleri: Sequence[Tuple[Tuple[float, float, float, float], str]],
+    ) -> Tuple[Dict[int, YayaIzi], Dict[int, AracIzi]]:
+        # Yayalar
+        es_y, yeni_y = self._eslestir(
+            {k: v.son_bbox for k, v in self.yayalar.items()},
+            [x[0] for x in yaya_tespitleri],
+        )
+        for iz_id, idx in es_y:
+            bbox, poz, guven = yaya_tespitleri[idx]
+            self.yayalar[iz_id].ekle(t, kare, bbox, poz, guven)
+        for idx in yeni_y:
+            bbox, poz, guven = yaya_tespitleri[idx]
+            iz = YayaIzi(self._sonraki_yaya_id, bbox, kare, pencere_uzunlugu=self.pencere)
+            iz.ekle(t, kare, bbox, poz, guven)
+            self.yayalar[self._sonraki_yaya_id] = iz
+            self._sonraki_yaya_id += 1
+        self.yayalar = {
+            k: v for k, v in self.yayalar.items() if (kare - v.son_gorulme) <= self.max_kayip_kare
+        }
+
+        # Araclar
+        es_a, yeni_a = self._eslestir(
+            {k: v.son_bbox for k, v in self.araclar.items()},
+            [x[0] for x in arac_tespitleri],
+        )
+        for iz_id, idx in es_a:
+            bbox, _ = arac_tespitleri[idx]
+            self.araclar[iz_id].ekle(t, kare, bbox)
+        for idx in yeni_a:
+            bbox, sinif_adi = arac_tespitleri[idx]
+            iz = AracIzi(self._sonraki_arac_id, bbox, sinif_adi, kare)
+            iz.ekle(t, kare, bbox)
+            self.araclar[self._sonraki_arac_id] = iz
+            self._sonraki_arac_id += 1
+        self.araclar = {
+            k: v for k, v in self.araclar.items() if (kare - v.son_gorulme) <= self.max_kayip_kare
+        }
+        return self.yayalar, self.araclar
