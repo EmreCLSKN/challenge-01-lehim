@@ -205,8 +205,9 @@ class CanliKararTesti(unittest.TestCase):
         for _ in range(3):  # nesne henüz sabit değil: model çağrılmaz
             ck.isle(nesneli(), model)
         self.assertEqual(model.cagri, 0)
+        kare = nesneli()
         with self.assertRaises(ValueError):
-            ck.isle(nesneli(), model)  # ilk sabit kare: model çağrılır, çıktı 1000 değer
+            ck.isle(kare, model)  # ilk sabit kare: model çağrılır, çıktı 1000 değer
 
 
 if __name__ == "__main__":
