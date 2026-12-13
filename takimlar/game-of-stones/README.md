@@ -32,7 +32,7 @@ pip install -r requirements.txt   # ek paket yok
 # Yerel deneme (kök dizinden değil, takım klasöründen)
 bash degerlendir.sh
 
-# Canlı demo (iskelet)
+# Canlı demo: boş ışık kutusuyla başlatın, tarayıcıda http://<kart-ip>:8080 açın (docs/canli_tasarim.md)
 python3 src/canli.py --kamera 0
 
 # test-seti/ ile değerlendirme (repo kök dizininden; degerlendir.sh'ı çalıştırır)
