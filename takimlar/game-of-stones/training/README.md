@@ -19,6 +19,24 @@ python3 training/bolme.py ham-foto/ --hash ahash --hamming 5
 
 Çıkış kodu: 0 temiz, 1 bölmeler arasında yakın-kopya bulundu (rapora bakın, ilgili nesneleri gözle inceleyip silin/birleştirin), 2 hatalı kullanım.
 
+## saha_foto_hazirla.py: EXIF temizleme, adlandırma ve ön doğrulama
+
+Saha çekimlerini (`G-09`, `G-12`, `G-18`, `G-19`) `training/bolme.py` ve `olcum/kontrol.py` kurallarına uyumlu hale getirir: EXIF yön bilgisini piksele işler, tüm EXIF/GPS/XMP/IPTC üst verilerini siler, `<sinif>-<nesneid>_<n>.jpg` biçiminde yeniden adlandırır ve `bolme.py` kuru koşusuyla doğrular.
+
+```bash
+# tekil fotoğraf EXIF temizliği (ör. G-09 docs/duzenek.jpg)
+python3 training/saha_foto_hazirla.py tekil ham_duzenek.jpg --cikti docs/duzenek.jpg
+
+# toplu hazırlama (her fiziksel nesne kendi alt klasöründe: <sinif>/<nesne>/*.jpg)
+python3 training/saha_foto_hazirla.py hazirla ham-tur1/ --cikti temiz-tur1/
+
+# ikinci turda nesne kimliği çakışmaması için --baslangic-id ile devam
+python3 training/saha_foto_hazirla.py hazirla ham-tur2/ --cikti temiz-tur2/ --baslangic-id 16
+
+# EXIF, dosya adı, sınıf dengesi ve bolme.py yakın-kopya doğrulaması
+python3 training/saha_foto_hazirla.py denetle temiz-tur1/ --tur g12
+```
+
 ## TODO
 
 - Eğitim betiği (MobileNetV2, 4 sınıf, ışık kutusu verisi)
