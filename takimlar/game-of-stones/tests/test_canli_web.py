@@ -13,6 +13,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+import canli  # noqa: E402
 from canli import Yayin, sunucu_olustur  # noqa: E402
 
 JPEG = b"\xff\xd8sahte-jpeg\xff\xd9"
@@ -37,6 +38,19 @@ class WebSunucusuTesti(unittest.TestCase):
             self.assertIn("text/html", yanit.headers["Content-Type"])
         self.assertIn("/akis.mjpg", govde)
         self.assertIn("/durum", govde)
+
+    def test_sayfada_guven_satiri_var(self):
+        self.assertIn('id="guven"', canli.SAYFA)
+        self.assertIn("d.guven", canli.SAYFA)
+
+    def test_baglanti_kopunca_tum_satirlar_temizlenir(self):
+        # catch dalı yalnız kararı değil, eski değerleri gösteren tüm satırları "-" yapmalı.
+        catch = canli.SAYFA.split("catch(e){", 1)[1].split("}", 1)[0]
+        self.assertIn("temizle()", catch)
+        temizle = canli.SAYFA.split("function temizle(){", 1)[1].split("}", 1)[0]
+        for kimlik in canli.SATIR_KIMLIKLERI:
+            self.assertIn(f'id="{kimlik}"', canli.SAYFA)
+        self.assertIn("SATIRLAR", temizle)
 
     def test_durum_json_doner(self):
         self.yayin.guncelle(JPEG, {"karar": "DOA'ya uygun", "fps": 12.5})

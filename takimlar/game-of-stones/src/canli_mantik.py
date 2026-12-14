@@ -3,7 +3,7 @@
 Kamera ve OpenCV'den bağımsızdır (yalnızca numpy); bu yüzden kartsız test edilebilir
 (tests/test_canli_mantik.py). Akış, kare başına:
 
-  1. Nesne var mı? Gri kare, boş ışık kutusunun referans karesiyle karşılaştırılır.
+  1. Nesne var mı? Küçültülmüş renkli kare, boş ışık kutusunun referans karesiyle karşılaştırılır.
      Kutu boşsa çıkarım yapılmaz ve oylama sıfırlanır.
   2. Sabit mi? Ardışık kareler arasındaki fark `sabit_kare` boyunca eşiğin altında
      kalmadıkça (el kadrajdayken, nesne oynarken) çıkarım yapılmaz ve oylama sıfırlanır.
@@ -24,7 +24,10 @@ BOS, HAREKETLI, SABIT = "bos", "hareketli", "sabit"
 
 
 class KareKapisi:
-    """Gri karelerden kutunun durumunu çıkarır: "bos", "hareketli" ya da "sabit".
+    """Küçültülmüş karelerden kutunun durumunu çıkarır: "bos", "hareketli" ya da "sabit".
+
+    Kare gri (H x W) ya da renkli (H x W x 3) olabilir. Renkli kare önerilir: zeminle aynı
+    parlaklıktaki renkli bir nesne (ör. koyu zeminde kahverengi cam) griye çevrilince kaybolur.
 
     Ölçüt, değişen piksellerin oranıdır: bir piksel, farkı `piksel_esigi`'ni (0-255) aşarsa
     "değişmiş" sayılır. Ortalama fark yerine oran kullanılır; böylece karenin küçük bir
@@ -47,21 +50,24 @@ class KareKapisi:
         self.sabit_sayac = 0
 
     def degisen_oran(self, a: np.ndarray, b: np.ndarray) -> float:
-        return float(np.mean(np.abs(a - b) > self.piksel_esigi))
+        fark = np.abs(a - b)
+        if fark.ndim == 3:  # renkli kare: herhangi bir kanalı değişen piksel değişmiş sayılır
+            fark = fark.max(axis=-1)
+        return float(np.mean(fark > self.piksel_esigi))
 
-    def referans_al(self, gri: np.ndarray) -> None:
-        self.referans = np.asarray(gri, dtype=np.float32).copy()
+    def referans_al(self, kare: np.ndarray) -> None:
+        self.referans = np.asarray(kare, dtype=np.float32).copy()
         self.sabit_sayac = 0
 
-    def guncelle(self, gri: np.ndarray) -> str:
-        gri = np.asarray(gri, dtype=np.float32)
+    def guncelle(self, kare: np.ndarray) -> str:
+        kare = np.asarray(kare, dtype=np.float32)
         if self.referans is None:
-            self.referans_al(gri)
-        onceki, self.onceki = self.onceki, gri
-        if self.degisen_oran(gri, self.referans) <= self.nesne_orani:
+            self.referans_al(kare)
+        onceki, self.onceki = self.onceki, kare
+        if self.degisen_oran(kare, self.referans) <= self.nesne_orani:
             self.sabit_sayac = 0
             return BOS
-        if onceki is None or self.degisen_oran(gri, onceki) > self.hareket_orani:
+        if onceki is None or self.degisen_oran(kare, onceki) > self.hareket_orani:
             self.sabit_sayac = 0
         else:
             self.sabit_sayac += 1
@@ -95,10 +101,11 @@ class CanliKarar:
         self.oylama = oylama
         self.kesin: str | None = None
 
-    def isle(self, gri: np.ndarray, model_cagir: Callable[[], np.ndarray]) -> dict:
+    def isle(self, kare: np.ndarray, model_cagir: Callable[[], np.ndarray]) -> dict:
         """`model_cagir` yalnızca nesne sabitken çağrılır ve ham logitleri döndürür."""
-        durum = {"durum": self.kapi.guncelle(gri), "karar": None, "anlik_sinif": None,
-                 "anlik_karar": None, "enerji": None, "cikarim_yapildi": False, "cikarim_ms": None}
+        durum = {"durum": self.kapi.guncelle(kare), "karar": None, "anlik_sinif": None,
+                 "anlik_karar": None, "enerji": None, "guven": None, "cikarim_yapildi": False,
+                 "cikarim_ms": None}
         if durum["durum"] != SABIT:
             self.oylama.sifirla()
             self.kesin = None
@@ -114,6 +121,7 @@ class CanliKarar:
         e = float(karar.enerji(logit, self.T))
         anlik = karar.karar_ver(sinif, e, self.esik)
         self.kesin = self.oylama.ekle(anlik)
-        durum.update(karar=self.kesin, anlik_sinif=sinif, anlik_karar=anlik, enerji=e,
+        guven = float(np.max(karar.olasilik(logit, self.T)))  # sıcaklık ölçekli en yüksek olasılık
+        durum.update(karar=self.kesin, anlik_sinif=sinif, anlik_karar=anlik, enerji=e, guven=guven,
                      cikarim_yapildi=True)
         return durum

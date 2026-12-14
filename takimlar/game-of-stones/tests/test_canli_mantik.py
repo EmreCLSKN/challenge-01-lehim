@@ -46,10 +46,10 @@ class SayanModel:
         return cikis
 
 
-def yeni_karar(esik=None, sabit_kare=3, pencere=5) -> CanliKarar:
+def yeni_karar(esik=None, sabit_kare=3, pencere=5, T=1.0) -> CanliKarar:
     kapi = KareKapisi(sabit_kare=sabit_kare)
     kapi.referans_al(BOS)
-    return CanliKarar(SINIFLAR, {"T": 1.0, "esik": esik}, kapi, Oylama(pencere))
+    return CanliKarar(SINIFLAR, {"T": T, "esik": esik}, kapi, Oylama(pencere))
 
 
 class KareKapisiTesti(unittest.TestCase):
@@ -59,6 +59,18 @@ class KareKapisiTesti(unittest.TestCase):
         kapi.referans_al(BOS)
         kare = BOS.copy()
         kare[45:75, 65:95] = 120
+        self.assertNotEqual(kapi.guncelle(kare), "bos")
+
+    def test_ayni_parlaklikta_renkli_nesne_algilanir(self):
+        # Renkli kare (H x W x 3): yalnızca bir kanalı değişen piksel de "değişmiş" sayılır.
+        # Karenin %5'i kadar nesne, yalnız mavi kanalı farklı (gri düzeyde fark küçük).
+        zemin = np.empty((120, 160, 3), dtype=np.float32)
+        zemin[:] = (124, 116, 104)
+        kare = zemin.copy()
+        kare[40:64, 60:100, 2] = 200
+        kapi = KareKapisi(sabit_kare=3)
+        kapi.referans_al(zemin)
+        self.assertEqual(kapi.guncelle(zemin), "bos")
         self.assertNotEqual(kapi.guncelle(kare), "bos")
 
     def test_kamera_gurultusu_nesne_ya_da_hareket_sayilmaz(self):
@@ -199,6 +211,21 @@ class CanliKararTesti(unittest.TestCase):
             durum = ck.isle(nesneli(), model)
         self.assertTrue(durum["cikarim_yapildi"])
         self.assertGreaterEqual(durum["cikarim_ms"], 0.0)
+
+    def test_guven_sicaklikli_en_yuksek_olasiliktir(self):
+        # Güven = softmax(logit / T) içindeki en büyük olasılık; T, esik.json'dan gelir.
+        x = np.array([2.0, 1.0, 0.0, -1.0])
+        for T in (1.0, 2.0):
+            ck, model = yeni_karar(T=T), SayanModel(x)
+            for _ in range(4):
+                durum = ck.isle(nesneli(), model)
+            beklenen = np.exp(x / T).max() / np.exp(x / T).sum()
+            self.assertAlmostEqual(durum["guven"], beklenen, places=9)
+
+    def test_guven_cikarim_yokken_bos(self):
+        ck, model = yeni_karar(), SayanModel(logit("pet"))
+        self.assertIsNone(ck.isle(BOS, model)["guven"])
+        self.assertIsNone(ck.isle(nesneli(), model)["guven"])  # nesne yeni geldi: hareketli
 
     def test_model_cikisi_sinif_sayisiyla_uyusmazsa_hata(self):
         ck, model = yeni_karar(sabit_kare=3), SayanModel(np.zeros(1000))
