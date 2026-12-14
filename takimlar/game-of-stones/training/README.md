@@ -46,6 +46,23 @@ Eğitim ve OOD verilerini repoya kopyalamadan (`K-20`) yalnızca izinli HTTPS ka
 python3 training/acik_veri_hazirla.py --cikti veri_seti --ood-kategori-siniri 10
 ```
 
+## Model ihracından sonra: sözleşme kontrolü (`src/model_kontrol.py`)
+
+`model/model.onnx` PR'a girmeden önce değerlendirme ve canlı demonun beklediği biçime uyduğunu tek komutla doğrulayın:
+
+```bash
+pip install onnx   # isteğe bağlı: opset ve Softmax düğümü denetimi için
+python3 src/model_kontrol.py              # model/model.onnx, test-seti/, model/esik.json
+```
+
+Denetlenenler:
+- opset 13, tek giriş `(1, 3, 224, 224)` float32.
+- Ham logit (çıkışta Softmax yok), `siniflar.txt` ile aynı sayıda çıkış.
+- Örnek görüntülerde **sınıf sırası** (yanlışsa doğru sırayı önerir).
+- `esik.json` geçerliliği.
+
+Herhangi bir `HATA` varsa çıkış kodu 1'dir.
+
 ## TODO
 
 - Eğitim betiği (MobileNetV2, 4 sınıf, ışık kutusu verisi)
