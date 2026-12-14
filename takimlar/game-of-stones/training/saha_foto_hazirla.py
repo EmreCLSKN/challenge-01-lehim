@@ -269,7 +269,7 @@ def _grup_fotolarini_yaz(
 ) -> list[dict]:
     kayitlar: list[dict] = []
     for aci_idx, foto in enumerate(fotolar, 1):
-        hedef = cikti / sinif / f"{sinif}-{nesne_kodu}_{aci_idx}.jpg"
+        hedef = guvenli_yol_coz(Path(sinif) / f"{sinif}-{nesne_kodu}_{aci_idx}.jpg", kok=cikti)
         kayit = {
             "sinif": sinif,
             "nesne_kimligi": f"{sinif}-{nesne_kodu}",
