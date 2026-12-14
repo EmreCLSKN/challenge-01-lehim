@@ -227,35 +227,42 @@ def trashnet_hazirla(veri_koku: Path, mevcut_hashler: list[int]) -> list[dict]:
     return kayitlar
 
 
+def _ann_aday_olustur(ann: dict, imgs: dict[int, dict], cats: dict[int, str]) -> tuple[str, dict] | None:
+    ham_kat = cats.get(ann["category_id"], "")
+    sinif = TACO_ESLEME.get(ham_kat)
+    im = imgs.get(ann["image_id"]) if sinif else None
+    url = (im.get("flickr_640_url") or im.get("flickr_url")) if im else None
+    if not sinif or not im or not url:
+        return None
+    w, h = ann["bbox"][2], ann["bbox"][3]
+    oran = w / max(h, 1.0)
+    if max(w, h) < 160 or min(w, h) < 75 or not (0.2 <= oran <= 5.0):
+        return None
+    return sinif, {
+        "image_id": im["id"],
+        "ham_kat": ham_kat,
+        "bbox": ann["bbox"],
+        "orig_w": im["width"],
+        "orig_h": im["height"],
+        "url": url,
+        "flickr_url": im.get("flickr_url") or url,
+        "alan": w * h,
+    }
+
+
 def _taco_adaylarini_topla(data: dict, test_sinif_basi: int, ek_egitim_sinif_basi: int, ood_hedef: int) -> dict[str, list[dict]]:
     imgs = {im["id"]: im for im in data["images"]}
     cats = {c["id"]: c["name"] for c in data["categories"]}
     sinif_en_iyi: dict[str, dict[int, dict]] = defaultdict(dict)
 
     for ann in data["annotations"]:
-        ham_kat = cats.get(ann["category_id"], "")
-        sinif = TACO_ESLEME.get(ham_kat)
-        im = imgs.get(ann["image_id"]) if sinif else None
-        url = (im.get("flickr_640_url") or im.get("flickr_url")) if im else None
-        if not sinif or not im or not url:
+        sonuc = _ann_aday_olustur(ann, imgs, cats)
+        if sonuc is None:
             continue
-        w, h = ann["bbox"][2], ann["bbox"][3]
-        oran = w / max(h, 1.0)
-        if max(w, h) < 160 or min(w, h) < 75 or not (0.2 <= oran <= 5.0):
-            continue
-        alan = w * h
-        iid = im["id"]
-        if iid not in sinif_en_iyi[sinif] or alan > sinif_en_iyi[sinif][iid]["alan"]:
-            sinif_en_iyi[sinif][iid] = {
-                "image_id": iid,
-                "ham_kat": ham_kat,
-                "bbox": ann["bbox"],
-                "orig_w": im["width"],
-                "orig_h": im["height"],
-                "url": url,
-                "flickr_url": im.get("flickr_url") or url,
-                "alan": alan,
-            }
+        sinif, aday = sonuc
+        iid = aday["image_id"]
+        if iid not in sinif_en_iyi[sinif] or aday["alan"] > sinif_en_iyi[sinif][iid]["alan"]:
+            sinif_en_iyi[sinif][iid] = aday
 
     secili: dict[str, list[dict]] = {}
     for sinif, sozluk in sinif_en_iyi.items():
