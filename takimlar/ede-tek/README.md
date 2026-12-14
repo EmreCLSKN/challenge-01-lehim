@@ -20,9 +20,18 @@ Uçta çalışmanın gerekçesi:
 
 ## Donanım düzeneği
 
-Planlanan düzenek: T3-GEM-O1, üstten bakan bir kamera, sabit ışık kutusu ve kartı aynı konumda tutan
-bir fikstür. Kamera modeli, bağlantı şekli ve düzenek fotoğrafı düzenek kurulduğunda bu başlığa
-eklenecek. Şu anki değerlendirme `test-seti/` içindeki görüntülerle yapılıyor (aşağıda).
+Jüri değerlendirmesi (`model/`, VisA pcb1) `test-seti/` içindeki görüntülerle yapılır; kamera gerekmez.
+Canlı çalışma ve demo videosu için kurduğumuz düzenek (HC-SR04 kartları, `model_hcsr04/`):
+
+- **Kart:** T3-GEM-O1 (AM67A), kameranın bağlı olduğu Wi-Fi ağında.
+- **Kamera:** Android telefon (Redmi Note 10S), IP Webcam uygulaması. 1280×720 MJPEG akışı ağ üzerinden
+  karta gelir (`src/canli.py --kaynak http://<telefon-ip>:8080/video`). Odak, pozlama (ISO 50, 4.05 ms),
+  beyaz dengesi ve yakınlaştırma uygulamanın HTTP arayüzüyle el ile kilitlenir; otomatik ayarlar kapalı.
+  İlk denenen USB web kamerası (Logitech C270) ince hatalar için yetersiz kaldı.
+- **Işık:** USB ile beslenen sabit lamba ve ışık kutusu; perdeler ve oda ışıkları kapalı. Gün ışığı
+  değiştikçe görüntü de değiştiği için ortam ışığı düzenekten çıkarıldı.
+- **Konum:** kart açık gri kâğıt zemin üzerinde, telefon sabit bir tutucuda üstten bakıyor. Model karenin
+  (262, 72) noktasından başlayan 755×576 bölgesini inceler.
 
 ## Kurulum ve çalıştırma
 
@@ -47,6 +56,14 @@ sudo bash -c 'source /opt/t3-edgeai-env && YALNIZ_CPU=1 CIKTI_DIZINI=cikti_cpu b
 # Canlı demo: kameradan her karede ısı haritası + SAĞLAM/HATALI kararı; tarayıcıdan izlenir
 # (http://<kart-ip>:8080). Kaynak: imx219 (CSI), /dev/videoN (USB), video dosyası ya da görüntü klasörü.
 sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py --kaynak /dev/video2'
+
+# Kendi veri setimiz (HC-SR04): ayrı model ve test seti ile değerlendirme
+sudo bash -c 'source /opt/t3-edgeai-env && python3 src/degerlendir.py --test-seti test_hcsr04 \
+    --model model_hcsr04 --sonuc cikti_hcsr04/sonuc.json'
+
+# Demo videosundaki canlı çalışma: telefon akışı + HC-SR04 modeli + inceleme bölgesi
+sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py --kaynak http://<telefon-ip>:8080/video \
+    --model model_hcsr04 --bolge 262,72,755,576'
 ```
 
 ## Model
@@ -176,9 +193,69 @@ TIDL düzeltmelerinin etkisi (8 bit, aynı test seti): ilk derleme 0.50 → 4×4
 yeni otokodlayıcı + skor katmanları Arm'da **0.994**. 8 bit haritaların FP32 haritalarıyla ortalama
 korelasyonu 0.964, görüntü skorlarının sıra korelasyonu 0.980.
 
+### Kendi veri setimiz: HC-SR04 (demo videosundaki model)
+
+Aynı yöntemi laboratuvar görüntüleri yerine gerçek bir düzenekte, kendi topladığımız veriyle denedik:
+10 adet HC-SR04 ultrasonik sensör kartı, yukarıdaki düzenekte (`training/veri_topla.py`,
+protokol `training/VERI_TOPLAMA.md`). Model ve derleme ayarları `model/` ile aynı; dosyalar `model_hcsr04/`.
+
+- **Kart bazlı bölünme:** eğitim kart 1–6 (179 sağlam görüntü), doğrulama ve eşik kart 7 (30 sağlam),
+  test kart 8–10 (60 sağlam + 90 hatalı: yabancı cisim, bükük pin, eksik parça; `test_hcsr04/`).
+  Bir kartın görüntüleri hiçbir zaman iki bölüme birden girmez; model test kartlarını hiç görmedi.
+
+| `test_hcsr04/` (150 görüntü) | FP32 (PC) | TIDL 8 bit (PC öykünmesi) | **TIDL 8 bit (kart, C7x)** |
+|---|---|---|---|
+| Görüntü AUROC | 0.9656 | 0.9704 | **0.9704** |
+| Piksel AUROC | 0.8703 | 0.8723 | **0.8723** |
+| FPS / gecikme ortalaması (kart) | — | — | **5.76 / 173.5 ms** |
+
+Hata türüne göre görüntü AUROC (TIDL 8 bit): eksik parça 0.994, yabancı cisim 0.988, bükük pin 0.929
+(en küçük hata). Kartta ölçüm 14 Aralık 2026.
+
+**İlk denemedeki sorun ve çözümü.** İlk model (kart 1–7 ile eğitim, doğrulama aynı kartlardan rastgele
+%10) testte yalnızca 0.711 verdi (TIDL 8 bit); net çekilmiş hatalarda 0.458'e (FP32, rastgele tahmin
+düzeyi) düştü. Doğrulama görüntülerinin skorları en çok 0.28 iken test kartlarının sağlam görüntüleri
+0.42–1.58 aldı: model yeni kartları baştan "farklı" buluyordu. Isı haritalarında en yüksek değerler
+sensörlerin metal ızgarasındaydı. Izgara aralığı 256×256'da ~3 piksel, yani örnekleme sınırına çok yakın.
+Kartın yarım piksellik yer değiştirmesi küçültülmüş görüntüdeki hare desenini tamamen değiştiriyor,
+model de bunu hata sanıyordu. Üç değişiklik yapıldı:
+
+1. **Yumuşatarak küçültme:** küçültmeden önce Gauss yumuşatması (σ = 0.8 × küçültme oranı,
+   `src/on_isleme.py`); veri hazırlamada ve kartta aynı fonksiyon (`model_hcsr04/on_isleme.json`).
+   Izgara deseninin kontrastı ~%75 azalır; pin ve parça boyutundaki ayrıntılar korunur.
+2. **Yerleşim artırması:** eğitimde ±2° dönme, ±%2 kayma ve ölçek (`training/egit.py --artirma`);
+   kart elle yerleştirildiği için.
+3. **Kart bazlı doğrulama:** eşik ve harita normalizasyonu eğitimde görülmemiş bir karttan
+   (`training/kendi_hazirla.py --dogrulama-kartlari 7`).
+
+Sonuç, eğitimde bir kart daha az kullanılmasına rağmen: görüntü AUROC 0.711 → **0.970** (TIDL 8 bit),
+net çekilmiş hatalarda 0.458 → 0.971 (FP32). Üç değişiklik birlikte denendi; tek tek katkıları ölçülmedi.
+
+**Kamera kayması.** 90 hatalı test görüntüsünün 71'i, telefonun ısınmasıyla oluşan hafif bir odak/ölçek
+kayması sırasında çekildi. Bunun sonucu şişirmediğini ayrıca ölçtük: kaymadan sonra çekilen 19 hatada
+görüntü AUROC 0.976, kayma sırasındaki 71 hatada 0.969 (TIDL 8 bit).
+
+**Eşikli karar ve sınırı.** Eşik yalnızca kart 7'nin sağlam görüntülerinden seçildi (0.181,
+`model_hcsr04/esik.json`). Kartta bu eşikle 90 hatanın **87'si** yakalandı (kaçan 3'ü bükük pin); 60 sağlam
+görüntünün 21'inde yanlış alarm oldu (kart 8: 0/20, kart 9: 5/20, kart 10: 16/20). Tek bir kartın
+görüntüleri birbirine çok benzediği için (skorlar 0.133–0.181) eşik yeni kartlara göre sıkı kalıyor.
+AUROC'un gösterdiği ayırma gücü yüksek, ama çalışma noktası için eşik birden fazla doğrulama kartıyla ya
+da hatta birkaç sağlam kartla yerinde kalibre edilmeli. Kartlar arası farka dayanıklılık için en etkili
+adım daha fazla farklı kartla eğitim olur (elimizde 10 kart vardı). Test sonuçlarına bakarak eşiği
+değiştirmedik.
+
+**Canlı çalışma.** Kartta telefon akışından 2.8 FPS (ağ akışının çözülmesi, ön işleme, model ve çizim
+dahil). Sağlam kartta skor ~0.12, karta tel konunca 0.66 ve telin yeri işaretleniyor.
+
 ## Demo videosu
 
-Düzenek kurulduktan sonra çekilecek; bağlantı buraya ve başvuru formuna eklenecek.
+**[https://www.youtube.com/watch?v=binsENNvxuc](https://www.youtube.com/watch?v=binsENNvxuc)**
+(87 saniye, kesintisiz ve kurgusuz tek çekim, sesli anlatımlı)
+
+Videoda T3-GEM-O1 kartı, düzenek (telefon kamerası, ışık, incelenen kart) ve HC-SR04 modelinin
+(`model_hcsr04/`) kartta canlı çalışması görülür. Sağlam kart SAĞLAM; karta yabancı cisim konunca ve
+eksik parçalı kartta HATALI, hatanın yeri işaretli. Ekranda skor, eşik, C7x TIDL 8 bit ve FPS görünür.
+Videodaki kartlar eğitimde kullanılmayan test kartlarıdır.
 
 ## Bu yarışmadaki katkı
 
@@ -187,7 +264,8 @@ Proje bu yarışma için geliştirilmiştir.
 ## Kullanılan yapay zekâ araçları
 
 - **Claude Code (Anthropic):** kod yazımı (eğitim, ONNX dönüştürme, TIDL derleme ve değerlendirme
-  betikleri), TIDL derleme sorunlarının katman katman teşhisi için deney tasarımı, belge taslakları.
+  betikleri), TIDL derleme sorunlarının katman katman teşhisi için deney tasarımı, HC-SR04 veri toplama
+  aracı ve sonuç analizleri (hare deseni teşhisi), belge taslakları.
   Proje kararları (problem, model, metrik, tasarım değişiklikleri) takım tarafından verildi; sonuçlar
   betiklerle yeniden üretilebilir.
 

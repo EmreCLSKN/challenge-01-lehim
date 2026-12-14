@@ -9,7 +9,7 @@ Eğitim, ONNX'e dönüştürme ve TIDL derleme betikleri. Hepsi PC'de (WSL2 Ubun
 | `veri_indir.sh` | VisA veri setini ve EfficientAD öğretmen ağırlıklarını indirir | — |
 | `visa_hazirla.py` | VisA'nın resmî bölünmesiyle eğitim / doğrulama / test klasörlerini 256×256 hazırlar | venv-egitim |
 | `ortak.py` | Model tanımları: EfficientAD-S, TIDL dostu otokodlayıcı, tek grafikte birleşik model | venv-egitim |
-| `egit.py` | Öğrenci ve otokodlayıcıyı eğitir (`--ae tidl`), FP32 AUROC ölçer, `paket.pt` yazar | venv-egitim |
+| `egit.py` | Öğrenci ve otokodlayıcıyı eğitir (`--ae tidl`; `--artirma`: küçük kayma/dönme/ölçek artırması), FP32 AUROC ölçer, `paket.pt` yazar | venv-egitim |
 | `onnx_aktar.py` | Paketi tek bir ONNX grafiğine aktarır, TIDL uyumlu hale getirir, eşdeğerliği denetler | venv-egitim |
 | `kart_uyumlu.py` | Kartın TIDL çalışma zamanında yanlış hesaplanan evrişimleri (adım 1, 4×4) birebir eşdeğer 5×5 biçimlere çevirir, çevrilemeyenleri CPU listesine ekler, CPU'da eşdeğerliği denetler | venv-tidl |
 | `tidl_derle.py` | ONNX'i TIDL için derler (8/16 bit, CPU'ya bırakılacak katmanlar, C7x yazılım sürümü) ve PC öykünmesinde paralel ölçer | venv-tidl |
@@ -19,7 +19,7 @@ Eğitim, ONNX'e dönüştürme ve TIDL derleme betikleri. Hepsi PC'de (WSL2 Ubun
 | `k5.sh` | Var olan bir ONNX'i 16 ve 8 bit derleyip ölçer, sadakat ölçütlerini çıkarır | — |
 | `kategoriler.sh` | Başka VisA kategorilerini (ör. pcb2–4) aynı ayarlarla eğitir, 8 bit derler ve ölçer | — |
 | `veri_topla.py` | Kamerayla kendi veri setimizi toplar: sağlam / hatalı (türüyle) kayıt, fareyle hata maskesi, kart numarası; protokol `VERI_TOPLAMA.md` | Windows ya da Linux, OpenCV |
-| `kendi_hazirla.py` | Toplanan veriyi kart numarasına göre eğitim / doğrulama / test olarak ayırır (test kartları eğitime girmez), 256×256 | venv-egitim |
+| `kendi_hazirla.py` | Toplanan veriyi kart numarasına göre eğitim / doğrulama / test olarak ayırır (test kartları eğitime girmez), 256×256; `--dogrulama-kartlari` ile doğrulama ayrı bir karttan, `--yumusatma` ile küçültme öncesi yumuşatma | venv-egitim |
 | `esik_hesapla.py` | Karar eşiğini yalnızca sağlam doğrulama görüntülerinden, TIDL yoluyla hesaplar (`model/esik.json`) | venv-tidl |
 
 Teslim edilen model şu ayarlarla üretildi:

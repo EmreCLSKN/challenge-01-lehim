@@ -1,0 +1,10 @@
+{
+  "esik": 0.18119177222251892,
+  "kural": "sağlam doğrulama görüntülerinin en büyük skoru",
+  "dogrulama_ornek": 30,
+  "skor_ort": 0.1596443732579549,
+  "skor_std": 0.010249797863102234,
+  "skor_p95": 0.1748821973800659,
+  "skor_p99": 0.17958413124084474,
+  "yol": "tidl_8bit"
+}
