@@ -17,7 +17,6 @@ from PIL import Image
 
 TAKIM_DIZINI = Path(__file__).resolve().parent.parent
 TRAINING_DIZINI = TAKIM_DIZINI / "training"
-BOLME_PY = TRAINING_DIZINI / "bolme.py"
 SCRIPT_PY = TRAINING_DIZINI / "saha_foto_hazirla.py"
 
 sys.path.insert(0, str(TRAINING_DIZINI))
@@ -125,7 +124,7 @@ class SahaFotoHazirlaTest(unittest.TestCase):
                 self.assertTrue((cikti_kok / kanonik / f"{kanonik}-015_4.jpg").is_file())
             self.assertTrue((cikti_kok / sfh.RAPOR_DOSYASI).is_file())
 
-            denetim = sfh.seti_denetle(cikti_kok, tur="g12", bolme_py=BOLME_PY, bolme_testi=True)
+            denetim = sfh.seti_denetle(cikti_kok, tur="g12", bolme_testi=True)
             self.assertTrue(denetim.basarili, msg=f"Beklenmeyen hatalar: {denetim.hatalar}")
             self.assertEqual(denetim.uyarilar, [])
             self.assertEqual(denetim.ozet["bolme_kuru_kosu"]["nesne_sayisi"], 60)
@@ -154,6 +153,12 @@ class SahaFotoHazirlaTest(unittest.TestCase):
             _duz_kaydet(ham / sfh.SINIF_PET / "rastgele_foto.jpg", _benzersiz_gorsel(601))
             with self.assertRaises(ValueError):
                 sfh.toplu_hazirla(ham, cikti)
+
+    def test_guvenli_yol_traversal_reddeder(self) -> None:
+        with tempfile.TemporaryDirectory() as gecici:
+            kok = Path(gecici)
+            with self.assertRaises(ValueError):
+                sfh.guvenli_yol_coz(Path("..") / "disari.jpg", kok=kok)
 
     def test_mevcut_standart_adli_dosyalari_koruyarak_temizleme(self) -> None:
         with tempfile.TemporaryDirectory() as gecici:
@@ -201,7 +206,7 @@ class SahaFotoHazirlaTest(unittest.TestCase):
             for i in range(1, 7):
                 sfh.temiz_jpeg_kaydet(gecici_src, kopya_dir / sfh.SINIF_PET / f"pet-{i:03d}_1.jpg")
 
-            sonuc = sfh.seti_denetle(kopya_dir, tur="genel", bolme_py=BOLME_PY, bolme_testi=True)
+            sonuc = sfh.seti_denetle(kopya_dir, tur="genel", bolme_testi=True)
             self.assertFalse(sonuc.basarili)
             self.assertTrue(any("yakın-kopya" in h for h in sonuc.hatalar))
 
@@ -229,19 +234,18 @@ class SahaFotoHazirlaTest(unittest.TestCase):
     def test_cli_uctan_uca_tekil_hazirla_denetle(self) -> None:
         with tempfile.TemporaryDirectory() as gecici:
             kok = Path(gecici)
-            ham_tek = _exifli_kaydet(_benzersiz_gorsel(3001), kok / "duz.jpg", orientation=6)
-            cikti_tek = kok / "temiz_duz.jpg"
+            _exifli_kaydet(_benzersiz_gorsel(3001), kok / "duz.jpg", orientation=6)
 
             p1 = subprocess.run(
-                [sys.executable, str(SCRIPT_PY), "tekil", str(ham_tek), "--cikti", str(cikti_tek)],
+                [sys.executable, str(SCRIPT_PY), "tekil", "duz.jpg", "--cikti", "temiz_duz.jpg"],
+                cwd=kok,
                 capture_output=True,
                 text=True,
             )
             self.assertEqual(p1.returncode, 0, msg=p1.stderr)
-            self.assertEqual(sfh.jpeg_ustveri_var_mi(cikti_tek), [])
+            self.assertEqual(sfh.jpeg_ustveri_var_mi(kok / "temiz_duz.jpg"), [])
 
             ham_set = kok / "ham_cli"
-            cikti_set = kok / "cikti_cli"
             for s_idx, sinif in enumerate(sfh.GECERLI_SINIFLAR):
                 for n in range(1, 4):
                     _exifli_kaydet(
@@ -250,29 +254,30 @@ class SahaFotoHazirlaTest(unittest.TestCase):
                     )
 
             p2 = subprocess.run(
-                [sys.executable, str(SCRIPT_PY), "hazirla", str(ham_set), "--cikti", str(cikti_set)],
+                [sys.executable, str(SCRIPT_PY), "hazirla", "ham_cli", "--cikti", "cikti_cli"],
+                cwd=kok,
                 capture_output=True,
                 text=True,
             )
             self.assertEqual(p2.returncode, 0, msg=p2.stderr)
 
-            rapor_json = kok / "denetim.json"
             p3 = subprocess.run(
                 [
                     sys.executable,
                     str(SCRIPT_PY),
                     "denetle",
-                    str(cikti_set),
+                    "cikti_cli",
                     "--tur",
                     "genel",
                     "--json-cikti",
-                    str(rapor_json),
+                    "denetim.json",
                 ],
+                cwd=kok,
                 capture_output=True,
                 text=True,
             )
             self.assertEqual(p3.returncode, 0, msg=p3.stderr)
-            veri = json.loads(rapor_json.read_text(encoding="utf-8"))
+            veri = json.loads((kok / "denetim.json").read_text(encoding="utf-8"))
             self.assertEqual(veri["hatalar"], [])
             self.assertEqual(veri["ozet"]["toplam_foto"], 12)
             self.assertEqual(veri["ozet"]["bolme_kuru_kosu"]["yakin_kopya_cift_sayisi"], 0)
