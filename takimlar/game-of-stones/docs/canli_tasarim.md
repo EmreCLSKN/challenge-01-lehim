@@ -24,10 +24,12 @@ bir web sayfasında gösterir. Kod: `src/canli.py` (kamera ve web), `src/canli_m
 Proje taslağının istediği iki şey: kamera önünde nesne yokken çıkarım yapılmaz; son karelerin
 oylamasıyla karar titremez.
 
-1. **Nesne var mı:** Kare 160×120 griye çevrilir ve boş ışık kutusunun referans karesiyle
-   karşılaştırılır. Farkı `--piksel-esigi` (25) gri düzeyini aşan piksellerin oranı
-   `--nesne-orani`'nı (%2) aşarsa nesne var sayılır. Ortalama fark yerine oran kullanılır:
-   küçük bir teneke de algılanır, kamera gürültüsü nesne sayılmaz.
+1. **Nesne var mı:** Kare 160×120'ye küçültülür (renkli kalır) ve boş ışık kutusunun referans
+   karesiyle karşılaştırılır. Herhangi bir renk kanalındaki farkı `--piksel-esigi`'ni (25) aşan
+   piksellerin oranı `--nesne-orani`'nı (%2) aşarsa nesne var sayılır. Ortalama fark yerine oran
+   kullanılır: küçük bir teneke de algılanır, kamera gürültüsü nesne sayılmaz. Kare griye
+   çevrilmez: zeminle aynı parlaklıktaki renkli bir nesne (ör. koyu zeminde kahverengi cam)
+   gri düzeyde kaybolur.
 2. **Sabit mi:** Önceki kareye göre değişen piksel oranı `--hareket-orani`'nın (%1) üstündeyse
    nesne oynuyordur (el kadrajda). Çıkarım ancak nesne `--sabit-kare` (3) kare boyunca
    kıpırdamazsa başlar. Bulanık, elli kareler modele girmez.
@@ -57,6 +59,8 @@ Eski iskeletteki hata: çıkarım yalnızca hareket *varken* yapılıyordu; sabi
 ## Ölçülen değerler
 
 - `cikarim_ms`: önişleme + `oturum.run` süresi (görüntü okuma ve JPEG kodlama hariç).
+- `guven`: son çıkarımda `softmax(logit / T)` içindeki en büyük olasılık (ekranda %). Karar
+  enerji skoruyla verilir; güven yalnızca jüriye ve videoya yardımcı bir göstergedir.
 - `fps`: işleme döngüsünün kare hızı (kamera okuma, kapı, varsa çıkarım ve JPEG kodlama dahil),
   üstel ortalama.
 
@@ -65,6 +69,8 @@ Eski iskeletteki hata: çıkarım yalnızca hareket *varken* yapılıyordu; sabi
 ```bash
 # Birim testleri (numpy yeterli; kamera, OpenCV, onnxruntime gerekmez)
 python3 -m unittest discover -s tests
+# tests/test_canli_onnx.py: onnx + onnxruntime kuruluysa sahte ONNX modeliyle gerçek oturum
+# üzerinden uçtan uca karar testi; kurulu değilse atlanır.
 
 # Kamerasız uçtan uca deneme: bir video dosyasını kamera gibi oynatır
 python3 src/canli.py --kamera deneme.mp4 --dongu
@@ -72,4 +78,5 @@ python3 src/canli.py --kamera deneme.mp4 --dongu
 
 Bir bilgisayarda sahte bir ONNX modeli (4 ham logit) ve sentetik ışık kutusu videosuyla
 denendi: boş → nesne oynuyor → nesne sabit → karar → boş döngüsü beklendiği gibi çalıştı,
-CPU'da yaklaşık 24 FPS. Gerçek model, TIDL ve kart üzerinde deneme G-32 ve G-37'de yapılacak.
+CPU'da yaklaşık 24 FPS. Sunucu kapanınca sayfa "bağlantı yok" gösterir ve tüm satırları
+"-" yapar; eski değerler ekranda kalmaz. Gerçek model, TIDL ve kart üzerinde deneme G-32 ve G-37'de yapılacak.

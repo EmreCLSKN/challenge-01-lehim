@@ -87,6 +87,8 @@ class Yayin:
             self._kosul.notify_all()
 
 
+# Sayfadaki değer satırları; bağlantı kopunca JS temizle() hepsini "-" yapar (eski değer kalmasın).
+SATIR_KIMLIKLERI = ("durum", "anlik", "guven", "enerji", "ms", "fps", "saglayici")
 SAYFA = """<!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -106,6 +108,7 @@ SAYFA = """<!DOCTYPE html>
 <table>
  <tr><td>Kutu</td><td id="durum">-</td></tr>
  <tr><td>Anlık tahmin</td><td id="anlik">-</td></tr>
+ <tr><td>Güven (en yüksek olasılık)</td><td id="guven">-</td></tr>
  <tr><td>Enerji skoru / eşik</td><td id="enerji">-</td></tr>
  <tr><td>Çıkarım (önişleme dahil)</td><td id="ms">-</td></tr>
  <tr><td>Kare hızı</td><td id="fps">-</td></tr>
@@ -117,21 +120,25 @@ SAYFA = """<!DOCTYPE html>
 const KUTU={bos:"boş",hareketli:"nesne oynuyor",sabit:"nesne sabit"};
 const SINIF={"DOA'ya uygun":"doa","mavi kutuya":"mavi","emin değilim":"emin"};
 const y=(v,b)=>v==null?"-":v.toFixed(b);
+const SATIRLAR=__SATIRLAR__;
+function temizle(){for(const i of SATIRLAR)document.getElementById(i).textContent="-";}
 async function yenile(){
  try{const d=await (await fetch('/durum')).json();
   const k=document.getElementById('karar');
   k.textContent=d.karar||(d.durum==="bos"?"kutu boş":"bekleniyor");k.className=SINIF[d.karar]||"";
   document.getElementById('durum').textContent=KUTU[d.durum]||"-";
   document.getElementById('anlik').textContent=d.anlik_sinif?d.anlik_sinif+" → "+d.anlik_karar:"-";
+  document.getElementById('guven').textContent=d.guven==null?"-":"%"+(100*d.guven).toFixed(0);
   document.getElementById('enerji').textContent=y(d.enerji,2)+" / "+(d.esik==null?"kapalı":d.esik);
   document.getElementById('ms').textContent=d.cikarim_ms==null?"-":y(d.cikarim_ms,1)+" ms";
   document.getElementById('fps').textContent=y(d.fps,1)+" FPS";
   document.getElementById('saglayici').textContent=d.saglayici||"-";
- }catch(e){document.getElementById('karar').textContent="bağlantı yok";}
+ }catch(e){const k=document.getElementById('karar');k.textContent="bağlantı yok";k.className="";temizle();}
 }
 setInterval(yenile,250);yenile();
 </script></body></html>
 """
+SAYFA = SAYFA.replace("__SATIRLAR__", json.dumps(list(SATIR_KIMLIKLERI)))
 
 
 def sunucu_olustur(host: str, port: int, yayin: Yayin, referans_iste: Callable[[], None]) -> ThreadingHTTPServer:
@@ -211,7 +218,7 @@ def main() -> int:
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--piksel-esigi", type=float, default=25.0,
-                    help="bir pikselin 'değişti' sayılması için gri düzey farkı (kamera gürültüsünün üstünde)")
+                    help="bir pikselin 'değişti' sayılması için herhangi bir renk kanalındaki fark (kamera gürültüsünün üstünde)")
     ap.add_argument("--nesne-orani", type=float, default=0.02,
                     help="boş kutuya göre değişen piksel oranı; üstü = nesne var (ışık kutusunda ayarla)")
     ap.add_argument("--hareket-orani", type=float, default=0.01,
@@ -249,12 +256,12 @@ def main() -> int:
                     continue
                 print("Kamera akışı bitti.", file=sys.stderr)
                 break
-            gri = cv2.cvtColor(cv2.resize(kare, (160, 120)), cv2.COLOR_BGR2GRAY)
+            kucuk = cv2.resize(kare, (160, 120))  # renkli: gri, zeminle aynı parlaklıktaki nesneyi kaçırır
             if referans_istegi.is_set():
                 referans_istegi.clear()
-                ck.kapi.referans_al(gri)
+                ck.kapi.referans_al(kucuk)
             # Model yalnızca nesne sabitken, isle() içinde bu karede çağrılır.
-            durum = ck.isle(gri, lambda bgr=kare: oturum.run(
+            durum = ck.isle(kucuk, lambda bgr=kare: oturum.run(
                 None, {girdi: onisleme.dizi_hazirla(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))})[0])
 
             simdi = time.perf_counter()
