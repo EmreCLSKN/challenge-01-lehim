@@ -63,8 +63,23 @@ Denetlenenler:
 
 Herhangi bir `HATA` varsa çıkış kodu 1'dir.
 
+## egit.py: MobileNetV2 eğitimi ve ONNX (`opset=13`) ihracı (`G-26`)
+
+`test-seti/siniflar.txt` sınıf sırasını (`K-16`), `docs/bolme_raporu.json` içindeki kilitli `val_nesne_kimlikleri` ayrımını (`K-18`) ve `src/onisleme.py` önişlemesini (`K-26`) birebir kullanarak 4 sınıflı, Softmax'sız ham logit üreten `model/model.onnx` (`opset=13`, sabit `(1, 3, 224, 224)` float32) üretir (`K-08`):
+
+```bash
+# Model B (TrashNet + TACO): Colab veya yerel GPU/CPU
+python3 training/egit.py veri_seti/trashnet_egitim veri_seti/taco_ek_egitim \
+  --siniflar test-seti/siniflar.txt \
+  --bolme-raporu docs/bolme_raporu.json \
+  --cikti-onnx model/model.onnx \
+  --val-logit-cikti val_logitler.npz
+
+# Sözleşme doğrulaması
+python3 src/model_kontrol.py
+```
+
 ## TODO
 
-- Eğitim betiği (MobileNetV2, 4 sınıf, ışık kutusu verisi)
-- ONNX dışa aktarma ve TIDL int8 PTQ derlemesi (`model/artifacts/`)
-- Sıcaklık ölçekleme (T) ve enerji eşiği kalibrasyonu, sonucu `model/esik.json`'a yaz
+- TIDL int8 PTQ derlemesi (`model/artifacts/`, `G-29`)
+- Sıcaklık ölçekleme (T) ve enerji eşiği kalibrasyonu, sonucu `model/esik.json`'a yaz (`G-27` / `G-34`)

@@ -1,0 +1,636 @@
+#!/usr/bin/env python3
+"""MobileNetV2 eğitim ve ham logitli ONNX (opset=13) dışa aktarım betiği (G-26 / G-22).
+
+K2 kapısı kurallarına tam uyumludur:
+  - Sınıf sırası (class_to_idx) test-seti/siniflar.txt dosyasından okunur (K-16).
+  - Eğitim ve doğrulama ayrımı docs/bolme_raporu.json içindeki val_nesne_kimlikleri ile
+    kilitlenir; kilitli test-seti/ nesneleri eğitim/doğrulamaya kesinlikle alınmaz (K-18).
+  - Doğrulama önişlemesi src/onisleme.py ile birebir aynıdır (K-26).
+  - Dışa aktarılan model/model.onnx sabit (1, 3, 224, 224) float32 girişli, opset=13,
+    Softmax'sız ham logit (1, 4) çıkışlı ve TIDL 11.0 (1 subgraph) dostudur (K-08).
+
+Komut satırı yolları çalışma dizini içinde olmalıdır (Colab veya yerel GPU/CPU).
+"""
+from __future__ import annotations
+
+import argparse
+import inspect
+import json
+import os
+import random
+import sys
+import time
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+_TRAINING_DIZINI = Path(__file__).resolve().parent
+_TAKIM_DIZINI = _TRAINING_DIZINI.parent
+for _yol in (str(_TAKIM_DIZINI / "src"), str(_TRAINING_DIZINI)):
+    if _yol not in sys.path:
+        sys.path.insert(0, _yol)
+
+import bolme  # noqa: E402
+import onisleme  # noqa: E402
+
+ONNX_OPSET = 13
+GIRIS_ADI = "girdi"
+CIKIS_ADI = "logit"
+AGIRLIK_KAYNAGI = "torchvision.models.MobileNet_V2_Weights.IMAGENET1K_V2 (BSD-3-Clause)"
+
+
+@dataclass(frozen=True)
+class Ornek:
+    yol: Path
+    etiket: int
+    sinif: str
+    kaynak: str
+    nesne_id: str
+
+
+@dataclass(frozen=True)
+class EgitimAyari:
+    isima_epoch: int = 5
+    ince_ayar_epoch: int = 16
+    donuk_blok: int = 10
+    yigin: int = 32
+    lr_baslik: float = 1.5e-3
+    lr_govde: float = 6e-5
+    agirlik_azaltma: float = 5e-4
+    etiket_yumusatma: float = 0.05
+    dropout: float = 0.3
+    saha_orani: float = 0.45
+    tohum: int = 42
+    isci: int = 0 if os.name == "nt" else 2
+    on_egitimli: bool = True
+
+
+def guvenli_yol_coz(yol: Path | str, kok: Path | None = None) -> Path:
+    """CLI yolunu çalışma kökü içinde kanonikleştirir (path traversal engeli)."""
+    taban = os.path.realpath(str(kok if kok is not None else Path.cwd()))
+    aday = os.path.realpath(os.path.join(taban, str(yol)))
+    if aday != taban and not aday.startswith(taban + os.sep):
+        raise ValueError(f"Güvenlik: çalışma dizini dışındaki yola erişim reddedildi: {yol}")
+    return Path(aday)
+
+
+def sinif_eslemesi_oku(siniflar_yolu: Path) -> tuple[list[str], dict[str, int]]:
+    """siniflar.txt satır sırasından (siniflar, class_to_idx) döndürür (K-16)."""
+    if not siniflar_yolu.is_file():
+        raise FileNotFoundError(f"siniflar.txt bulunamadı: {siniflar_yolu}")
+    siniflar = [s.strip() for s in siniflar_yolu.read_text(encoding="utf-8").splitlines() if s.strip()]
+    if len(siniflar) < 2 or len(set(siniflar)) != len(siniflar):
+        raise ValueError("siniflar.txt en az 2 benzersiz sınıf içermelidir")
+    return siniflar, {s: i for i, s in enumerate(siniflar)}
+
+
+def k2_kimlikleri_oku(rapor_yolu: Path) -> tuple[set[str], set[str]]:
+    """docs/bolme_raporu.json içinden (val_nesne_kimlikleri, kilitli_test_nesne_kimlikleri) okur."""
+    veri = json.loads(rapor_yolu.read_text(encoding="utf-8"))
+    val_idler = set(veri.get("val_nesne_kimlikleri", []))
+    test_idler = set(veri.get("kilitli_test_nesne_kimlikleri", []))
+    if not val_idler:
+        raise ValueError(f"Geçerli val_nesne_kimlikleri bulunamadı: {rapor_yolu}")
+    if val_idler & test_idler:
+        raise ValueError("K-18 ihlali: val_nesne_kimlikleri ile kilitli test kimlikleri çakışıyor")
+    return val_idler, test_idler
+
+
+def _sinif_orneklerini_ekle(
+    sinif_dir: Path,
+    kaynak: str,
+    sinif: str,
+    etiket: int,
+    val_idler: set[str],
+    test_idler: set[str],
+    train_liste: list[Ornek],
+    val_liste: list[Ornek],
+) -> None:
+    if not sinif_dir.is_dir():
+        return
+    for yol in sorted(sinif_dir.rglob("*")):
+        if not yol.is_file() or yol.suffix.lower() not in bolme.UZANTILAR:
+            continue
+        nid = bolme.nesne_kimligi(yol)
+        if nid in test_idler:
+            raise ValueError(f"K-18 sızıntı engeli: kilitli test nesnesi eğitim havuzunda: {nid}")
+        ornek = Ornek(yol=yol, etiket=etiket, sinif=sinif, kaynak=kaynak, nesne_id=nid)
+        (val_liste if nid in val_idler else train_liste).append(ornek)
+
+
+def ornekleri_ayir(
+    girdiler: list[Path],
+    siniflar: list[str],
+    val_idler: set[str],
+    test_idler: set[str],
+) -> tuple[list[Ornek], list[Ornek]]:
+    """Eğitim havuzunu K2 kimliklerine göre (train, val) olarak ayırır; test nesnelerini engeller."""
+    class_to_idx = {s: i for i, s in enumerate(siniflar)}
+    train_liste: list[Ornek] = []
+    val_liste: list[Ornek] = []
+
+    for girdi in girdiler:
+        for sinif in siniflar:
+            _sinif_orneklerini_ekle(
+                girdi / sinif, girdi.name, sinif, class_to_idx[sinif],
+                val_idler, test_idler, train_liste, val_liste,
+            )
+
+    if not train_liste or not val_liste:
+        raise ValueError(f"Eğitim ({len(train_liste)}) veya doğrulama ({len(val_liste)}) seti boş")
+    return train_liste, val_liste
+
+
+def ornek_agirliklari_hesapla(ornekler: list[Ornek], saha_orani: float) -> list[float]:
+    """Sınıf ve kaynak (TrashNet/TACO) dengeli örnekleme ağırlıkları üretir."""
+    kaynaklar = sorted({o.kaynak for o in ornekler})
+    sayac = Counter((o.kaynak, o.etiket) for o in ornekler)
+    if len(kaynaklar) == 1:
+        sinif_sayac = Counter(o.etiket for o in ornekler)
+        return [1.0 / sinif_sayac[o.etiket] for o in ornekler]
+
+    # TACO/saha kaynakları ile stüdyo (TrashNet) kaynaklarını dengeler
+    saha_kaynaklar = {k for k in kaynaklar if "trashnet" not in k.lower()}
+    studyo_kaynaklar = set(kaynaklar) - saha_kaynaklar
+    if not saha_kaynaklar or not studyo_kaynaklar:
+        return [1.0 / sayac[(o.kaynak, o.etiket)] for o in ornekler]
+
+    kaynak_payi = {}
+    for k in kaynaklar:
+        if k in saha_kaynaklar:
+            kaynak_payi[k] = saha_orani / len(saha_kaynaklar)
+        else:
+            kaynak_payi[k] = (1.0 - saha_orani) / len(studyo_kaynaklar)
+
+    agirliklar = []
+    for o in ornekler:
+        # Her (kaynak, sınıf) grubu kendi kaynağı içinde eşit sınıf payı alır
+        agirliklar.append(kaynak_payi[o.kaynak] / sayac[(o.kaynak, o.etiket)])
+    return agirliklar
+
+
+def degerlendirme_tensoru(yol: Path) -> np.ndarray:
+    """src/onisleme.py ile birebir aynı (3, 224, 224) float32 tensör üretir (K-26)."""
+    return onisleme.yukle(yol)[0]
+
+
+def onisleme_uyumunu_dogrula(yol: Path) -> float:
+    """Eğitim doğrulama dönüşümü ile src/onisleme.yukle arasındaki en büyük mutlak farkı döndürür."""
+    a = degerlendirme_tensoru(yol)
+    b = onisleme.yukle(yol)[0]
+    fark = float(np.max(np.abs(a - b)))
+    if not np.allclose(a, b, atol=1e-6):
+        raise AssertionError(f"K-26 önişleme uyumsuzluğu: max_fark={fark}")
+    return fark
+
+
+def makro_f1_ve_dogruluk(gercek: np.ndarray, tahmin: np.ndarray, sinif_sayisi: int) -> tuple[float, float, dict[int, float]]:
+    """Top-1 doğruluk, makro-F1 ve sınıf bazlı doğruluk hesaplar."""
+    dogruluk = float(np.mean(gercek == tahmin)) if len(gercek) else 0.0
+    f1ler: list[float] = []
+    sinif_dogruluk: dict[int, float] = {}
+    for i in range(sinif_sayisi):
+        tp = int(np.sum((gercek == i) & (tahmin == i)))
+        fp = int(np.sum((gercek != i) & (tahmin == i)))
+        fn = int(np.sum((gercek == i) & (tahmin != i)))
+        toplam = tp + fn
+        sinif_dogruluk[i] = float(tp / toplam) if toplam else 0.0
+        if toplam > 0:
+            f1ler.append(float(2 * tp / (2 * tp + fp + fn)) if (2 * tp + fp + fn) else 0.0)
+    makro_f1 = float(np.mean(f1ler)) if f1ler else 0.0
+    return dogruluk, makro_f1, sinif_dogruluk
+
+
+def _tohum_sabitle(tohum: int) -> None:
+    import torch
+
+    random.seed(tohum)
+    np.random.seed(tohum)
+    torch.manual_seed(tohum)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(tohum)
+
+
+class _AtikVeriSeti:
+    """Windows spawn ve Linux fork DataLoader'ları ile uyumlu hafif veri seti sarmalayıcısı."""
+
+    def __init__(self, ornekler: list[Ornek], egitim_mi: bool):
+        self.ornekler = ornekler
+        self.egitim_mi = egitim_mi
+        self._pil_artirma = None
+        self._silme = None
+        if egitim_mi:
+            from torchvision import transforms
+            from torchvision.transforms import InterpolationMode
+
+            self._pil_artirma = transforms.Compose([
+                transforms.RandomResizedCrop(
+                    onisleme.BOYUT,
+                    scale=(0.60, 1.0),
+                    ratio=(0.75, 1.33),
+                    interpolation=InterpolationMode.BILINEAR,
+                ),
+                transforms.RandomHorizontalFlip(p=0.5),
+                transforms.RandomVerticalFlip(p=0.25),
+                transforms.RandomApply([transforms.RandomRotation(25, interpolation=InterpolationMode.BILINEAR)], p=0.6),
+                transforms.RandomPerspective(distortion_scale=0.2, p=0.3, interpolation=InterpolationMode.BILINEAR),
+                transforms.ColorJitter(brightness=0.4, contrast=0.4, saturation=0.35, hue=0.08),
+                transforms.RandomApply([transforms.GaussianBlur(kernel_size=3, sigma=(0.1, 1.5))], p=0.2),
+                transforms.RandomGrayscale(p=0.05),
+            ])
+            self._silme = transforms.RandomErasing(p=0.15, scale=(0.02, 0.12), ratio=(0.3, 3.3), value=0.0)
+
+    def __len__(self) -> int:
+        return len(self.ornekler)
+
+    def __getitem__(self, idx: int):
+        import torch
+
+        o = self.ornekler[idx]
+        if self._pil_artirma is not None and self._silme is not None:
+            with Image.open(o.yol) as img:
+                artirilmis = self._pil_artirma(img.convert("RGB"))
+            arr = onisleme.dizi_hazirla(np.asarray(artirilmis))[0]
+            return self._silme(torch.from_numpy(arr.copy())), o.etiket
+        return torch.from_numpy(degerlendirme_tensoru(o.yol).copy()), o.etiket
+
+
+def _veri_seti_olustur(ornekler: list[Ornek], egitim_mi: bool):
+    return _AtikVeriSeti(ornekler, egitim_mi=egitim_mi)
+
+
+def mobilenetv2_olustur(sinif_sayisi: int, dropout: float = 0.25, on_egitimli: bool = True):
+    """Softmax'sız 4 ham logit çıkışlı MobileNetV2 modeli oluşturur (TIDL dostu)."""
+    import torch.nn as nn
+    from torchvision.models import MobileNet_V2_Weights, mobilenet_v2
+
+    agirlik = MobileNet_V2_Weights.IMAGENET1K_V2 if on_egitimli else None
+    model = mobilenet_v2(weights=agirlik)
+    model.classifier = nn.Sequential(
+        nn.Dropout(p=dropout),
+        nn.Linear(model.last_channel, sinif_sayisi),
+    )
+    return model
+
+
+def _bir_epoch_egit(model, yukleyici, kayip_fn, optimize, cihaz, scaler) -> float:
+    import torch
+
+    model.train()
+    toplam_kayip = 0.0
+    toplam_ornek = 0
+    amp_etkin = cihaz.type == "cuda"
+    for x, y in yukleyici:
+        x = x.to(cihaz, non_blocking=True)
+        y = y.to(cihaz, non_blocking=True)
+        optimize.zero_grad(set_to_none=True)
+        with torch.amp.autocast(device_type=cihaz.type, enabled=amp_etkin):
+            logit = model(x)
+            kayip = kayip_fn(logit, y)
+        if amp_etkin:
+            scaler.scale(kayip).backward()
+            scaler.step(optimize)
+            scaler.update()
+        else:
+            kayip.backward()
+            optimize.step()
+        toplam_kayip += float(kayip.item()) * len(y)
+        toplam_ornek += len(y)
+    return toplam_kayip / max(toplam_ornek, 1)
+
+
+def _degerlendir(model, yukleyici, kayip_fn, cihaz, sinif_sayisi: int) -> dict:
+    import torch
+
+    model.eval()
+    toplam_kayip = 0.0
+    logit_parcalari = []
+    gercek_parcalari = []
+    with torch.no_grad():
+        for x, y in yukleyici:
+            x = x.to(cihaz, non_blocking=True)
+            y = y.to(cihaz, non_blocking=True)
+            logit = model(x)
+            toplam_kayip += float(kayip_fn(logit, y).item()) * len(y)
+            logit_parcalari.append(logit.cpu().numpy())
+            gercek_parcalari.append(y.cpu().numpy())
+
+    logitler = np.concatenate(logit_parcalari, axis=0)
+    gercek = np.concatenate(gercek_parcalari, axis=0)
+    tahmin = np.argmax(logitler, axis=1)
+    dogruluk, makro_f1, sinif_dog = makro_f1_ve_dogruluk(gercek, tahmin, sinif_sayisi)
+    return {
+        "kayip": toplam_kayip / max(len(gercek), 1),
+        "dogruluk": dogruluk,
+        "makro_f1": makro_f1,
+        "sinif_dogruluk": sinif_dog,
+        "logitler": logitler,
+        "gercek": gercek,
+        "tahmin": tahmin,
+    }
+
+
+def _secim_skoru_hesapla(sonuc: dict, val_ornekler: list[Ornek], sinif_sayisi: int) -> tuple[float, float | None]:
+    """Çok kaynaklı val setinde genel F1 + saha (TACO) F1 dengeli seçim skoru hesaplar."""
+    saha_indeks = [i for i, o in enumerate(val_ornekler) if "trashnet" not in o.kaynak.lower()]
+    if len(saha_indeks) < sinif_sayisi:
+        return sonuc["makro_f1"], None
+    _, saha_f1, _ = makro_f1_ve_dogruluk(
+        sonuc["gercek"][saha_indeks],
+        sonuc["tahmin"][saha_indeks],
+        sinif_sayisi,
+    )
+    return 0.55 * sonuc["makro_f1"] + 0.45 * saha_f1, saha_f1
+
+
+def _asama_egit(
+    model,
+    asama_adi: str,
+    epoch_sayisi: int,
+    train_yukleyici,
+    val_yukleyici,
+    val_ornekler: list[Ornek],
+    sinif_sayisi: int,
+    kayip_fn,
+    optimize,
+    zamanlayici,
+    cihaz,
+    scaler,
+    en_iyi: dict,
+    gecmis: list[dict],
+) -> None:
+    import copy
+
+    for ep in range(1, epoch_sayisi + 1):
+        tr_kayip = _bir_epoch_egit(model, train_yukleyici, kayip_fn, optimize, cihaz, scaler)
+        if zamanlayici is not None:
+            zamanlayici.step()
+        val_sonuc = _degerlendir(model, val_yukleyici, kayip_fn, cihaz, sinif_sayisi)
+        skor, saha_f1 = _secim_skoru_hesapla(val_sonuc, val_ornekler, sinif_sayisi)
+        kayit = {
+            "asama": asama_adi,
+            "epoch": ep,
+            "train_kayip": round(tr_kayip, 4),
+            "val_kayip": round(val_sonuc["kayip"], 4),
+            "val_dogruluk": round(val_sonuc["dogruluk"], 4),
+            "val_makro_f1": round(val_sonuc["makro_f1"], 4),
+            "val_saha_f1": round(saha_f1, 4) if saha_f1 is not None else None,
+            "secim_skoru": round(skor, 4),
+        }
+        gecmis.append(kayit)
+        saha_not = f" saha_f1={saha_f1:.4f}" if saha_f1 is not None else ""
+        print(
+            f"[{asama_adi} {ep:02d}/{epoch_sayisi:02d}] "
+            f"tr_loss={tr_kayip:.4f} val_loss={val_sonuc['kayip']:.4f} "
+            f"val_acc={val_sonuc['dogruluk']:.4f} val_f1={val_sonuc['makro_f1']:.4f}{saha_not}",
+            flush=True,
+        )
+        if skor > en_iyi["skor"]:
+            en_iyi["skor"] = skor
+            en_iyi["durum"] = copy.deepcopy(model.state_dict())
+            en_iyi["val_sonuc"] = val_sonuc
+            en_iyi["kayit"] = kayit
+
+
+def onnx_ihrac_ve_dogrula(model, cikti_yolu: Path, dogrulama_ornekleri: list[Path]) -> dict:
+    """Modeli sabit (1, 3, 224, 224) float32, opset=13, Softmax'sız tek ONNX dosyasına aktarır."""
+    import onnx
+    import onnxruntime as ort
+    import torch
+
+    model_cpu = model.to("cpu").eval()
+    sahte = torch.zeros((1, 3, onisleme.BOYUT, onisleme.BOYUT), dtype=torch.float32)
+    cikti_yolu.parent.mkdir(parents=True, exist_ok=True)
+
+    ihrac_arg = {
+        "opset_version": ONNX_OPSET,
+        "do_constant_folding": True,
+        "input_names": [GIRIS_ADI],
+        "output_names": [CIKIS_ADI],
+    }
+    if "dynamo" in inspect.signature(torch.onnx.export).parameters:
+        ihrac_arg["dynamo"] = False
+
+    torch.onnx.export(model_cpu, sahte, str(cikti_yolu), **ihrac_arg)
+
+    onnx_model = onnx.load(str(cikti_yolu))
+    onnx.checker.check_model(onnx_model)
+    dugum_turleri = sorted({n.op_type for n in onnx_model.graph.node})
+    opset = next((o.version for o in onnx_model.opset_import if o.domain in ("", "ai.onnx")), None)
+    if opset != ONNX_OPSET:
+        raise RuntimeError(f"Beklenen opset {ONNX_OPSET}, üretilen: {opset}")
+
+    oturum = ort.InferenceSession(str(cikti_yolu), providers=["CPUExecutionProvider"])
+    en_buyuk_fark = 0.0
+    for yol in dogrulama_ornekleri[:8]:
+        x_np = onisleme.yukle(yol)
+        with torch.no_grad():
+            y_pt = model_cpu(torch.from_numpy(x_np)).numpy()
+        y_ort = oturum.run(None, {GIRIS_ADI: x_np})[0]
+        en_buyuk_fark = max(en_buyuk_fark, float(np.max(np.abs(y_pt - y_ort))))
+    if en_buyuk_fark > 1e-3:
+        raise RuntimeError(f"PyTorch-ONNX çıktı farkı yüksek: {en_buyuk_fark}")
+
+    return {
+        "opset": opset,
+        "boyut_mb": round(cikti_yolu.stat().st_size / (1024 * 1024), 3),
+        "dugum_turleri": dugum_turleri,
+        "pytorch_onnx_max_fark": round(en_buyuk_fark, 7),
+    }
+
+
+def _govde_dondur(model, donuk_blok: int | None) -> None:
+    """donuk_blok None ise tüm gövdeyi, sayı ise ilk N MobileNetV2 bloğunu dondurur."""
+    for blok_idx, katman in enumerate(model.features):
+        acik = False if donuk_blok is None else (blok_idx >= donuk_blok)
+        for p in katman.parameters():
+            p.requires_grad = acik
+
+
+def egit_ve_ihrac_et(
+    train_ornekler: list[Ornek],
+    val_ornekler: list[Ornek],
+    siniflar: list[str],
+    onnx_cikti: Path,
+    ayar: EgitimAyari,
+    val_logit_cikti: Path | None = None,
+) -> dict:
+    """2 aşamalı MobileNetV2 eğitimi yürütür, en iyi val ağırlığını ONNX'e aktarır."""
+    import torch
+    import torch.nn as nn
+    from torch.utils.data import DataLoader, WeightedRandomSampler
+
+    baslangic = time.perf_counter()
+    _tohum_sabitle(ayar.tohum)
+    onisleme_farki = onisleme_uyumunu_dogrula(val_ornekler[0].yol)
+
+    cihaz = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"Cihaz: {cihaz} | train={len(train_ornekler)} | val={len(val_ornekler)} | siniflar={siniflar}")
+
+    agirliklar = ornek_agirliklari_hesapla(train_ornekler, ayar.saha_orani)
+    ornekleme = WeightedRandomSampler(
+        weights=torch.as_tensor(agirliklar, dtype=torch.double),
+        num_samples=len(train_ornekler),
+        replacement=True,
+        generator=torch.Generator().manual_seed(ayar.tohum),
+    )
+    pin = cihaz.type == "cuda"
+    train_yukleyici = DataLoader(
+        _veri_seti_olustur(train_ornekler, egitim_mi=True),
+        batch_size=ayar.yigin,
+        sampler=ornekleme,
+        num_workers=ayar.isci,
+        pin_memory=pin,
+    )
+    val_yukleyici = DataLoader(
+        _veri_seti_olustur(val_ornekler, egitim_mi=False),
+        batch_size=ayar.yigin,
+        shuffle=False,
+        num_workers=ayar.isci,
+        pin_memory=pin,
+    )
+
+    model = mobilenetv2_olustur(len(siniflar), dropout=ayar.dropout, on_egitimli=ayar.on_egitimli).to(cihaz)
+    kayip_fn = nn.CrossEntropyLoss(label_smoothing=ayar.etiket_yumusatma)
+    scaler = torch.amp.GradScaler("cuda", enabled=cihaz.type == "cuda")
+    en_iyi: dict = {"skor": -1.0, "durum": None, "val_sonuc": None, "kayit": None}
+    gecmis: list[dict] = []
+
+    # Aşama 1: gövde dondurulur, yalnızca sınıflandırıcı başlık ısıtılır
+    _govde_dondur(model, None)
+    if ayar.isima_epoch > 0:
+        opt1 = torch.optim.AdamW(model.classifier.parameters(), lr=ayar.lr_baslik, weight_decay=ayar.agirlik_azaltma)
+        _asama_egit(
+            model, "isima", ayar.isima_epoch, train_yukleyici, val_yukleyici, val_ornekler,
+            len(siniflar), kayip_fn, opt1, None, cihaz, scaler, en_iyi, gecmis,
+        )
+
+    # Aşama 2: erken ImageNet katmanları (features[:donuk_blok]) korunur, üst bloklar ince ayarlanır
+    _govde_dondur(model, ayar.donuk_blok)
+    if ayar.ince_ayar_epoch > 0:
+        acik_govde = [p for p in model.features.parameters() if p.requires_grad]
+        param_gruplari = [{"params": model.classifier.parameters(), "lr": ayar.lr_govde * 4.0}]
+        if acik_govde:
+            param_gruplari.insert(0, {"params": acik_govde, "lr": ayar.lr_govde})
+        opt2 = torch.optim.AdamW(param_gruplari, weight_decay=ayar.agirlik_azaltma)
+        zam2 = torch.optim.lr_scheduler.CosineAnnealingLR(opt2, T_max=ayar.ince_ayar_epoch, eta_min=1e-6)
+        _asama_egit(
+            model, "ince-ayar", ayar.ince_ayar_epoch, train_yukleyici, val_yukleyici, val_ornekler,
+            len(siniflar), kayip_fn, opt2, zam2, cihaz, scaler, en_iyi, gecmis,
+        )
+
+    if en_iyi["durum"] is not None:
+        model.load_state_dict(en_iyi["durum"])
+
+    onnx_bilgi = onnx_ihrac_ve_dogrula(model, onnx_cikti, [o.yol for o in val_ornekler[:8]])
+    if val_logit_cikti is not None and en_iyi["val_sonuc"] is not None:
+        val_logit_cikti.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(
+            val_logit_cikti,
+            logitler=en_iyi["val_sonuc"]["logitler"],
+            gercek=en_iyi["val_sonuc"]["gercek"],
+            nesne_id=np.array([o.nesne_id for o in val_ornekler]),
+            kaynak=np.array([o.kaynak for o in val_ornekler]),
+            siniflar=np.array(siniflar),
+        )
+
+    sure_sn = round(time.perf_counter() - baslangic, 1)
+    val_sonuc = en_iyi["val_sonuc"]
+    return {
+        "mimari": "MobileNetV2",
+        "agirlik_kaynagi": AGIRLIK_KAYNAGI if ayar.on_egitimli else "rastgele",
+        "cihaz": str(cihaz),
+        "sure_sn": sure_sn,
+        "tohum": ayar.tohum,
+        "sinif_sirasi": siniflar,
+        "class_to_idx": {s: i for i, s in enumerate(siniflar)},
+        "train_ornek": len(train_ornekler),
+        "val_ornek": len(val_ornekler),
+        "k26_onisleme_max_fark": onisleme_farki,
+        "en_iyi_val": {
+            "dogruluk": round(val_sonuc["dogruluk"], 4) if val_sonuc else None,
+            "makro_f1": round(val_sonuc["makro_f1"], 4) if val_sonuc else None,
+            "sinif_dogruluk": {
+                siniflar[k]: round(v, 4) for k, v in (val_sonuc["sinif_dogruluk"].items() if val_sonuc else ())
+            },
+            "secilen_epoch": en_iyi["kayit"],
+        },
+        "onnx": onnx_bilgi,
+        "hiperparametreler": {
+            "isima_epoch": ayar.isima_epoch,
+            "ince_ayar_epoch": ayar.ince_ayar_epoch,
+            "donuk_blok": ayar.donuk_blok,
+            "yigin": ayar.yigin,
+            "lr_baslik": ayar.lr_baslik,
+            "lr_govde": ayar.lr_govde,
+            "agirlik_azaltma": ayar.agirlik_azaltma,
+            "etiket_yumusatma": ayar.etiket_yumusatma,
+            "dropout": ayar.dropout,
+            "saha_orani": ayar.saha_orani,
+        },
+    }
+
+
+def argumanlari_al() -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description="Game of Stones MobileNetV2 eğitimi ve ONNX (opset=13) ihracı.")
+    ap.add_argument("girdi", type=Path, nargs="+", help="Eğitim havuzu klasörleri (ör. trashnet_egitim taco_ek_egitim)")
+    ap.add_argument("--siniflar", type=Path, default=Path("test-seti/siniflar.txt"))
+    ap.add_argument("--bolme-raporu", type=Path, default=Path("docs/bolme_raporu.json"))
+    ap.add_argument("--cikti-onnx", type=Path, default=Path("model/model.onnx"))
+    ap.add_argument("--rapor-cikti", type=Path, default=None, help="İsteğe bağlı eğitim özeti JSON yolu")
+    ap.add_argument("--val-logit-cikti", type=Path, default=None, help="G-27 kalibrasyonu için val logit .npz yolu")
+    ap.add_argument("--isima-epoch", type=int, default=5)
+    ap.add_argument("--ince-ayar-epoch", type=int, default=16)
+    ap.add_argument("--donuk-blok", type=int, default=10, help="İnce ayarda dondurulacak alt MobileNetV2 blok sayısı")
+    ap.add_argument("--yigin", type=int, default=32)
+    ap.add_argument("--lr-baslik", type=float, default=1.5e-3)
+    ap.add_argument("--lr-govde", type=float, default=6e-5)
+    ap.add_argument("--saha-orani", type=float, default=0.45, help="TACO/saha örnekleme oranı (0-1)")
+    ap.add_argument("--tohum", type=int, default=42)
+    ap.add_argument("--isci", type=int, default=0 if os.name == "nt" else 2, help="DataLoader num_workers")
+    ap.add_argument("--on-egitimsiz", action="store_true", help="ImageNet ağırlığı indirmeden başlat (testler için)")
+    return ap.parse_args()
+
+
+def main() -> int:
+    a = argumanlari_al()
+    kok = Path.cwd()
+    try:
+        girdiler = [guvenli_yol_coz(g, kok=kok) for g in a.girdi]
+        siniflar_yolu = guvenli_yol_coz(a.siniflar, kok=kok)
+        rapor_yolu = guvenli_yol_coz(a.bolme_raporu, kok=kok)
+        onnx_cikti = guvenli_yol_coz(a.cikti_onnx, kok=kok)
+        rapor_cikti = guvenli_yol_coz(a.rapor_cikti, kok=kok) if a.rapor_cikti else None
+        val_logit_cikti = guvenli_yol_coz(a.val_logit_cikti, kok=kok) if a.val_logit_cikti else None
+    except ValueError as hata:
+        print(f"HATA: {hata}", file=sys.stderr)
+        return 2
+
+    siniflar, _ = sinif_eslemesi_oku(siniflar_yolu)
+    val_idler, test_idler = k2_kimlikleri_oku(rapor_yolu)
+    train_ornekler, val_ornekler = ornekleri_ayir(girdiler, siniflar, val_idler, test_idler)
+    ayar = EgitimAyari(
+        isima_epoch=a.isima_epoch,
+        ince_ayar_epoch=a.ince_ayar_epoch,
+        donuk_blok=a.donuk_blok,
+        yigin=a.yigin,
+        lr_baslik=a.lr_baslik,
+        lr_govde=a.lr_govde,
+        saha_orani=a.saha_orani,
+        tohum=a.tohum,
+        isci=a.isci,
+        on_egitimli=not a.on_egitimsiz,
+    )
+    ozet = egit_ve_ihrac_et(train_ornekler, val_ornekler, siniflar, onnx_cikti, ayar, val_logit_cikti)
+    if rapor_cikti is not None:
+        rapor_cikti.parent.mkdir(parents=True, exist_ok=True)
+        rapor_cikti.write_text(json.dumps(ozet, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(ozet, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

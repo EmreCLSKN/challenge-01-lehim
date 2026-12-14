@@ -1,0 +1,68 @@
+{
+  "mimari": "MobileNetV2",
+  "agirlik_kaynagi": "torchvision.models.MobileNet_V2_Weights.IMAGENET1K_V2 (BSD-3-Clause)",
+  "cihaz": "cuda",
+  "sure_sn": 270.0,
+  "tohum": 42,
+  "sinif_sirasi": [
+    "pet",
+    "cam",
+    "metal",
+    "kagit-karton"
+  ],
+  "class_to_idx": {
+    "pet": 0,
+    "cam": 1,
+    "metal": 2,
+    "kagit-karton": 3
+  },
+  "train_ornek": 2224,
+  "val_ornek": 393,
+  "k26_onisleme_max_fark": 0.0,
+  "en_iyi_val": {
+    "dogruluk": 0.9338,
+    "makro_f1": 0.9227,
+    "sinif_dogruluk": {
+      "pet": 0.8452,
+      "cam": 0.9091,
+      "metal": 0.9429,
+      "kagit-karton": 0.9877
+    },
+    "secilen_epoch": {
+      "asama": "ince-ayar",
+      "epoch": 11,
+      "train_kayip": 0.389,
+      "val_kayip": 0.4049,
+      "val_dogruluk": 0.9338,
+      "val_makro_f1": 0.9227,
+      "val_saha_f1": 0.878,
+      "secim_skoru": 0.9026
+    }
+  },
+  "onnx": {
+    "opset": 13,
+    "boyut_mb": 8.477,
+    "dugum_turleri": [
+      "Add",
+      "Clip",
+      "Constant",
+      "Conv",
+      "Flatten",
+      "Gemm",
+      "GlobalAveragePool"
+    ],
+    "pytorch_onnx_max_fark": 6.5e-06
+  },
+  "hiperparametreler": {
+    "isima_epoch": 5,
+    "ince_ayar_epoch": 16,
+    "donuk_blok": 10,
+    "yigin": 32,
+    "lr_baslik": 0.0015,
+    "lr_govde": 6e-05,
+    "agirlik_azaltma": 0.0005,
+    "etiket_yumusatma": 0.05,
+    "dropout": 0.3,
+    "saha_orani": 0.45
+  }
+}
