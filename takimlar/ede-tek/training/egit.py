@@ -85,6 +85,8 @@ def main():
     p.add_argument('--adim', type=int, default=70000)
     p.add_argument('--ae', default='ozgun', choices=sorted(ortak.AE_TURLERI),
                    help='otokodlayıcı: ozgun (EfficientAD) ya da tidl (tamamı C7x uyumlu)')
+    p.add_argument('--artirma', action='store_true',
+                   help='eğitimde küçük kayma/dönme/ölçek artırması (elle yerleştirilen kartlar için)')
     a = p.parse_args()
 
     torch.manual_seed(TOHUM)
@@ -93,7 +95,8 @@ def main():
     cihaz = 'cuda' if torch.cuda.is_available() else 'cpu'
     a.cikti.mkdir(parents=True, exist_ok=True)
 
-    egitim = DataLoader(Klasor(a.veri / 'egitim', ortak.egitim_donusumu), batch_size=1,
+    donusum = ortak.egitim_donusumu_artirmali if a.artirma else ortak.egitim_donusumu
+    egitim = DataLoader(Klasor(a.veri / 'egitim', donusum), batch_size=1,
                         shuffle=True, num_workers=4, pin_memory=True)
     egitim_sade = DataLoader(Klasor(a.veri / 'egitim', ortak.temel_donusum), batch_size=1)
     dogrulama = DataLoader(Klasor(a.veri / 'dogrulama', ortak.temel_donusum), batch_size=1)
@@ -140,7 +143,7 @@ def main():
     modeller = (ogretmen, ogrenci, ae, ogr_ort, ogr_std)
     q = harita_normalizasyonu(modeller, dogrulama, cihaz)
     sonuc = test_et(modeller, q, a.veri / 'test', cihaz)
-    sonuc.update(adim=a.adim, ae=a.ae, egitim_suresi_dk=round((time.time() - t0) / 60, 1),
+    sonuc.update(adim=a.adim, ae=a.ae, artirma=a.artirma, egitim_suresi_dk=round((time.time() - t0) / 60, 1),
                  n_egitim=len(egitim.dataset))
     print(json.dumps(sonuc, indent=2, ensure_ascii=False))
 

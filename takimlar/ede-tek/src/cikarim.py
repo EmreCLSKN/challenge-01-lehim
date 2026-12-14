@@ -5,8 +5,14 @@ son skor katmanları (haritaların birleştirilmesi, normalizasyon, 1x1 toplayı
 CPU sağlayıcısıyla Arm'da çalışır. Bu ayrım derleme sırasında verilir (training/tidl_derle.py --cpu-katman)
 ve model/tidl_8bit/ altındaki derlenmiş dosyalarda kayıtlıdır; burada ek bir ayar gerekmez.
 
+Model klasöründe isteğe bağlı on_isleme.json varsa (kendi veri setimiz için):
+  "yumusatma": küçültme öncesi Gauss yumuşatması (on_isleme.py; veri hazırlamadakiyle aynı olmalı)
+  "yok_say":   56x56 .npy dosyası; 1 olan hücreler skora katılmaz (ör. sensör ızgaraları)
+Dosya yoksa davranış öncekiyle aynıdır (VisA modelleri).
+
 Yalnızca numpy, Pillow ve onnxruntime (Edge AI paketindeki TIDL sağlayıcılı sürüm) kullanır.
 """
+import json
 import os
 import sys
 from pathlib import Path
@@ -14,6 +20,9 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as rt
 from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from on_isleme import kucult  # noqa: E402
 
 BOYUT = 256
 ORT = np.array([0.485, 0.456, 0.406], np.float32)
@@ -63,12 +72,25 @@ class AnomaliModeli:
         else:
             self.oturum = rt.InferenceSession(str(onnx_yolu), providers=['CPUExecutionProvider'], sess_options=ayar)
         self.girdi_adi = self.oturum.get_inputs()[0].name
+        ayar_yolu = model_dizini / 'on_isleme.json'
+        ayar = json.loads(ayar_yolu.read_text()) if ayar_yolu.exists() else {}
+        self.yumusatma = ayar.get('yumusatma')
+        self.tut = None   # 56x56; 0 = yok sayılan hücre
+        if ayar.get('yok_say'):
+            self.tut = (np.load(model_dizini / ayar['yok_say']) == 0).astype(np.float32)
+
+    def on_isle(self, goruntu):
+        """Modelin ön işlemesi: on_isleme.json'daki yumuşatmayla küçültme + normalizasyon."""
+        if self.yumusatma is not None:
+            goruntu = kucult(goruntu, BOYUT, self.yumusatma)
+        return on_isle(goruntu)
 
     def ham_harita(self, x):
-        """(1, 3, 256, 256) girdi -> 56x56 anomali haritası."""
-        return self.oturum.run(None, {self.girdi_adi: x})[0][0, 0]
+        """(1, 3, 256, 256) girdi -> 56x56 anomali haritası (yok sayılan hücreler 0)."""
+        h = self.oturum.run(None, {self.girdi_adi: x})[0][0, 0]
+        return h if self.tut is None else h * self.tut
 
     def __call__(self, goruntu):
         """PIL görüntüsü -> (256x256 anomali haritası, görüntü skoru = haritanın en büyük değeri)."""
-        harita = haritayi_buyut(self.ham_harita(on_isle(goruntu)))
+        harita = haritayi_buyut(self.ham_harita(self.on_isle(goruntu)))
         return harita, float(harita.max())

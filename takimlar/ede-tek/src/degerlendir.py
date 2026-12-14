@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cikarim import AnomaliModeli, on_isle, haritayi_buyut  # noqa: E402
+from cikarim import AnomaliModeli, haritayi_buyut  # noqa: E402
 from metrik import auroc  # noqa: E402
 
 
@@ -44,7 +44,7 @@ def main():
     print(f'model yüklendi ({yukleme_sn:.1f} sn), hızlandırıcı: {model.hizlandirici}', flush=True)
 
     # Isınma: ilk çalıştırmalardaki tek seferlik hazırlık süresi ölçüme girmesin
-    x = on_isle(Image.open(yollar[0]))
+    x = model.on_isle(Image.open(yollar[0]))
     for _ in range(a.isinma):
         model.ham_harita(x)
 
@@ -57,7 +57,7 @@ def main():
         maske = np.array(Image.open(a.test_seti / 'maskeler' / yol.name)) > 0
 
         t_bas = time.perf_counter()
-        x = on_isle(goruntu)                             # ön işleme (Arm)
+        x = model.on_isle(goruntu)                       # ön işleme (Arm)
         t_model = time.perf_counter()
         ham = model.ham_harita(x)                        # ağ (C7x) + skor katmanları (Arm)
         t_model_son = time.perf_counter()

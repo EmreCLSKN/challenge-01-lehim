@@ -12,6 +12,7 @@
 #   GUNLUK      log ve adım işaretleri klasörü                    varsayılan: $T3_KOK/gece_<kategori>_<ae>
 #   CPU_KATMAN  TIDL'de CPU'ya bırakılacak düğümler (virgülle)  varsayılan: AE türüne göre
 #   BEKLE_LOG   bu dosyada "HEPSI BITTI" görünene kadar bekle (arka plan indirmesi için)
+#   EGITIM_EK   egit.py'ye eklenecek seçenekler (ör. --artirma)
 #
 # Her adım $G/<adim>.log'a yazar, bitince <adim>.tamam bırakır; yeniden çalıştırılınca biten adımlar
 # atlanır. Hata olursa $G/HATA dosyasına adım adı yazılır ve betik durur. Her şey bitince $G/BITTI.
@@ -88,7 +89,7 @@ if [ "${OPERATOR_DENETIMI:-1}" = 1 ] && [ ! -f "$G/03_rastgele_tidl.tamam" ]; th
     fi
 fi
 adim 04_egitim     egitim_py egit.py --veri "$VERI" --ogretmen "$T/EfficientAD/models/teacher_small.pth" \
-                       --cikti "$CIK" --adim "$ADIM" --ae "$AE"
+                       --cikti "$CIK" --adim "$ADIM" --ae "$AE" ${EGITIM_EK:-}
 adim 05_onnx       egitim_py onnx_aktar.py --paket "$CIK/paket.pt" --cikti "$CIK/model.onnx"
 if [ "${YALNIZ_EGITIM:-0}" = 1 ]; then
     not_ "YALNIZ_EGITIM=1: TIDL adımları atlandı"; touch "$G/BITTI"; exit 0

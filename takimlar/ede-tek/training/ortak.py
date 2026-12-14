@@ -31,6 +31,19 @@ def egitim_donusumu(goruntu):
     return temel_donusum(goruntu), temel_donusum(ae_donusum(goruntu))
 
 
+# Kartın yerleşimindeki küçük farklar (kayma, eğiklik, ölçek) normal sayılsın diye (kendi verimizde: elle
+# yerleştirilen kart). Kenarda açılan boşluk zemin rengiyle doldurulur (açık gri kâğıt).
+ZEMIN_RGB = (176, 173, 176)
+geometrik_artirma = transforms.RandomApply([transforms.RandomAffine(
+    degrees=2, translate=(0.02, 0.02), scale=(0.98, 1.02),
+    interpolation=transforms.InterpolationMode.BILINEAR, fill=ZEMIN_RGB)], p=0.7)
+
+
+def egitim_donusumu_artirmali(goruntu):
+    goruntu = geometrik_artirma(goruntu)
+    return temel_donusum(goruntu), temel_donusum(ae_donusum(goruntu))
+
+
 def pdn_small(cikis=KANAL):
     """Patch Description Network (küçük). Dolgusuz; 256 girişte 56x56 çıkış."""
     return nn.Sequential(

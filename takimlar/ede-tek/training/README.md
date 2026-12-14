@@ -18,6 +18,8 @@ Eğitim, ONNX'e dönüştürme ve TIDL derleme betikleri. Hepsi PC'de (WSL2 Ubun
 | `gece.sh` | Uçtan uca zincir: veri → eğitim → ONNX → TIDL 8/16 bit → özet | — |
 | `k5.sh` | Var olan bir ONNX'i 16 ve 8 bit derleyip ölçer, sadakat ölçütlerini çıkarır | — |
 | `kategoriler.sh` | Başka VisA kategorilerini (ör. pcb2–4) aynı ayarlarla eğitir, 8 bit derler ve ölçer | — |
+| `veri_topla.py` | Kamerayla kendi veri setimizi toplar: sağlam / hatalı (türüyle) kayıt, fareyle hata maskesi, kart numarası; protokol `VERI_TOPLAMA.md` | Windows ya da Linux, OpenCV |
+| `kendi_hazirla.py` | Toplanan veriyi kart numarasına göre eğitim / doğrulama / test olarak ayırır (test kartları eğitime girmez), 256×256 | venv-egitim |
 | `esik_hesapla.py` | Karar eşiğini yalnızca sağlam doğrulama görüntülerinden, TIDL yoluyla hesaplar (`model/esik.json`) | venv-tidl |
 
 Teslim edilen model şu ayarlarla üretildi:

@@ -32,7 +32,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cikarim import AnomaliModeli, haritayi_buyut, on_isle  # noqa: E402
+from cikarim import AnomaliModeli, haritayi_buyut  # noqa: E402
 
 IMX219 = ("v4l2src device=/dev/video-imx219-cam0 ! video/x-bayer,width=1920,height=1080,format=rggb ! "
           "tiovxisp sink_0::device=/dev/v4l-subdev2 sensor-name=SENSOR_SONY_IMX219_RPI "
@@ -318,7 +318,7 @@ def main():
                 continue
             bolge_bgr = bolgeyi_kirp(kare, bolge)
             t0 = time.perf_counter()
-            x = on_isle(Image.fromarray(cv2.cvtColor(bolge_bgr, cv2.COLOR_BGR2RGB)))
+            x = model.on_isle(Image.fromarray(cv2.cvtColor(bolge_bgr, cv2.COLOR_BGR2RGB)))
             harita = haritayi_buyut(model.ham_harita(x))
             sure_ms = (time.perf_counter() - t0) * 1000
             simdi = time.perf_counter()
