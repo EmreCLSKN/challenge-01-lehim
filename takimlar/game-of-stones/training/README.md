@@ -39,11 +39,11 @@ python3 training/saha_foto_hazirla.py denetle temiz-tur1/ --tur g12
 
 ## acik_veri_hazirla.py: açık lisanslı eğitim/OOD veri indirme (TrashNet + TACO)
 
-Eğitim ve OOD verilerini repoya kopyalamadan (`K-20`) yalnızca izinli HTTPS kaynaklarından indirir: **TrashNet (`MIT`)** temiz arka plan verisi + **TACO (`CC BY 4.0`)** gerçek saha bbox kırpımları (`test-seti/` ile `0 image_id` ve `0 dHash` çakışması). Tüm görsellerin EXIF/GPS üst verileri silinir ve `LISANS_VE_ATIFLAR.md` otomatik üretilir.
+Eğitim ve OOD verilerini repoya kopyalamadan (`K-20`) yalnızca izinli HTTPS kaynaklarından indirir: **TrashNet (`MIT`)** temiz arka plan verisi + **TACO (`CC BY 4.0 / CC`, `img.tacodataset.org`)** gerçek saha bbox kırpımları (`ODbL`/`SA`/`NC` görselleri dışlanır; `test-seti/` ile `0 image_id` ve `0 dHash` çakışması, OOD için 4 sınıftan nesne içermeyen saf kare seçimi). Tüm görsellerin EXIF/GPS üst verileri silinir ve `LISANS_VE_ATIFLAR.md` otomatik üretilir.
 
 ```bash
-# eğitim + kilitli test adayı + dengeli OOD setini çalışma dizini altında üret
-python3 training/acik_veri_hazirla.py --cikti veri_seti --ood-kategori-siniri 10
+# eğitim + kilitli test adayı + dengeli saf OOD setini çalışma dizini altında üret
+python3 training/acik_veri_hazirla.py --cikti veri_seti --ood-kategori-siniri 8
 ```
 
 ## Model ihracından sonra: sözleşme kontrolü (`src/model_kontrol.py`)

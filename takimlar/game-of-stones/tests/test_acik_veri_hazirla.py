@@ -66,6 +66,56 @@ class AcikVeriHazirlaTest(unittest.TestCase):
         self.assertEqual(avh.taco_lisans_etiketi("CC"), avh.LISANS_TACO_CC)
         self.assertEqual(avh.taco_lisans_etiketi(None), avh.LISANS_CC_BY)
 
+    def test_odbl_ve_karisik_ood_goruntuleri_dislanir(self) -> None:
+        veri = {
+            "categories": [
+                {"id": 1, "name": "Clear plastic bottle"},
+                {"id": 2, "name": "Styrofoam piece"},
+            ],
+            "images": [
+                {
+                    "id": 10, "width": 640, "height": 480, "license": None,
+                    "flickr_url": "https://img.tacodataset.org/img/10.jpg",
+                    "flickr_640_url": "https://img.tacodataset.org/thumb/10_640.jpg",
+                },
+                {
+                    "id": 11, "width": 640, "height": 480,
+                    "license": "ODBL (c) OpenLitterMap & Contributors",
+                    "flickr_url": "https://olm-s3.s3.eu-west-1.amazonaws.com/11.jpg",
+                    "flickr_640_url": "https://img.tacodataset.org/thumb/11_640.jpg",
+                },
+                {
+                    "id": 12, "width": 640, "height": 480, "license": "CC",
+                    "flickr_url": "https://img.tacodataset.org/img/12.jpg",
+                    "flickr_640_url": "https://img.tacodataset.org/thumb/12_640.jpg",
+                },
+                {
+                    "id": 13, "width": 640, "height": 480, "license": None,
+                    "flickr_url": "https://img.tacodataset.org/img/13.jpg",
+                    "flickr_640_url": "https://img.tacodataset.org/thumb/13_640.jpg",
+                },
+            ],
+            "annotations": [
+                # 10: geçerli PET
+                {"image_id": 10, "category_id": 1, "bbox": [50.0, 50.0, 220.0, 220.0]},
+                # 11: ODbL PET -> dışlanmalı
+                {"image_id": 11, "category_id": 1, "bbox": [50.0, 50.0, 220.0, 220.0]},
+                # 12: aynı fotoğrafta hem PET hem OOD -> OOD olarak dışlanmalı
+                {"image_id": 12, "category_id": 1, "bbox": [10.0, 10.0, 180.0, 180.0]},
+                {"image_id": 12, "category_id": 2, "bbox": [250.0, 100.0, 220.0, 220.0]},
+                # 13: yalnızca OOD -> kabul edilmeli
+                {"image_id": 13, "category_id": 2, "bbox": [80.0, 80.0, 220.0, 220.0]},
+            ],
+        }
+        secili = avh._taco_adaylarini_topla(veri, test_sinif_basi=5, ek_egitim_sinif_basi=5, ood_hedef=5)
+        pet_idler = {a["image_id"] for a in secili.get(sfh.SINIF_PET, [])}
+        ood_idler = {a["image_id"] for a in secili.get(sfh.SINIF_OOD, [])}
+        self.assertEqual(pet_idler, {10, 12})
+        self.assertEqual(ood_idler, {13})
+        self.assertFalse(avh.taco_lisans_uygun_mu({
+            "id": 820, "license": None, "flickr_url": "https://img.tacodataset.org/img/820.jpg",
+        }))
+
     def test_ood_kategori_siniri_dengeli_secim_yapar(self) -> None:
         with tempfile.TemporaryDirectory() as gecici:
             kok = Path(gecici).resolve()

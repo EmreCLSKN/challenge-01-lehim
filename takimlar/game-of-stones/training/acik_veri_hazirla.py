@@ -46,6 +46,9 @@ IZINLI_SUNUCULAR = (
 LISANS_MIT = "MIT"
 LISANS_CC_BY = "TACO (CC BY 4.0 / arXiv:2003.06975)"
 LISANS_TACO_CC = "CC (TACO)"
+YASAK_LISANS_ANAHTARLARI = ("ODBL", "OPENLITTERMAP", "BY-NC", "BY-SA", "NONCOMMERCIAL", "SHAREALIKE")
+# K-46: okunabilir kargo adresi (kişisel veri) içeren TACO görüntü kimlikleri
+HARIC_TACO_IDLER = frozenset({820, 1151})
 BOLME_TRASHNET_EGITIM = "trashnet_egitim"
 BOLME_TRASHNET_OOD = "trashnet_ood"
 BOLME_TACO_EGITIM = "taco_ek_egitim"
@@ -196,6 +199,33 @@ def taco_lisans_etiketi(ham_lisans: str | None) -> str:
     return metin
 
 
+def taco_lisans_uygun_mu(im: dict) -> bool:
+    """Share-Alike (ODbL/SA), NC, K-46 hariç listesi veya izinli sunucu dışı TACO görsellerini dışlar."""
+    if im.get("id") in HARIC_TACO_IDLER:
+        return False
+    lic = (im.get("license") or "").upper()
+    if any(k in lic for k in YASAK_LISANS_ANAHTARLARI):
+        return False
+    kaynak_url = im.get("flickr_url") or im.get("flickr_640_url") or ""
+    if not kaynak_url:
+        return False
+    try:
+        url_dogrula(kaynak_url)
+    except ValueError:
+        return False
+    return True
+
+
+def _goruntu_siniflarini_esle(annotations: list[dict], cats: dict[int, str]) -> dict[int, set[str]]:
+    """Her TACO image_id içinde bulunan eşlenmiş sınıfları toplar."""
+    sonuc: dict[int, set[str]] = defaultdict(set)
+    for ann in annotations:
+        sinif = TACO_ESLEME.get(cats.get(ann["category_id"], ""))
+        if sinif:
+            sonuc[ann["image_id"]].add(sinif)
+    return sonuc
+
+
 def trashnet_hazirla(veri_koku: Path, mevcut_hashler: list[int]) -> list[dict]:
     veri_koku = veri_koku.resolve()
     onbellek = sfh.guvenli_yol_coz("_indirme_onbellek", kok=veri_koku)
@@ -213,7 +243,10 @@ def trashnet_hazirla(veri_koku: Path, mevcut_hashler: list[int]) -> list[dict]:
     kayitlar: list[dict] = []
     tum_dosyalar = sorted(
         y for y in ham_dir.rglob("*")
-        if y.is_file() and y.suffix.lower() in sfh.UZANTILAR
+        if y.is_file()
+        and y.suffix.lower() in sfh.UZANTILAR
+        and "__MACOSX" not in y.parts
+        and not y.name.startswith("._")
     )
     for yol in tum_dosyalar:
         sinif = TRASHNET_ESLEME.get(yol.parent.name.lower())
@@ -239,16 +272,23 @@ def trashnet_hazirla(veri_koku: Path, mevcut_hashler: list[int]) -> list[dict]:
     return kayitlar
 
 
-def _ann_aday_olustur(ann: dict, imgs: dict[int, dict], cats: dict[int, str]) -> tuple[str, dict] | None:
+def _ann_aday_olustur(
+    ann: dict,
+    imgs: dict[int, dict],
+    cats: dict[int, str],
+    goruntu_siniflari: dict[int, set[str]] | None = None,
+) -> tuple[str, dict] | None:
     ham_kat = cats.get(ann["category_id"], "")
     sinif = TACO_ESLEME.get(ham_kat)
     im = imgs.get(ann["image_id"]) if sinif else None
-    url = (im.get("flickr_640_url") or im.get("flickr_url")) if im else None
-    if not sinif or not im or not url:
+    if not sinif or not im or not taco_lisans_uygun_mu(im):
         return None
+    if sinif == sfh.SINIF_OOD and goruntu_siniflari and goruntu_siniflari.get(im["id"]) != {sfh.SINIF_OOD}:
+        return None
+    url = im.get("flickr_640_url") or im.get("flickr_url")
     w, h = ann["bbox"][2], ann["bbox"][3]
     oran = w / max(h, 1.0)
-    if max(w, h) < 160 or min(w, h) < 75 or not (0.2 <= oran <= 5.0):
+    if not url or max(w, h) < 160 or min(w, h) < 75 or not (0.2 <= oran <= 5.0):
         return None
     return sinif, {
         "image_id": im["id"],
@@ -266,10 +306,11 @@ def _ann_aday_olustur(ann: dict, imgs: dict[int, dict], cats: dict[int, str]) ->
 def _taco_adaylarini_topla(data: dict, test_sinif_basi: int, ek_egitim_sinif_basi: int, ood_hedef: int) -> dict[str, list[dict]]:
     imgs = {im["id"]: im for im in data["images"]}
     cats = {c["id"]: c["name"] for c in data["categories"]}
+    goruntu_siniflari = _goruntu_siniflarini_esle(data["annotations"], cats)
     sinif_en_iyi: dict[str, dict[int, dict]] = defaultdict(dict)
 
     for ann in data["annotations"]:
-        sonuc = _ann_aday_olustur(ann, imgs, cats)
+        sonuc = _ann_aday_olustur(ann, imgs, cats, goruntu_siniflari)
         if sonuc is None:
             continue
         sinif, aday = sonuc
@@ -389,7 +430,7 @@ def taco_hazirla(
     test_sinif_basi: int = 30,
     ek_egitim_sinif_basi: int = 80,
     ood_hedef: int = 60,
-    ood_kategori_siniri: int = 10,
+    ood_kategori_siniri: int = 8,
 ) -> list[dict]:
     veri_koku = veri_koku.resolve()
     onbellek = sfh.guvenli_yol_coz("_indirme_onbellek", kok=veri_koku)
@@ -441,7 +482,7 @@ def atif_belgesi_metni(kayitlar: list[dict]) -> str:
     satirlar = [
         "# Açık Lisanslı Veri Seti Kaynakları ve Atıf Tablosu",
         "",
-        "Tüm görseller dağıtıma izin veren açık lisanslıdır (**MIT** ve **CC BY 4.0**; `NC`/`SA` içermez).",
+        "Tüm görseller dağıtıma izin veren açık lisanslıdır (**MIT** ve **CC BY 4.0 / CC**; `ODbL`/`NC`/`SA` içermez).",
         "Kilitli test seti ile eğitim setleri arasında **0 `image_id` çakışması** ve **0 `dHash` yakın-kopya** doğrulanmıştır.",
         "",
         "## Özet Dağılım",
@@ -489,7 +530,7 @@ def main() -> int:
     ap.add_argument("--test-sinif-basi", type=int, default=30)
     ap.add_argument("--ek-egitim-sinif-basi", type=int, default=80)
     ap.add_argument("--ood-adet", type=int, default=60)
-    ap.add_argument("--ood-kategori-siniri", type=int, default=10, help="OOD alt kategori başı üst sınır")
+    ap.add_argument("--ood-kategori-siniri", type=int, default=8, help="OOD alt kategori başı üst sınır")
     a = ap.parse_args()
 
     veri_koku = sfh.guvenli_yol_coz(a.cikti)
