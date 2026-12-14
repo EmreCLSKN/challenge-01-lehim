@@ -22,7 +22,17 @@
     },
     "kilitli_test": {
       "ad": "TACO bbox kirpim (ayri image_id)",
-      "lisans": "CC BY 4.0",
+      "lisanslar": [
+        "ODBL (c) OpenLitterMap & Contributors (ODbL 1.0)",
+        "TACO (CC BY 4.0 / arXiv:2003.06975)",
+        "CC (TACO)"
+      ],
+      "kaynak_baglantilari": [
+        "https://arxiv.org/abs/2003.06975",
+        "https://github.com/pedropro/TACO",
+        "https://opendatacommons.org/licenses/odbl/1-0/",
+        "https://openlittermap.com"
+      ],
       "repoda": true
     }
   },
@@ -57,5 +67,10 @@
     "ad_kurali_hatasi": 0,
     "image_id_cakismasi_egitim_test": 0,
     "capraz_dhash_yakin_kopya_hamming_le_5": 0
+  },
+  "kilitli_test_lisans_dagilimi": {
+    "CC (TACO)": 14,
+    "ODBL (c) OpenLitterMap & Contributors": 68,
+    "TACO (CC BY 4.0 / arXiv:2003.06975)": 38
   }
 }
