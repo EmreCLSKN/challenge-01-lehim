@@ -1,81 +1,278 @@
-"""Canlı kamera demosu (iskelet). degerlendir.sh tarafından KULLANILMAZ.
+"""Canlı demo: kamera -> nesne/sabitlik kapısı -> model -> kare oylaması -> yerel web ekranı.
 
-Akış: kare -> hareket kapısı (kare farkı) -> model -> olasılıklarda EMA -> 3 ardışık
-uyumlu karede karar (histerezis) -> ekrana karar metni. Sahne değişince durum sıfırlanır.
+degerlendir.sh tarafından KULLANILMAZ. Ekran (X11, cv2.imshow) gerektirmez: kart kendi
+üzerinde küçük bir web sunucusu açar, aynı ağdaki (ya da doğrudan Ethernet ile bağlı)
+bir bilgisayarın tarayıcısından http://<kart-ip>:8080 adresi açılır. İnternet gerekmez;
+sayfa dış kaynak (yazı tipi, betik) yüklemez.
 
-Kullanım: python3 src/canli.py [--kamera 0] [--model model/model.onnx]
-TODO işaretli yerler kartta doldurulacak.
+Karar mantığı src/canli_mantik.py'dedir (tasarım: docs/canli_tasarim.md):
+  - kutu boşken çıkarım yapılmaz,
+  - nesne oynarken (el kadrajdayken) çıkarım yapılmaz,
+  - nesne sabitken son karelerin çoğunluk kararı gösterilir.
+
+Kullanım (takım klasöründen):
+  python3 src/canli.py                         # kamera 0, port 8080
+  python3 src/canli.py --kamera /dev/video2    # V4L2 aygıtı
+  python3 src/canli.py --kamera "v4l2src device=/dev/video2 ! videoconvert ! appsink"  # GStreamer
+  python3 src/canli.py --kamera deneme.mp4 --dongu  # kamerasız deneme
+
+Uygulama boş ışık kutusuyla başlatılmalıdır: ilk kare "boş kutu" referansı olur. Işık ya da
+kamera değişirse web sayfasındaki "Boş kutuyu referans al" düğmesine basın.
+
+Web uç noktaları: /  (sayfa), /akis.mjpg (MJPEG görüntü), /durum (JSON), POST /referans.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+import threading
+import time
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Callable
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import karar  # noqa: E402
 import onisleme  # noqa: E402
-from degerlendir import oturum_ac  # noqa: E402
+from canli_mantik import CanliKarar, KareKapisi, Oylama  # noqa: E402
 
-HAREKET_ESIGI = 8.0      # TODO: ortalama mutlak kare farkı eşiği, ışık kutusunda ayarla
-SAHNE_DEGISIM = 25.0     # TODO: bu farkın üstü = sahne değişti, durumu sıfırla
-EMA_ALFA = 0.4
-HISTEREZIS = 3           # kararın değişmesi için gereken ardışık uyumlu kare sayısı
+SINIR = b"kare"
+DUZ_METIN = "text/plain; charset=utf-8"
+BULUNAMADI = "bulunamadı".encode("utf-8")
+
+
+class Yayin:
+    """İşleme döngüsü ile web sunucusu arasında paylaşılan son kare (JPEG) ve son durum."""
+
+    def __init__(self):
+        self._kosul = threading.Condition()
+        self._jpeg: bytes | None = None
+        self._durum: dict = {}
+        self._sira = 0
+        self._kapali = False
+
+    def guncelle(self, jpeg: bytes, durum: dict) -> None:
+        with self._kosul:
+            self._jpeg, self._durum = jpeg, dict(durum)
+            self._sira += 1
+            self._kosul.notify_all()
+
+    def durum(self) -> dict:
+        with self._kosul:
+            return dict(self._durum)
+
+    def sonraki_kare(self, son_sira: int, zaman_asimi: float = 5.0) -> tuple[int, bytes] | None:
+        """`son_sira`'dan yeni bir kare gelince (sira, jpeg) döndürür; zaman aşımında ya da
+        yayın kapanınca None."""
+        with self._kosul:
+            self._kosul.wait_for(
+                lambda: self._kapali or (self._jpeg is not None and self._sira != son_sira), zaman_asimi
+            )
+            if self._kapali or self._jpeg is None or self._sira == son_sira:
+                return None
+            return self._sira, self._jpeg
+
+    @property
+    def kapali(self) -> bool:
+        with self._kosul:
+            return self._kapali
+
+    def kapat(self) -> None:
+        with self._kosul:
+            self._kapali = True
+            self._kosul.notify_all()
+
+
+SAYFA = """<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DOA ön kabul: canlı</title>
+<style>
+ body{margin:0;background:#111;color:#eee;font:16px/1.4 system-ui,sans-serif}
+ .kap{display:flex;flex-wrap:wrap;gap:16px;padding:16px;align-items:flex-start}
+ img{max-width:min(100%,720px);border-radius:8px;background:#000}
+ .panel{flex:1;min-width:260px}
+ #karar{font-size:44px;font-weight:800;padding:18px;border-radius:10px;background:#333;text-align:center}
+ #karar.doa{background:#0a7d3b}#karar.mavi{background:#1450b8}#karar.emin{background:#a86b00}
+ table{margin-top:14px;border-collapse:collapse;width:100%}td{padding:4px 6px;border-bottom:1px solid #333}
+ td:first-child{color:#999}button{margin-top:14px;padding:10px 14px;font-size:15px;border-radius:8px}
+</style></head><body><div class="kap">
+<img src="/akis.mjpg" alt="Kamera görüntüsü">
+<div class="panel"><div id="karar">bağlanıyor</div>
+<table>
+ <tr><td>Kutu</td><td id="durum">-</td></tr>
+ <tr><td>Anlık tahmin</td><td id="anlik">-</td></tr>
+ <tr><td>Enerji skoru / eşik</td><td id="enerji">-</td></tr>
+ <tr><td>Çıkarım (önişleme dahil)</td><td id="ms">-</td></tr>
+ <tr><td>Kare hızı</td><td id="fps">-</td></tr>
+ <tr><td>Sağlayıcı</td><td id="saglayici">-</td></tr>
+</table>
+<button onclick="fetch('/referans',{method:'POST'})">Boş kutuyu referans al</button>
+</div></div>
+<script>
+const KUTU={bos:"boş",hareketli:"nesne oynuyor",sabit:"nesne sabit"};
+const SINIF={"DOA'ya uygun":"doa","mavi kutuya":"mavi","emin değilim":"emin"};
+const y=(v,b)=>v==null?"-":v.toFixed(b);
+async function yenile(){
+ try{const d=await (await fetch('/durum')).json();
+  const k=document.getElementById('karar');
+  k.textContent=d.karar||(d.durum==="bos"?"kutu boş":"bekleniyor");k.className=SINIF[d.karar]||"";
+  document.getElementById('durum').textContent=KUTU[d.durum]||"-";
+  document.getElementById('anlik').textContent=d.anlik_sinif?d.anlik_sinif+" → "+d.anlik_karar:"-";
+  document.getElementById('enerji').textContent=y(d.enerji,2)+" / "+(d.esik==null?"kapalı":d.esik);
+  document.getElementById('ms').textContent=d.cikarim_ms==null?"-":y(d.cikarim_ms,1)+" ms";
+  document.getElementById('fps').textContent=y(d.fps,1)+" FPS";
+  document.getElementById('saglayici').textContent=d.saglayici||"-";
+ }catch(e){document.getElementById('karar').textContent="bağlantı yok";}
+}
+setInterval(yenile,250);yenile();
+</script></body></html>
+"""
+
+
+def sunucu_olustur(host: str, port: int, yayin: Yayin, referans_iste: Callable[[], None]) -> ThreadingHTTPServer:
+    """Web ekranını sunan HTTP sunucusunu kurar (başlatmaz: serve_forever çağrılmalı)."""
+
+    class Isleyici(BaseHTTPRequestHandler):
+        def log_message(self, *_):  # her istek için konsola yazma
+            pass
+
+        def _gonder(self, kod: int, tur: str, govde: bytes) -> None:
+            self.send_response(kod)
+            self.send_header("Content-Type", tur)
+            self.send_header("Content-Length", str(len(govde)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(govde)
+
+        def do_GET(self):
+            yol = self.path.split("?", 1)[0]
+            if yol == "/":
+                self._gonder(200, "text/html; charset=utf-8", SAYFA.encode("utf-8"))
+            elif yol == "/durum":
+                govde = json.dumps(yayin.durum(), ensure_ascii=False).encode("utf-8")
+                self._gonder(200, "application/json; charset=utf-8", govde)
+            elif yol == "/akis.mjpg":
+                self._akis()
+            else:
+                self._gonder(404, DUZ_METIN, BULUNAMADI)
+
+        def do_POST(self):
+            if self.path.split("?", 1)[0] == "/referans":
+                referans_iste()
+                self._gonder(200, DUZ_METIN, b"tamam")
+            else:
+                self._gonder(404, DUZ_METIN, BULUNAMADI)
+
+        def _akis(self):
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", f"multipart/x-mixed-replace; boundary={SINIR.decode()}")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            son = 0
+            try:
+                while not yayin.kapali:
+                    sonraki = yayin.sonraki_kare(son)
+                    if sonraki is None:
+                        continue
+                    son, jpeg = sonraki
+                    self.wfile.write(b"--" + SINIR + b"\r\nContent-Type: image/jpeg\r\n"
+                                     + f"Content-Length: {len(jpeg)}\r\n\r\n".encode() + jpeg + b"\r\n")
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # tarayıcı sekmeyi kapattı
+
+    sunucu = ThreadingHTTPServer((host, port), Isleyici)
+    sunucu.daemon_threads = True
+    return sunucu
+
+
+def kaynak_coz(kamera: str):
+    """'0' -> 0 (aygıt numarası); '!' içeren metin GStreamer boru hattı; diğerleri yol/adres."""
+    return int(kamera) if kamera.isdigit() else kamera
 
 
 def main() -> int:
-    import cv2
+    import cv2  # yalnızca canlı demo için; degerlendir.sh OpenCV istemez
 
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--kamera", type=int, default=0)  # TODO: MIPI CSI için GStreamer boru hattı gerekebilir
+    from degerlendir import oturum_ac
+
     kok = Path(__file__).resolve().parent.parent
+    ap = argparse.ArgumentParser(description="Canlı DOA ön kabul demosu (yerel web ekranı)")
+    ap.add_argument("--kamera", default="0", help="aygıt numarası, /dev/videoN, GStreamer boru hattı ya da video dosyası")
     ap.add_argument("--model", type=Path, default=kok / "model" / "model.onnx")
+    ap.add_argument("--artifacts", type=Path, default=kok / "model" / "artifacts")
     ap.add_argument("--siniflar", type=Path, default=kok / "test-seti" / "siniflar.txt")
     ap.add_argument("--esik", type=Path, default=kok / "model" / "esik.json")
+    ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--port", type=int, default=8080)
+    ap.add_argument("--piksel-esigi", type=float, default=25.0,
+                    help="bir pikselin 'değişti' sayılması için gri düzey farkı (kamera gürültüsünün üstünde)")
+    ap.add_argument("--nesne-orani", type=float, default=0.02,
+                    help="boş kutuya göre değişen piksel oranı; üstü = nesne var (ışık kutusunda ayarla)")
+    ap.add_argument("--hareket-orani", type=float, default=0.01,
+                    help="önceki kareye göre değişen piksel oranı; üstü = nesne oynuyor")
+    ap.add_argument("--sabit-kare", type=int, default=3, help="çıkarımdan önce kaç kare sabit kalmalı")
+    ap.add_argument("--pencere", type=int, default=5, help="oylama penceresi (kare)")
+    ap.add_argument("--jpeg-kalite", type=int, default=70)
+    ap.add_argument("--dongu", action="store_true", help="video dosyası bitince başa sar (deneme için)")
     a = ap.parse_args()
 
     siniflar = [s.strip() for s in a.siniflar.read_text(encoding="utf-8").splitlines() if s.strip()]
     ayar = karar.esik_yukle(a.esik)
-    oturum, saglayici = oturum_ac(a.model, kok / "model" / "artifacts")
+    oturum, saglayici = oturum_ac(a.model, a.artifacts)
     girdi = oturum.get_inputs()[0].name
-    kap = cv2.VideoCapture(a.kamera)
+    kaynak = kaynak_coz(a.kamera)
+    kap = cv2.VideoCapture(kaynak, cv2.CAP_GSTREAMER) if isinstance(kaynak, str) and "!" in kaynak \
+        else cv2.VideoCapture(kaynak)
     if not kap.isOpened():
-        print("HATA: kamera açılamadı", file=sys.stderr)
+        print(f"HATA: kamera açılamadı: {a.kamera}", file=sys.stderr)
         return 1
 
-    onceki = None
-    ema = None
-    aday, sayac, kesin = None, 0, "bekleniyor"
-    while True:
-        ok, kare = kap.read()
-        if not ok:
-            break
-        gri = cv2.cvtColor(cv2.resize(kare, (160, 120)), cv2.COLOR_BGR2GRAY).astype(np.float32)
-        fark = float(np.mean(np.abs(gri - onceki))) if onceki is not None else 0.0
-        onceki = gri
-        if fark > SAHNE_DEGISIM:
-            ema, aday, sayac, kesin = None, None, 0, "bekleniyor"  # sahne değişti: sıfırla
-        if fark > HAREKET_ESIGI or ema is None:  # TODO: hareket kapısı mantığını sahada doğrula
-            rgb = cv2.cvtColor(kare, cv2.COLOR_BGR2RGB)
-            logit = oturum.run(None, {girdi: onisleme.dizi_hazirla(rgb)})[0].reshape(-1)[: len(siniflar)]
-            p = karar.olasilik(logit, ayar["T"])
-            ema = p if ema is None else EMA_ALFA * p + (1 - EMA_ALFA) * ema
-            e = float(karar.enerji(logit, ayar["T"]))
-            tahmin = siniflar[int(np.argmax(ema))]
-            metin = karar.karar_ver(tahmin, e, ayar["esik"])
-            if metin == aday:
-                sayac += 1
-            else:
-                aday, sayac = metin, 1
-            if sayac >= HISTEREZIS:
-                kesin = metin
-        cv2.putText(kare, f"{kesin} [{saglayici}]", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
-        cv2.imshow("canli", kare)  # TODO: ekransız kartta imshow yerine HDMI/çıktı yolu
-        if cv2.waitKey(1) & 0xFF == ord("q"):
-            break
-    kap.release()
+    ck = CanliKarar(siniflar, ayar, KareKapisi(a.piksel_esigi, a.nesne_orani, a.hareket_orani, a.sabit_kare), Oylama(a.pencere))
+    yayin = Yayin()
+    referans_istegi = threading.Event()
+    sunucu = sunucu_olustur(a.host, a.port, yayin, referans_istegi.set)
+    threading.Thread(target=sunucu.serve_forever, daemon=True).start()
+    print(f"saglayici={saglayici} web: http://<kart-ip>:{sunucu.server_address[1]}/ (Ctrl+C ile çık)", flush=True)
+
+    fps, onceki_zaman = None, time.perf_counter()
+    try:
+        while True:
+            ok, kare = kap.read()
+            if not ok:
+                if a.dongu and kap.set(cv2.CAP_PROP_POS_FRAMES, 0):
+                    continue
+                print("Kamera akışı bitti.", file=sys.stderr)
+                break
+            gri = cv2.cvtColor(cv2.resize(kare, (160, 120)), cv2.COLOR_BGR2GRAY)
+            if referans_istegi.is_set():
+                referans_istegi.clear()
+                ck.kapi.referans_al(gri)
+            # Model yalnızca nesne sabitken, isle() içinde bu karede çağrılır.
+            durum = ck.isle(gri, lambda bgr=kare: oturum.run(
+                None, {girdi: onisleme.dizi_hazirla(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))})[0])
+
+            simdi = time.perf_counter()
+            anlik_fps = 1.0 / max(simdi - onceki_zaman, 1e-6)
+            fps = anlik_fps if fps is None else 0.9 * fps + 0.1 * anlik_fps
+            onceki_zaman = simdi
+            durum.update(fps=fps, saglayici=saglayici, esik=ayar["esik"], zaman=time.time())
+            ok, jpeg = cv2.imencode(".jpg", kare, [cv2.IMWRITE_JPEG_QUALITY, a.jpeg_kalite])
+            if ok:
+                yayin.guncelle(jpeg.tobytes(), durum)
+            if a.dongu and isinstance(kaynak, str) and "!" not in kaynak:
+                time.sleep(1 / 30)  # video dosyasını gerçek zamanlı hızda oynat
+    except KeyboardInterrupt:
+        pass
+    finally:
+        yayin.kapat()
+        sunucu.shutdown()
+        kap.release()
     return 0
 
 
