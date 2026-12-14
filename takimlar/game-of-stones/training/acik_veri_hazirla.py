@@ -44,7 +44,8 @@ IZINLI_SUNUCULAR = (
 )
 
 LISANS_MIT = "MIT"
-LISANS_CC_BY = "CC BY 4.0"
+LISANS_CC_BY = "TACO (CC BY 4.0 / arXiv:2003.06975)"
+LISANS_TACO_CC = "CC (TACO)"
 BOLME_TRASHNET_EGITIM = "trashnet_egitim"
 BOLME_TRASHNET_OOD = "trashnet_ood"
 BOLME_TACO_EGITIM = "taco_ek_egitim"
@@ -185,7 +186,18 @@ def _guvenli_zip_ac(zip_yolu: Path, hedef_dir: Path) -> None:
                 cikis.write(kaynak.read())
 
 
+def taco_lisans_etiketi(ham_lisans: str | None) -> str:
+    """TACO annotations.json içindeki gerçek görüntü lisansını korur."""
+    metin = (ham_lisans or "").strip()
+    if not metin:
+        return LISANS_CC_BY
+    if metin.upper() == "CC":
+        return LISANS_TACO_CC
+    return metin
+
+
 def trashnet_hazirla(veri_koku: Path, mevcut_hashler: list[int]) -> list[dict]:
+    veri_koku = veri_koku.resolve()
     onbellek = sfh.guvenli_yol_coz("_indirme_onbellek", kok=veri_koku)
     onbellek.mkdir(parents=True, exist_ok=True)
     zip_yolu = sfh.guvenli_yol_coz("trashnet-dataset-resized.zip", kok=onbellek)
@@ -246,6 +258,7 @@ def _ann_aday_olustur(ann: dict, imgs: dict[int, dict], cats: dict[int, str]) ->
         "orig_h": im["height"],
         "url": url,
         "flickr_url": im.get("flickr_url") or url,
+        "lisans": taco_lisans_etiketi(im.get("license")),
         "alan": w * h,
     }
 
@@ -333,6 +346,7 @@ def _taco_bolme_doldur(
     mevcut_hashler: list[int],
     kat_siniri: int = 0,
 ) -> tuple[list[dict], set[int]]:
+    veri_koku = veri_koku.resolve()
     kayitlar: list[dict] = []
     secilen_idler: set[int] = set()
     kat_sayac: dict[str, int] = defaultdict(int)
@@ -361,7 +375,7 @@ def _taco_bolme_doldur(
             "image_id": iid,
             "dosya": hedef.relative_to(veri_koku).as_posix(),
             "kaynak_veri_seti": "TACO",
-            "lisans": LISANS_CC_BY,
+            "lisans": aday.get("lisans") or LISANS_CC_BY,
             "yazar": TACO_YAZAR,
             "kaynak_url": aday["flickr_url"],
             "dhash": f"{h:016x}",
@@ -377,6 +391,7 @@ def taco_hazirla(
     ood_hedef: int = 60,
     ood_kategori_siniri: int = 10,
 ) -> list[dict]:
+    veri_koku = veri_koku.resolve()
     onbellek = sfh.guvenli_yol_coz("_indirme_onbellek", kok=veri_koku)
     taco_img_dir = sfh.guvenli_yol_coz("taco_imgs", kok=onbellek)
     taco_img_dir.mkdir(parents=True, exist_ok=True)

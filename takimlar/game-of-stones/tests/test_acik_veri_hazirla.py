@@ -53,14 +53,22 @@ class AcikVeriHazirlaTest(unittest.TestCase):
 
     def test_temiz_pil_kaydet_exif_birakmaz(self) -> None:
         with tempfile.TemporaryDirectory() as gecici:
-            kok = Path(gecici)
+            kok = Path(gecici).resolve()
             hedef = avh.temiz_pil_kaydet(_sentetik_gorsel(13, boyut=(320, 320)), Path("pet/pet-tc0001_1.jpg"), kok=kok)
             self.assertTrue(hedef.is_file())
             self.assertEqual(sfh.jpeg_ustveri_var_mi(hedef), [])
 
+    def test_taco_lisans_etiketi_gercek_kaynagi_korur(self) -> None:
+        self.assertEqual(
+            avh.taco_lisans_etiketi("ODBL (c) OpenLitterMap & Contributors"),
+            "ODBL (c) OpenLitterMap & Contributors",
+        )
+        self.assertEqual(avh.taco_lisans_etiketi("CC"), avh.LISANS_TACO_CC)
+        self.assertEqual(avh.taco_lisans_etiketi(None), avh.LISANS_CC_BY)
+
     def test_ood_kategori_siniri_dengeli_secim_yapar(self) -> None:
         with tempfile.TemporaryDirectory() as gecici:
-            kok = Path(gecici)
+            kok = Path(gecici).resolve()
             img_dir = kok / "imgs"
             img_dir.mkdir()
             adaylar = []
