@@ -37,6 +37,15 @@ python3 training/saha_foto_hazirla.py hazirla ham-tur2/ --cikti temiz-tur2/ --ba
 python3 training/saha_foto_hazirla.py denetle temiz-tur1/ --tur g12
 ```
 
+## acik_veri_hazirla.py: açık lisanslı eğitim/OOD veri indirme (TrashNet + TACO)
+
+Eğitim ve OOD verilerini repoya kopyalamadan (`K-20`) yalnızca izinli HTTPS kaynaklarından indirir: **TrashNet (`MIT`)** temiz arka plan verisi + **TACO (`CC BY 4.0`)** gerçek saha bbox kırpımları (`test-seti/` ile `0 image_id` ve `0 dHash` çakışması). Tüm görsellerin EXIF/GPS üst verileri silinir ve `LISANS_VE_ATIFLAR.md` otomatik üretilir.
+
+```bash
+# eğitim + kilitli test adayı + dengeli OOD setini çalışma dizini altında üret
+python3 training/acik_veri_hazirla.py --cikti veri_seti --ood-kategori-siniri 10
+```
+
 ## TODO
 
 - Eğitim betiği (MobileNetV2, 4 sınıf, ışık kutusu verisi)
