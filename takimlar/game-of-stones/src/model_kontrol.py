@@ -17,7 +17,7 @@ tek komutla denetler:
   python3 src/model_kontrol.py                 # model/model.onnx, test-seti/, model/esik.json
   python3 src/model_kontrol.py --model yeni.onnx --ornek 10
 
-Herhangi bir HATA varsa çıkış kodu 1'dir.
+Herhangi bir HATA varsa çıkış kodu 1'dir. Komut satırı yolları çalışma dizini içinde olmalıdır.
 """
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ import importlib.util
 import itertools
 import json
 import math
+import os
 import sys
 import time
 from pathlib import Path
@@ -48,6 +49,15 @@ class Bulgu(NamedTuple):
     seviye: str
     kontrol: str
     mesaj: str
+
+
+def guvenli_yol(yol: Path | str, kok: Path) -> Path:
+    """CLI yolunu kök içinde kanonikleştirir; kök dışına çıkan yolu reddeder (path traversal)."""
+    taban = os.path.realpath(str(kok))
+    aday = os.path.realpath(os.path.join(taban, str(yol)))
+    if aday != taban and not aday.startswith(taban + os.sep):
+        raise ValueError(f"Güvenlik: çalışma dizini dışındaki yola erişim reddedildi: {yol}")
+    return Path(aday)
 
 
 def cikis_kodu(bulgular: list[Bulgu]) -> int:
@@ -105,10 +115,10 @@ def esik_denetle(ayar: dict) -> list[Bulgu]:
     bulgular = []
     try:
         T = float(ayar.get("T"))
-        gecerli_T = math.isfinite(T) and T > 0
+        gecerli_t = math.isfinite(T) and T > 0
     except (TypeError, ValueError):
-        gecerli_T = False
-    if gecerli_T:
+        gecerli_t = False
+    if gecerli_t:
         bulgular.append(Bulgu(TAMAM, "sicaklik", f"T={T}"))
     else:
         bulgular.append(Bulgu(HATA, "sicaklik", f"T pozitif bir sayı olmalı, bulundu: {ayar.get('T')!r}"))
@@ -239,7 +249,14 @@ def main() -> int:
     ap.add_argument("--ornek", type=int, default=5, help="sınıf başına denenecek görüntü sayısı")
     a = ap.parse_args()
 
-    bulgular = denetle(a.model, a.siniflar, a.esik, a.test_seti, a.artifacts, a.ornek)
+    # Yollar çalışma dizini içinde olmalı (takım klasöründen ya da repo kökünden çalıştırın).
+    kok = Path.cwd()
+    try:
+        yollar = [guvenli_yol(y, kok) for y in (a.model, a.siniflar, a.esik, a.test_seti, a.artifacts)]
+    except ValueError as hata:
+        print(f"[{HATA:7}] {'yol':17} {hata}")
+        return 1
+    bulgular = denetle(*yollar, ornek=a.ornek)
     for b in bulgular:
         print(f"[{b.seviye:7}] {b.kontrol:17} {b.mesaj}")
     hata = sum(b.seviye == HATA for b in bulgular)

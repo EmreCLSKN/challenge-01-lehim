@@ -30,6 +30,21 @@ def seviyeler(bulgular, kontrol: str) -> list[str]:
     return [b.seviye for b in bulgular if b.kontrol == kontrol]
 
 
+class GuvenliYolTesti(unittest.TestCase):
+    def test_kok_icindeki_yol_cozulur(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            kok = Path(tmp).resolve()
+            self.assertEqual(mk.guvenli_yol("model/model.onnx", kok), kok / "model" / "model.onnx")
+            self.assertEqual(mk.guvenli_yol(kok / "a.json", kok), kok / "a.json")
+
+    def test_kok_disina_cikan_yol_reddedilir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            kok = Path(tmp).resolve()
+            for yol in ("../disari.json", "/etc/passwd", "model/../../disari.onnx"):
+                with self.assertRaises(ValueError):
+                    mk.guvenli_yol(yol, kok)
+
+
 class CiktiDenetimiTesti(unittest.TestCase):
     def test_ham_logit_tamam(self):
         logit = np.array([[3.0, -1.0, 0.5, -2.0], [-1.0, 4.0, 0.0, 1.0]])
