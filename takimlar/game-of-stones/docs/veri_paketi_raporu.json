@@ -1,0 +1,61 @@
+{
+  "kilitli_test_seti_toplam": 120,
+  "kilitli_test_seti_siniflar": {
+    "cam": 30,
+    "kagit-karton": 30,
+    "metal": 30,
+    "pet": 30
+  },
+  "toplam_boyut_mb": 17.59,
+  "kaynaklar": {
+    "egitim_lab": {
+      "ad": "TrashNet",
+      "lisans": "MIT",
+      "repoda": false,
+      "betik": "training/acik_veri_hazirla.py"
+    },
+    "egitim_saha": {
+      "ad": "TACO bbox kirpim",
+      "lisans": "CC BY 4.0",
+      "repoda": false,
+      "betik": "training/acik_veri_hazirla.py"
+    },
+    "kilitli_test": {
+      "ad": "TACO bbox kirpim (ayri image_id)",
+      "lisans": "CC BY 4.0",
+      "repoda": true
+    }
+  },
+  "bolme_dagilimi": {
+    "trashnet_egitim": {
+      "cam": 501,
+      "kagit-karton": 997,
+      "metal": 410,
+      "pet": 482
+    },
+    "taco_ek_egitim": {
+      "cam": 30,
+      "kagit-karton": 80,
+      "metal": 80,
+      "pet": 80
+    },
+    "kilitli_test_seti": {
+      "cam": 30,
+      "kagit-karton": 30,
+      "metal": 30,
+      "pet": 30
+    },
+    "ood_seti": {
+      "ood": 60
+    },
+    "trashnet_ood": {
+      "ood": 137
+    }
+  },
+  "dogrulama": {
+    "exif_hatasi": 0,
+    "ad_kurali_hatasi": 0,
+    "image_id_cakismasi_egitim_test": 0,
+    "capraz_dhash_yakin_kopya_hamming_le_5": 0
+  }
+}
