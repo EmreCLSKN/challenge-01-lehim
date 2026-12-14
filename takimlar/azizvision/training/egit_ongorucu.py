@@ -159,8 +159,9 @@ def onnx_disa_aktar(model: nn.Module, cikti_yolu: Path) -> List[str]:
         dynamo=False,
     )
 
-    onnx_model = onnx.load(str(cikti_yolu))
+    onnx_model = onnx.shape_inference.infer_shapes(onnx.load(str(cikti_yolu)))
     onnx.checker.check_model(onnx_model)
+    onnx.save(onnx_model, str(cikti_yolu))
     op_turleri = sorted({n.op_type for n in onnx_model.graph.node})
 
     izinli = {"Conv", "BatchNormalization", "Relu", "Add"}

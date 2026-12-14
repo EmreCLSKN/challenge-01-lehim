@@ -249,15 +249,56 @@
         <div class="sec-tag">03 · Eğitim Doğrulaması &amp; 4’lü Ablasyon</div>
         <h2>Ölçülebilir Sonuçlar</h2>
         <p class="sec-lead">
-          Aşağıdaki <code>simlpe_2d.onnx</code> doğrulama metrikleri 97.364 CMU MoCap eğitim / 20.928 özne-ayrık
-          doğrulama penceresi üzerinde ölçülmüştür. T3-GEM-O1 C7x DSP donanım FPS değerleri kart üzerinde
-          <code>olcum/calistir.py</code> çalıştırıldıktan sonra eklenecektir.
+          Gerçek <strong>T3 Gemstone O1 (AM67A / J722S)</strong> üzerinde ağ-izole
+          <code>sudo python3 olcum/calistir.py --takim azizvision</code> (<code>basarili</code>) ve
+          <code>edgeai-tidl-tools 11_00_06_00</code> ile ölçülen donanım sonuçları:
+          toplam <strong>600 / 600 (%100)</strong> düğüm C7x DSP üzerinde çalışır (<strong>58.9× hızlanma</strong>).
         </p>
+        <div class="table-wrap" style="margin-bottom:20px;">
+          <table>
+            <thead>
+              <tr>
+                <th>T3-GEM-O1 Model Aşaması</th>
+                <th>C7x Düğüm</th>
+                <th>C7x DSP (ort.)</th>
+                <th>C7x FPS</th>
+                <th>Cortex-A53 CPU</th>
+                <th>Hızlanma</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Stage 1A · <code>YOLOX-s-pose</code> (640×640)</td>
+                <td>274 / 274 (%100)</td>
+                <td class="best">46.79 ms</td>
+                <td class="best">21.37 FPS</td>
+                <td>3.185,34 ms (0.31 FPS)</td>
+                <td class="best">68.1×</td>
+              </tr>
+              <tr>
+                <td>Stage 1B · <code>YOLOX-nano-veh</code> (416×416)</td>
+                <td>283 / 283 (%100)</td>
+                <td class="best">10.07 ms</td>
+                <td class="best">99.34 FPS</td>
+                <td>342.06 ms (2.92 FPS)</td>
+                <td class="best">34.0×</td>
+              </tr>
+              <tr>
+                <td>Stage 2B · <code>simlpe_2d</code> (özel DCT-MLP)</td>
+                <td>43 / 43 (%100)</td>
+                <td class="best">3.13 ms</td>
+                <td class="best">319.58 FPS</td>
+                <td>6.10 ms (164.0 FPS)</td>
+                <td class="best">1.95×</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Yöntem (4’lü Ablasyon)</th>
+                <th>Yöntem (4’lü Ablasyon · O1 C7x INT8)</th>
                 <th>N-MPJPE @ 0.5s ↓</th>
                 <th>N-MPJPE @ 1.0s ↓</th>
                 <th>N-MPJPE @ 2.0s ↓</th>
@@ -281,16 +322,16 @@
               </tr>
               <tr>
                 <td>C · Yalnız 2B DCT-MLP (<code>simlpe_2d.onnx</code>)</td>
-                <td>0.5141 (CMU Val: 0.1844)</td>
-                <td>0.9836 (CMU Val: 0.2456)</td>
-                <td>1.9316 (CMU Val: 0.3067)</td>
+                <td>0.5253 (CMU Val: 0.1870)</td>
+                <td>0.9721 (CMU Val: 0.2470)</td>
+                <td>1.9367 (CMU Val: 0.3077)</td>
                 <td>Projeksiyonsuz</td>
               </tr>
               <tr>
                 <td class="best">D · AzizVision Hibrit (Kalman + DCT-MLP + Kemik)</td>
-                <td class="best">0.1935</td>
-                <td class="best">0.3548</td>
-                <td class="best">0.8731</td>
+                <td class="best">0.2284</td>
+                <td class="best">0.3658</td>
+                <td class="best">0.8863</td>
                 <td class="best">0.00%</td>
               </tr>
             </tbody>

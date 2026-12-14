@@ -41,41 +41,48 @@ sudo python3 olcum/calistir.py --takim azizvision
 
 ## Model
 
-- **Mimari:** Üç aşamalı hibrit hat: (1A) `YOLOX-s-human-pose-ti-lite` (640×640 uint8, 17 COCO eklem), (1B) `YOLOX-nano-lite` (416×416 uint8, araç tespiti), (2B) özel eğitimli 2B `siMLPe` DCT-MLP (`SiMLPe2D`, 123.106 parametre, girdi/çıktı `(1, 34, 1, 24)` 4B NCHW, yalnızca `Conv`, `Relu`, `Add`) + (2A/3) Singer sönümlü ivme Kalman filtresi, ağaç sıralı kemik uzunluğu projeksiyonu ve şerit poligonu TTC motoru.
-- **Model biçimi:** ONNX (opset 13) + T3-GEM-O1 için TIDL 11.0 (`11_00_06_00`) INT8 derleme artefaktları.
-- **Model dosyaları:** Özel eğitilmiş `model/simlpe_2d.onnx` (483,1 KB) ve `model/kalibrasyon.json` doğrudan `takimlar/azizvision/model/` klasöründedir; `YOLOX-Pose` / `YOLOX-Nano` temel modelleri O1 saha paketlemesinde `model/` altına eklenir.
+- **Mimari:** Üç aşamalı hibrit hat: (1A) `YOLOX-s-human-pose-ti-lite` (640×640, 17 COCO eklem, 274/274 C7x düğümü), (1B) `YOLOX-nano-lite` (416×416, araç tespiti, 283/283 C7x düğümü), (2B) özel eğitimli 2B `siMLPe` DCT-MLP (`SiMLPe2D`, 104.866 parametre, girdi/çıktı `(1, 34, 1, 24)` 4B NCHW, yalnızca `Conv`, `Relu`, `Add`, **43/43 %100 C7x düğümü**) + (2A/3) Singer sönümlü ivme Kalman filtresi, ağaç sıralı kemik uzunluğu projeksiyonu ve şerit poligonu TTC motoru.
+- **Model biçimi:** ONNX (opset 13, statik `(1, 34, 1, 24)`) + T3-GEM-O1 için `edgeai-tidl-tools 11_00_06_00` INT8 derleme artefaktları (`model/simlpe_2d_tidl/`, 1,7 MB).
+- **Model dosyaları:** Özel eğitilmiş `model/simlpe_2d.onnx` (416,8 KB), `model/simlpe_2d_tidl/` (43/43 C7x, 1 alt-graf) ve `model/kalibrasyon.json` doğrudan `takimlar/azizvision/model/` klasöründedir; `YOLOX-Pose` (`ONR-KD-7060`) ve `YOLOX-Nano` (`ONR-OD-8200`) referans O1 SDK'daki `/opt/model_zoo/` altında TIDL 11.0 derlenmiş olarak hazırdır.
 - **Görev türü:** 2B insan poz öngörüsü (17 eklem, +0,5/+1,0/+2,0 sn) + araç yörünge tahmini ve proaktif TTC çarpışma uyarısı.
 - **Başarım metriği ve gerekçesi:** Birincil metrik **`N-MPJPE@1.0s`** (gövde boyuna göre normalize ortalama eklem konum hatası, düşük daha iyi). Yayanın 1 saniye sonraki duruş ve adım yönünü kameraya olan uzaklıktan bağımsız ölçtüğü için doğrudan erken uyarı kalitesini yansıtır; `bone_len_err_pct` ve `ttc_warning_f1` ile desteklenir.
 - **Eğitim verisi:** Açık lisanslı **CMU MoCap** (2.548 BVH dosyası → 4 sanal sokak kamerası açısı, 20 FPS, özne-ayrık **97.364 eğitim / 20.928 doğrulama** DCT penceresi) ve **JAAD** sokak yaya XML etiketleri (346 video → 671 anonim sayısal iz, 121.133 kare; ham görüntü kullanılmaz). Ön işlenmiş sayısal paket GitHub Release `data-v1` olarak paylaşılmıştır.
 - **Test verisi:** `takimlar/azizvision/test-seti/` klasöründe eğitim verisinden tamamen ayrı 5 kontrollü senaryo × 80 kare = **400 kare** (640×360 JPG, `<=500` sınırı içinde; `meta.json` + `diziler/dizi_001..005/etiketler.json`). Sıfır kişisel veri içerir; ayrıntılar `test-seti/README.md` dosyasındadır.
-- **Eğitim süreci:** `training/egit_ongorucu.py` ile PyTorch üzerinde 12 epoch, AdamW (`lr=1.5e-3`, CosineAnnealingLR), batch size 256 ve fizik-bilgili kayıp (`L = L_pos + 0.5*L_vel + 0.3*L_bone + 0.1*L_acc`) ile eğitilmiştir. Ardından `training/kalibre_et.py` ile 5.000 doğrulama örneğinde split-conformal `q90` belirsizlik eşikleri hesaplanmıştır.
-- **Hızlandırıcıya derleme:** `training/tidl_derle.py` ile `edgeai-tidl-tools 11_00_06_00` kullanılarak INT8 (`tensor_bits=8`) derlenir; `simlpe_2d.onnx` yalnızca `Conv`, `Relu`, `Add` içerdiğinden tek %100 C7x alt grafiğine derlenmeye uygundur.
+- **Eğitim süreci:** `training/egit_ongorucu.py` ile PyTorch üzerinde 10 epoch, AdamW (`lr=1.5e-3`, CosineAnnealingLR), batch size 256 ve fizik-bilgili kayıp (`L = L_pos + 0.5*L_vel + 0.3*L_bone + 0.1*L_acc`) ile eğitilmiştir. Ardından `training/kalibre_et.py` ile 5.000 doğrulama örneğinde split-conformal `q90` belirsizlik eşikleri hesaplanmıştır.
+- **Hızlandırıcıya derleme:** `training/tidl_derle.py` ile `edgeai-tidl-tools 11_00_06_00` kullanılarak 64 gerçek CMU MoCap doğrulama karesiyle INT8 (`tensor_bits=8`) derlenmiştir (`model/simlpe_2d_tidl/`). Doğrulanan `allowedNode.txt` çıktısı: **43 / 43 düğüm C7x DSP, 0 CPU düğümü, 1 alt-graf**.
 - **Hızlandırıcıda / CPU'da çalışan kısım:** `YOLOX-Pose`, `YOLOX-Nano` ve `simlpe_2d.onnx` C7x/MMA hızlandırıcısında (`TIDLExecutionProvider`); çoklu takipçi, Singer Kalman, kemik projeksiyonu ve TTC poligon kesişimi (<1 ms) Cortex-A53 CPU üzerinde çalışır.
 - **Hazır model kullanıldıysa:** Ön uç tespit için TI Edge AI Model Zoo (Apache-2.0) `YOLOX-s-human-pose-ti-lite` ve `YOLOX-nano-lite` kullanılır; ana öngörü modeli `simlpe_2d.onnx` sıfırdan tarafımızca eğitilmiştir.
 
 ## Sonuçlar
 
-Çevrimdışı `degerlendir.sh` ile `test-seti/` (400 kare) üzerinde elde edilen **4’lü ablasyon** ve CMU MoCap doğrulama sonuçları *(T3-GEM-O1 C7x DSP donanım FPS/gecikme ölçümleri fiziksel kart üzerinde `sudo python3 olcum/calistir.py --takim azizvision` çalıştırıldıktan sonra güncellenecektir)*:
+Gerçek **T3 Gemstone O1 (`o1-04`, TI AM67A / J722S, `t3-gem-o1-edgeai 11.0`)** kartı üzerinde ağ-izole `sudo python3 olcum/calistir.py --takim azizvision` (`basarili`, `tidl_c7x_aktif = 1`) ile elde edilen resmî sonuçlar:
 
-| Metrik | Değer (CPU Referans — `degerlendir.sh`) |
+| Metrik | Değer (T3-GEM-O1 `TIDLExecutionProvider` — Resmî `olcum/calistir.py`) |
 |---|---|
-| `N-MPJPE@1.0s` (AzizVision Hibrit) | **0.35478** |
-| `N-MPJPE@0.5s` / `@2.0s` | **0.19345** / **0.87305** |
+| `N-MPJPE@1.0s` (AzizVision Hibrit, INT8 C7x) | **0.36581** (FP32 CPU: 0.36418) |
+| `N-MPJPE@0.5s` / `@2.0s` (INT8 C7x) | **0.22837** / **0.88625** |
 | Kemik uzunluğu hatası (`bone_len_err_pct`) | **0.00003%** (~%0,0) |
-| TTC Erken Uyarı F1 (`ttc_warning_f1`) | **0.9226** |
-| Öngörü gecikmesi ortalama / p95 (x86 CPU) | 3.115 ms / 3.240 ms |
-| CMU MoCap Doğrulama `N-MPJPE@1.0s` (20.928 pencere) | **0.2456** (Zero-Vel: 0.2884, **-%14,8**) |
+| TTC Erken Uyarı F1 / Ortalama Erken Uyarı Süresi | **0.9164** / **0.409 s** |
+| Resmî `olcum/calistir.py` FPS / Ort. / p95 (4-mod değerlendirme) | **23.89 FPS** / **41.87 ms** / **46.21 ms** |
+| CMU MoCap Doğrulama `N-MPJPE@1.0s` (20.928 pencere) | **0.2470** (Zero-Vel: 0.2884, **-%14,4**) |
 
-**4’lü Ablasyon Karşılaştırması (`test-seti/`, düşük daha iyi):**
+**T3-GEM-O1 Donanım Hız Karşılaştırması — C7x DSP (`TIDLExecutionProvider`) vs Cortex-A53 CPU (`CPUExecutionProvider`):**
+
+| Aşama / Model | C7x Düğüm (Alt-graf) | C7x DSP Ort. / p95 | C7x FPS | Cortex-A53 CPU Ort. | CPU FPS | Hızlanma |
+|---|---|---:|---:|---:|---:|---:|
+| Stage 1A · `YOLOX-s-pose` (640×640) | **274 / 274** (%100, 1) | **46.79 ms** / 49.55 ms | **21.37** | 3.185,34 ms | 0.31 | **68.1×** |
+| Stage 1B · `YOLOX-nano-veh` (416×416) | **283 / 283** (%100, 1) | **10.07 ms** / 10.16 ms | **99.34** | 342.06 ms | 2.92 | **34.0×** |
+| Stage 2B · `simlpe_2d` (1×34×1×24, özel) | **43 / 43** (%100, 1) | **3.13 ms** / 6.01 ms | **319.58** | 6.10 ms | 164.00 | **1.95×** |
+| **Toplam 3-Model Çıkarım (seri, tek C7x)** | **600 / 600 (%100 C7x)** | **59.99 ms** | **16.67** | 3.533,50 ms | 0.28 | **58.9×** |
+
+**4’lü Ablasyon Karşılaştırması (`test-seti/`, 400 kare, T3-GEM-O1 C7x INT8, düşük daha iyi):**
 
 | Yöntem | N-MPJPE @ 0.5s | N-MPJPE @ 1.0s | N-MPJPE @ 2.0s |
 |---|---:|---:|---:|
 | A · Sabit Konum (Zero-Velocity) | 0.59238 | 1.00036 | 1.95649 |
 | B · Yalnız Singer Kalman | 0.31124 | 0.35540 | 0.88246 |
-| C · Yalnız 2B DCT-MLP (`simlpe_2d.onnx`) | 0.51414 | 0.98357 | 1.93157 |
-| **D · AzizVision Hibrit (Kalman + DCT-MLP + Kemik)** | **0.19345** | **0.35478** | **0.87305** |
-
-T3-GEM-O1 üzerinde `TIDLExecutionProvider` (C7x DSP) ve `--cpu` (`CPUExecutionProvider`) hız karşılaştırması kart üzerindeki resmi `olcum/calistir.py` koşusundan sonra buraya eklenecektir.
+| C · Yalnız 2B DCT-MLP (`simlpe_2d.onnx`) | 0.52525 | 0.97207 | 1.93665 |
+| **D · AzizVision Hibrit (Kalman + DCT-MLP + Kemik)** | **0.22837** | **0.36581** | **0.88625** |
 
 ## Demo videosu
 

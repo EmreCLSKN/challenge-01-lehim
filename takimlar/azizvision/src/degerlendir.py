@@ -206,7 +206,7 @@ def _degerlendir_diziler(
             "bone_len_err_pct": _ort(kemik_hatalari),
             "ttc_warning_f1": round(f1, 4),
             "ttc_lead_time_s": _ort(lead_sureleri),
-            "aktif_saglayici": ongorucu.aktif_saglayici,
+            "tidl_c7x_aktif": 1 if "TIDL" in ongorucu.aktif_saglayici else 0,
         },
     }
 

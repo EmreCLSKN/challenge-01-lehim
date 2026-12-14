@@ -14,15 +14,16 @@ import torch.nn as nn
 class SiMLPeBlok(nn.Module):
     """Frekans (DCT K=24) ve kanal (34 eklem ekseni) karistiran 4B artik blok."""
 
-    def __init__(self, kanal: int = 96, frekans_cekirdek: int = 7) -> None:
+    def __init__(self, kanal: int = 64, frekans_cekirdek: int = 3) -> None:
         super().__init__()
         pad = frekans_cekirdek // 2
+        # TIDL 11.0 (11_00_06_00) depthwise 1x7 desteklemedigi icin standart groups=1 (1x3) Conv2d -> %100 C7x tek alt-graf
         self.frekans_dw = nn.Conv2d(
             kanal,
             kanal,
             kernel_size=(1, frekans_cekirdek),
             padding=(0, pad),
-            groups=kanal,
+            groups=1,
             bias=False,
         )
         self.frekans_bn1 = nn.BatchNorm2d(kanal)
@@ -55,9 +56,9 @@ class SiMLPe2D(nn.Module):
     def __init__(
         self,
         girdi_kanal: int = 34,
-        gizli_kanal: int = 96,
+        gizli_kanal: int = 64,
         blok_sayisi: int = 4,
-        frekans_cekirdek: int = 7,
+        frekans_cekirdek: int = 3,
     ) -> None:
         super().__init__()
         self.giris = nn.Sequential(

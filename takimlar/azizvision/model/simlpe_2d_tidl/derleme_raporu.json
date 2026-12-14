@@ -1,0 +1,8 @@
+{
+  "onnx": "takimlar/azizvision/model/simlpe_2d.onnx",
+  "artifacts_folder": "takimlar/azizvision/model/simlpe_2d_tidl",
+  "kalibrasyon_kare": 64,
+  "allowed_node_dosyalari": [
+    "takimlar/azizvision/model/simlpe_2d_tidl/allowedNode.txt"
+  ]
+}

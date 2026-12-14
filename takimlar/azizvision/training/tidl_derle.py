@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 from typing import Dict
 
@@ -25,7 +26,7 @@ def simlpe_tidl_derle(
 
     cikti_dizin.mkdir(parents=True, exist_ok=True)
     tidl_ops = {
-        "tidl_tools_path": "",
+        "tidl_tools_path": os.environ.get("TIDL_TOOLS_PATH", ""),
         "artifacts_folder": str(cikti_dizin),
         "tensor_bits": 8,
         "accuracy_level": 1,
@@ -35,7 +36,8 @@ def simlpe_tidl_derle(
     }
     sess = ort.InferenceSession(
         str(onnx_yolu),
-        providers=[("TIDLCompilationProvider", tidl_ops), "CPUExecutionProvider"],
+        providers=["TIDLCompilationProvider", "CPUExecutionProvider"],
+        provider_options=[tidl_ops, {}],
     )
     in_name = sess.get_inputs()[0].name
 

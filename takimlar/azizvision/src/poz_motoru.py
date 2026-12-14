@@ -68,13 +68,16 @@ class PozMotoru:
         import onnxruntime as ort
 
         mevcut = set(ort.get_available_providers())
-        providers: List[object] = []
+        providers: List[str] = []
+        provider_options: List[dict] = []
         if not cpu_only and "TIDLExecutionProvider" in mevcut and tidl_dizin and tidl_dizin.is_dir():
-            providers.append(
-                ("TIDLExecutionProvider", {"tidl_tools_path": "", "artifacts_folder": str(tidl_dizin)})
-            )
+            providers.append("TIDLExecutionProvider")
+            provider_options.append({"tidl_tools_path": "", "artifacts_folder": str(tidl_dizin)})
         providers.append("CPUExecutionProvider")
-        self.sess = ort.InferenceSession(str(onnx_yolu), providers=providers)
+        provider_options.append({})
+        self.sess = ort.InferenceSession(
+            str(onnx_yolu), providers=providers, provider_options=provider_options
+        )
         self.aktif_saglayici = self.sess.get_providers()[0]
         inp = self.sess.get_inputs()[0]
         self.girdi_adi = inp.name
