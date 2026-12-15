@@ -45,6 +45,145 @@ def iskelet_ciz(
     return kare
 
 
+
+_GOVDE_UZUVLARI = (
+    (5, 7, 0.17),   # sol ust kol
+    (7, 9, 0.13),   # sol on kol
+    (6, 8, 0.17),   # sag ust kol
+    (8, 10, 0.13),  # sag on kol
+    (11, 13, 0.22), # sol uyluk
+    (13, 15, 0.16), # sol alt bacak
+    (12, 14, 0.22), # sag uyluk
+    (14, 16, 0.16), # sag alt bacak
+)
+
+
+def _anatomik_maske_roi(
+    eklemler: np.ndarray,
+    roi_x1: int,
+    roi_y1: int,
+    roi_w: int,
+    roi_h: int,
+) -> np.ndarray:
+    """17 eklemden yumusak kenarli insansi vucut siluet maskesi (0..1 float32) uretir."""
+    maske = np.zeros((roi_h, roi_w), dtype=np.uint8)
+    pts = np.asarray(eklemler, dtype=np.float32).copy()
+    pts[:, 0] -= roi_x1
+    pts[:, 1] -= roi_y1
+
+    omuz_ort = 0.5 * (pts[5] + pts[6])
+    kalca_ort = 0.5 * (pts[11] + pts[12])
+    olcek = float(max(np.linalg.norm(omuz_ort - kalca_ort), 10.0))
+
+    # Bas ve boyun
+    bas_merkez = pts[0] if np.linalg.norm(pts[0] - omuz_ort) < 1.2 * olcek else (omuz_ort + np.array([0.0, -0.36 * olcek], dtype=np.float32))
+    bas_r = max(3, int(round(0.25 * olcek)))
+    cv2.circle(maske, (int(round(bas_merkez[0])), int(round(bas_merkez[1]))), bas_r, 255, -1, cv2.LINE_AA)
+    cv2.line(
+        maske,
+        (int(round(omuz_ort[0])), int(round(omuz_ort[1]))),
+        (int(round(bas_merkez[0])), int(round(bas_merkez[1]))),
+        255,
+        max(2, int(round(0.18 * olcek))),
+        cv2.LINE_AA,
+    )
+
+    # Govde poligonu (omuzlar + kalcalar)
+    govde = np.round(np.stack([pts[5], pts[6], pts[12], pts[11]], axis=0)).astype(np.int32)
+    cv2.fillConvexPoly(maske, govde, 255, cv2.LINE_AA)
+    cv2.polylines(maske, [govde], True, 255, max(2, int(round(0.16 * olcek))), cv2.LINE_AA)
+
+    # Kollar ve bacaklar (anatomik kalinlikta yuvarlak kapsuller)
+    for a, b, oran in _GOVDE_UZUVLARI:
+        pa = (int(round(pts[a, 0])), int(round(pts[a, 1])))
+        pb = (int(round(pts[b, 0])), int(round(pts[b, 1])))
+        kal = max(2, int(round(oran * olcek)))
+        cv2.line(maske, pa, pb, 255, kal, cv2.LINE_AA)
+
+    # Ayaklar
+    ayak_r = max(2, int(round(0.10 * olcek)))
+    for idx in (15, 16):
+        cv2.circle(maske, (int(round(pts[idx, 0])), int(round(pts[idx, 1]))), ayak_r, 255, -1, cv2.LINE_AA)
+
+    # Yumusak kenar (halusinasyon gecisi)
+    yumusak = cv2.GaussianBlur(maske, (5, 5), 0).astype(np.float32) / 255.0
+    return yumusak
+
+
+def _hayalet_kisi_ciz(
+    kare: np.ndarray,
+    ham_kare: np.ndarray,
+    mevcut_poz: np.ndarray,
+    gelecek_poz: np.ndarray,
+    alpha: float = 0.50,
+    ton_bgr: Tuple[int, int, int] = (90, 245, 120),
+) -> None:
+    """Kisinin kendi goruntusunu gelecek pozuna yari seffaf hayalet/halusinasyon olarak yansitir."""
+    h, w = kare.shape[:2]
+    m_pts = np.asarray(mevcut_poz, dtype=np.float32)
+    g_pts = np.asarray(gelecek_poz, dtype=np.float32)
+
+    omuz_m = 0.5 * (m_pts[5] + m_pts[6])
+    kalca_m = 0.5 * (m_pts[11] + m_pts[12])
+    olcek = float(max(np.linalg.norm(omuz_m - kalca_m), 10.0))
+    pad = int(round(0.55 * olcek)) + 8
+
+    # Hedef (gelecek) ROI
+    gx1 = max(0, int(np.floor(g_pts[:, 0].min())) - pad)
+    gy1 = max(0, int(np.floor(g_pts[:, 1].min())) - pad)
+    gx2 = min(w, int(np.ceil(g_pts[:, 0].max())) + pad)
+    gy2 = min(h, int(np.ceil(g_pts[:, 1].max())) + pad)
+    rw, rh = gx2 - gx1, gy2 - gy1
+    if rw < 6 or rh < 6:
+        return
+
+    # Kaynak (mevcut) kisinin piksellerini gelecek ROI'ye kaydir / afine esle
+    # Govde 3 noktasi (omuz-sol, omuz-sag, kalca-orta) ile afine; cok darsa saf oteleme
+    src_tri = np.array([m_pts[5], m_pts[6], kalca_m], dtype=np.float32)
+    kalca_g = 0.5 * (g_pts[11] + g_pts[12])
+    dst_tri = np.array([g_pts[5], g_pts[6], kalca_g], dtype=np.float32)
+    dst_tri_roi = dst_tri - np.array([[gx1, gy1]], dtype=np.float32)
+
+    omuz_gen = float(np.linalg.norm(m_pts[5] - m_pts[6]))
+    if omuz_gen >= 0.22 * olcek:
+        M = cv2.getAffineTransform(src_tri, dst_tri_roi)
+        # Asiri olcek bozulmasini engelle
+        det = abs(float(M[0, 0] * M[1, 1] - M[0, 1] * M[1, 0]))
+        if not (0.45 <= det <= 2.2):
+            dx = float(kalca_g[0] - kalca_m[0]) - gx1
+            dy = float(kalca_g[1] - kalca_m[1]) - gy1
+            M = np.array([[1.0, 0.0, dx], [0.0, 1.0, dy]], dtype=np.float32)
+    else:
+        dx = float(kalca_g[0] - kalca_m[0]) - gx1
+        dy = float(kalca_g[1] - kalca_m[1]) - gy1
+        M = np.array([[1.0, 0.0, dx], [0.0, 1.0, dy]], dtype=np.float32)
+
+    kisi_yamasi = cv2.warpAffine(
+        ham_kare, M, (rw, rh), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE
+    ).astype(np.float32)
+
+    # Gelecek pozu icin anatomik vucut maskesi
+    maske = _anatomik_maske_roi(g_pts, gx1, gy1, rw, rh)
+    if float(maske.max()) < 0.05:
+        return
+
+    # Hologram / halusinasyon gorunumu: kisinin gercek pikseli + hafif yesil parilti + dis hale
+    ton = np.array(ton_bgr, dtype=np.float32).reshape(1, 1, 3)
+    hayalet = 0.62 * kisi_yamasi + 0.38 * ton
+
+    # Parlak yesil dis siluet cizgisi (rim glow)
+    m_u8 = (maske * 255.0).astype(np.uint8)
+    kenar = cv2.dilate(m_u8, np.ones((3, 3), np.uint8), iterations=1)
+    kenar = cv2.subtract(kenar, m_u8).astype(np.float32) / 255.0
+
+    hedef = kare[gy1:gy2, gx1:gx2].astype(np.float32)
+    a_ic = (maske * alpha)[..., None]
+    karisim = hedef * (1.0 - a_ic) + hayalet * a_ic
+    a_kenar = (kenar * min(alpha * 1.35, 0.85))[..., None]
+    karisim = karisim * (1.0 - a_kenar) + ton * a_kenar
+    kare[gy1:gy2, gx1:gx2] = np.clip(karisim, 0.0, 255.0).astype(np.uint8)
+
+
 def _kutu_eklemlerden(eklemler: np.ndarray) -> np.ndarray:
     xs = eklemler[:, 0]
     ys = eklemler[:, 1]
@@ -97,44 +236,40 @@ def _hud_ve_panel_isle(
 ) -> Tuple[np.ndarray, Dict[str, object]]:
     y_izler, a_izler = takipci.guncelle(t_sn, kare_no, poz_list, arac_list)
 
+    ham_kare = kare.copy()
     yaya_ong = {}
     aktif_yaya = 0
     dt_kare = 1.0 / max(fps, 1.0)
+    ufuk_05s_idx = min(max(int(round(0.5 * fps)) - 1, 0), ongorucu.N - 1)
     ufuk_1s_idx = min(max(int(round(fps)) - 1, 1), ongorucu.N - 1)
     for yid, iz in y_izler.items():
         if iz.son_gorulme != kare_no:
             continue
         aktif_yaya += 1
         mevcut_poz = iz.poz_tampon[-1]
-        # Mevcut iskelet (ince, yari saydam — goruntuyu bogmasin)
-        iskelet_ciz(kare, mevcut_poz, (220, 210, 160), kalinlik=1, yari_saydam=0.55)
         if len(iz.poz_tampon) >= 5:
             gecmis = iz.gecmis_dizi() if iz.hazir_mi else iz.gecmis_dizi_doldur()
             gel_poz, bel = ongorucu.ongor(gecmis, mod="hibrit", fps=fps)
             # Kisa gecmiste (5..19 kare) canli Singer Kalman hizini koru
             if not iz.hazir_mi:
-                kok_son = 0.5 * (mevcut_poz[11] + mevcut_poz[12])
                 for j in range(ongorucu.N):
                     (rx, ry), _ = iz.kok_filtre.ongor((j + 1) * dt_kare)
                     gel_kok = 0.5 * (gel_poz[j, 11] + gel_poz[j, 12])
                     gel_poz[j] = gel_poz[j] + (np.array([rx, ry], dtype=np.float32) - gel_kok)
             yaya_ong[yid] = (gel_poz, bel)
 
-            # Yesil gelecek yorunge cizgisi + ok (bulunacagi yere dogru)
+            # Kisinin kendi goruntusunden yari seffaf hayalet/halusinasyon (+0.5s iz + +1.0s ana hayalet)
             ayak_mevcut = 0.5 * (mevcut_poz[15] + mevcut_poz[16])
-            yorunge_noktalar = [ayak_mevcut]
-            for j in range(0, ufuk_1s_idx + 1, max(1, ufuk_1s_idx // 5)):
-                yorunge_noktalar.append(0.5 * (gel_poz[j, 15] + gel_poz[j, 16]))
-            yorunge_noktalar.append(0.5 * (gel_poz[ufuk_1s_idx, 15] + gel_poz[ufuk_1s_idx, 16]))
-            pts_poly = np.round(np.asarray(yorunge_noktalar, dtype=np.float32)).astype(np.int32).reshape(-1, 1, 2)
-            cv2.polylines(kare, [pts_poly], False, (50, 255, 80), 3, cv2.LINE_AA)
-            p_bas = tuple(pts_poly[-2, 0].tolist())
-            p_son = tuple(pts_poly[-1, 0].tolist())
-            cv2.arrowedLine(kare, p_bas, p_son, (50, 255, 80), 3, cv2.LINE_AA, tipLength=0.35)
-            cv2.circle(kare, p_son, 6, (50, 255, 80), -1, cv2.LINE_AA)
+            ayak_1s = 0.5 * (gel_poz[ufuk_1s_idx, 15] + gel_poz[ufuk_1s_idx, 16])
+            # Yerde hafif yesil baglanti izi (kimin hayaleti oldugunu gosterir)
+            if float(np.linalg.norm(ayak_1s - ayak_mevcut)) >= 6.0:
+                p_m = (int(round(ayak_mevcut[0])), int(round(ayak_mevcut[1])))
+                p_g = (int(round(ayak_1s[0])), int(round(ayak_1s[1])))
+                cv2.line(kare, p_m, p_g, (70, 240, 110), 2, cv2.LINE_AA)
+                cv2.circle(kare, p_g, 4, (70, 240, 110), -1, cv2.LINE_AA)
 
-            # +1.0s yesil hayalet iskelet (bulunacagi yerde)
-            iskelet_ciz(kare, gel_poz[ufuk_1s_idx], (50, 255, 80), kalinlik=2, yari_saydam=0.9)
+            _hayalet_kisi_ciz(kare, ham_kare, mevcut_poz, gel_poz[ufuk_05s_idx], alpha=0.22)
+            _hayalet_kisi_ciz(kare, ham_kare, mevcut_poz, gel_poz[ufuk_1s_idx], alpha=0.52)
 
     arac_fn = {}
     aktif_arac = 0
