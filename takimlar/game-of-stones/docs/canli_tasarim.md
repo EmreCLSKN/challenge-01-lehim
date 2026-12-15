@@ -38,9 +38,54 @@ oylamasıyla karar titremez.
    ekranda gösterilir; çoğunluk yoksa "bekleniyor" yazar.
 4. **Sıfırlama:** Kutu boşalınca ya da nesne oynayınca oylama ve karar sıfırlanır; böylece
    önceki nesnenin oyları yenisine karışmaz.
+5. **Nesne kutusu (G-32):** Model tüm kareyi değil, nesnenin bölgesini görür. Kapı, boş kutuya
+   göre değişen piksellerden nesnenin kutusunu çıkarır (her eksende en dıştaki %0,5'lik gürültü
+   atılır, her yana kutu boyunun %10'u pay eklenir), tam çözünürlüklü kareden bu bölge kesilip
+   modele verilir. Kutu yayında turuncu çerçeveyle çizilir; jüri modelin neye baktığını görür.
+   `--tam-kare` eski davranışa (tüm kare) döner; yalnızca karşılaştırma içindir.
 
 Eski iskeletteki hata: çıkarım yalnızca hareket *varken* yapılıyordu; sabit duran nesneye karar
 çıkmıyordu. Yeni akışta bunun tersi geçerlidir ve `tests/test_canli_mantik.py` bunu sınar.
+
+## Gerçek modelle (G-32)
+
+`model/model.onnx` (MobileNetV2, Model B) ve `model/esik.json` (`T=0.757`, `esik=-1.0159`) ile
+PC'de (CPU) denendi.
+
+**Neden kırpma:** Model sıkı kırpılmış nesne fotoğraflarıyla eğitildi (TrashNet, TACO bbox
+kırpımları). Işık kutusunda nesne karenin küçük bir kısmını kaplar. Test setindeki 120 görüntü
+açık gri zemine yerleştirilip ölçüldü:
+
+| Modele verilen | Doğruluk | "Emin değilim" |
+|---|---|---|
+| Özgün test görüntüsü (`degerlendir.sh`) | %72,5 | %33 |
+| Tüm kare, nesne karenin ~%35'i | %31,7 | %61 |
+| Nesne kutusu (kırpma) | %70,8 | %31 |
+
+Kırpmayla canlı hat, değerlendirme hattıyla aynı kararı verir: 40 görüntüde sınıf uyumu %88,
+karar uyumu %90-93 (`tests/test_canli_gercek_model.py`; tüm karede %40-75).
+
+**Başlangıç denetimi:** `canli.py` kamerayı açmadan önce modeli `model_kontrol.hizli_denetim`
+ile sınar (giriş `(1,3,224,224)`, çıkış sayısı = `siniflar.txt`). Uyumsuz model döngü ortasında
+çökmek yerine açık bir hatayla durur.
+
+**Video denemesi:** Test setinden 4 nesne, ışık kutusu videosunda elle getirilir gibi hareketli,
+sonra 3 sn sabit. Akış boş → nesne oynuyor → sabit → karar → boş döngüsünde çalıştı, CPU'da
+~23 FPS, çıkarım ~5 ms. 4 nesnenin 3'ünde canlı karar değerlendirme kararıyla aynı; metalde
+sınıf doğru ama enerji eşiğin hemen üstünde kaldığı için "emin değilim".
+
+**Bilinen model sınırı:** Değerlendirmede cam sınıfı zayıf (%33; 30 camın 16'sı "pet"). Canlı
+demoda da cam şişe sıklıkla "pet → DOA'ya uygun" çıkar; bu modelin sınırıdır, canlı hattın değil.
+
+### Kamerayla canlı deneme listesi (DEMO, ışık kutusunda ~20 dk)
+
+1. Boş kutuyla başlat: `python3 src/canli.py --kamera 0`, tarayıcıda `http://localhost:8080`.
+2. Kutu boşken "kutu boş" yazmalı; çerçeve çizilmemeli.
+3. Her sınıftan 2 nesne koy (pet, cam, metal, kağıt-karton) ve bir sınıf dışı nesne (ör. pil,
+   kumaş): çerçeve nesneyi sarmalı, karar 1 sn içinde gelmeli. Kararı ve güveni not et.
+4. Elle nesneyi oynatırken karar "bekleniyor"da kalmalı; el çekilince karar gelmeli.
+5. Işık değişirse "Boş kutuyu referans al"; nesne yokken çerçeve çıkıyorsa `--nesne-orani`
+   artırılır, küçük nesne algılanmıyorsa azaltılır.
 
 ## Sahada ayarlanacaklar
 
@@ -71,6 +116,8 @@ Eski iskeletteki hata: çıkarım yalnızca hareket *varken* yapılıyordu; sabi
 python3 -m unittest discover -s tests
 # tests/test_canli_onnx.py: onnx + onnxruntime kuruluysa sahte ONNX modeliyle gerçek oturum
 # üzerinden uçtan uca karar testi; kurulu değilse atlanır.
+# tests/test_canli_gercek_model.py: model/model.onnx + onnxruntime varsa canlı hat ile
+# değerlendirme hattının aynı kararı verdiğini sınar.
 
 # Kamerasız uçtan uca deneme: bir video dosyasını kamera gibi oynatır
 python3 src/canli.py --kamera deneme.mp4 --dongu
@@ -79,4 +126,5 @@ python3 src/canli.py --kamera deneme.mp4 --dongu
 Bir bilgisayarda sahte bir ONNX modeli (4 ham logit) ve sentetik ışık kutusu videosuyla
 denendi: boş → nesne oynuyor → nesne sabit → karar → boş döngüsü beklendiği gibi çalıştı,
 CPU'da yaklaşık 24 FPS. Sunucu kapanınca sayfa "bağlantı yok" gösterir ve tüm satırları
-"-" yapar; eski değerler ekranda kalmaz. Gerçek model, TIDL ve kart üzerinde deneme G-32 ve G-37'de yapılacak.
+"-" yapar; eski değerler ekranda kalmaz. Gerçek modelle sonuçlar yukarıda (G-32); TIDL ve
+kart üzerinde deneme G-37'de yapılacak.

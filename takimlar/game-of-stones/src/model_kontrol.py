@@ -169,6 +169,21 @@ def giris_denetle(oturum) -> Bulgu:
     return Bulgu(HATA, "giris_boyutu", f"{g.name}: {sekil} {g.type}; beklenen {list(beklenen)} tensor(float)")
 
 
+def hizli_denetim(oturum, sinif_sayisi: int) -> list[Bulgu]:
+    """Canlı demo başlarken: giriş biçimi ve tek bir boş girdide çıkış sayısı (görüntü gerekmez)."""
+    giris = giris_denetle(oturum)
+    if giris.seviye == HATA:
+        return [giris]
+    x = np.zeros((1, 3, onisleme.BOYUT, onisleme.BOYUT), dtype=np.float32)
+    try:
+        cikti = np.asarray(oturum.run(None, {oturum.get_inputs()[0].name: x})[0], dtype=np.float64)
+    except Exception as hata:  # çalışma anı hatası: kamerayı açmadan bildir
+        return [giris, Bulgu(HATA, "cikarim", f"çıkarım başarısız: {hata}")]
+    bulgular = [giris] + cikti_denetle(cikti.reshape(1, -1), sinif_sayisi)
+    # Tek satırlık sıfır girdide "olasılık gibi" sezgisi güvenilir değil; o denetim tam kontrolde.
+    return [b for b in bulgular if b.kontrol != "softmaxsiz_cikti"]
+
+
 def _ornekleri_sec(test_seti: Path, siniflar: list[str], ornek: int) -> list[tuple[Path, int]]:
     from degerlendir import ornekleri_bul
 

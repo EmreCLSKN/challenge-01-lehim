@@ -8,7 +8,9 @@ sayfa dış kaynak (yazı tipi, betik) yüklemez.
 Karar mantığı src/canli_mantik.py'dedir (tasarım: docs/canli_tasarim.md):
   - kutu boşken çıkarım yapılmaz,
   - nesne oynarken (el kadrajdayken) çıkarım yapılmaz,
-  - nesne sabitken son karelerin çoğunluk kararı gösterilir.
+  - nesne sabitken son karelerin çoğunluk kararı gösterilir,
+  - model tüm kareyi değil, boş kutuya göre değişen bölgeyi (nesne kutusu) görür; kutu
+    yayında çerçeve olarak çizilir.
 
 Kullanım (takım klasöründen):
   python3 src/canli.py                         # kamera 0, port 8080
@@ -38,11 +40,42 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import karar  # noqa: E402
 import onisleme  # noqa: E402
-from canli_mantik import CanliKarar, KareKapisi, Oylama  # noqa: E402
+from canli_mantik import CanliKarar, KareKapisi, Oylama, kirp, kutu_pikselleri  # noqa: E402
 
 SINIR = b"kare"
 DUZ_METIN = "text/plain; charset=utf-8"
 BULUNAMADI = "bulunamadı".encode("utf-8")
+KUTU_RENGI = (0, 200, 255)  # BGR: turuncu-sarı
+
+
+def model_girdisi(kare_bgr: np.ndarray, kutu, kirpma: bool = True) -> np.ndarray:
+    """Kamera karesinden (BGR) model girdisi: nesne kutusu kırpılır, RGB'ye çevrilir, önişlenir."""
+    parca = kirp(kare_bgr, kutu) if kirpma else kare_bgr
+    return onisleme.dizi_hazirla(np.ascontiguousarray(parca[..., ::-1]))
+
+
+def model_uygun_mu(oturum, sinif_sayisi: int, model_yolu) -> bool:
+    """Kamerayı açmadan önce modelin giriş/çıkış biçimini sınar; hataları stderr'e yazar."""
+    from model_kontrol import HATA, hizli_denetim
+
+    hatalar = [b for b in hizli_denetim(oturum, sinif_sayisi) if b.seviye == HATA]
+    for b in hatalar:
+        print(f"HATA: {model_yolu}: {b.kontrol}: {b.mesaj}", file=sys.stderr)
+    if hatalar:
+        print("Ayrıntı için: python3 src/model_kontrol.py", file=sys.stderr)
+    return not hatalar
+
+
+def kutu_ciz(kare: np.ndarray, kutu, renk=KUTU_RENGI, kalinlik: int = 3) -> None:
+    """Modelin gördüğü bölgeyi yayındaki karede çerçeveler (yerinde değiştirir)."""
+    if kutu is None:
+        return
+    x0, y0, x1, y1 = kutu_pikselleri(kutu, kare.shape[0], kare.shape[1])
+    k = max(1, min(kalinlik, (x1 - x0) // 2, (y1 - y0) // 2))
+    kare[y0:y0 + k, x0:x1] = renk
+    kare[y1 - k:y1, x0:x1] = renk
+    kare[y0:y1, x0:x0 + k] = renk
+    kare[y0:y1, x1 - k:x1] = renk
 
 
 class Yayin:
@@ -227,12 +260,17 @@ def main() -> int:
     ap.add_argument("--pencere", type=int, default=5, help="oylama penceresi (kare)")
     ap.add_argument("--jpeg-kalite", type=int, default=70)
     ap.add_argument("--dongu", action="store_true", help="video dosyası bitince başa sar (deneme için)")
+    ap.add_argument("--tam-kare", action="store_true",
+                    help="modele nesne kutusu yerine tüm kareyi ver (karşılaştırma için; doğruluk düşer)")
     a = ap.parse_args()
 
     siniflar = [s.strip() for s in a.siniflar.read_text(encoding="utf-8").splitlines() if s.strip()]
     ayar = karar.esik_yukle(a.esik)
     oturum, saglayici = oturum_ac(a.model, a.artifacts)
+    if not model_uygun_mu(oturum, len(siniflar), a.model):
+        return 1
     girdi = oturum.get_inputs()[0].name
+    kirpma = not a.tam_kare
     kaynak = kaynak_coz(a.kamera)
     kap = cv2.VideoCapture(kaynak, cv2.CAP_GSTREAMER) if isinstance(kaynak, str) and "!" in kaynak \
         else cv2.VideoCapture(kaynak)
@@ -245,7 +283,8 @@ def main() -> int:
     referans_istegi = threading.Event()
     sunucu = sunucu_olustur(a.host, a.port, yayin, referans_istegi.set)
     threading.Thread(target=sunucu.serve_forever, daemon=True).start()
-    print(f"saglayici={saglayici} web: http://<kart-ip>:{sunucu.server_address[1]}/ (Ctrl+C ile çık)", flush=True)
+    print(f"saglayici={saglayici} T={ayar['T']} esik={ayar['esik']} kirpma={'acik' if kirpma else 'kapali'} "
+          f"web: http://<kart-ip>:{sunucu.server_address[1]}/ (Ctrl+C ile çık)", flush=True)
 
     fps, onceki_zaman = None, time.perf_counter()
     try:
@@ -260,9 +299,10 @@ def main() -> int:
             if referans_istegi.is_set():
                 referans_istegi.clear()
                 ck.kapi.referans_al(kucuk)
-            # Model yalnızca nesne sabitken, isle() içinde bu karede çağrılır.
-            durum = ck.isle(kucuk, lambda bgr=kare: oturum.run(
-                None, {girdi: onisleme.dizi_hazirla(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))})[0])
+            # Model yalnızca nesne sabitken, isle() içinde bu karede ve nesne kutusunda çağrılır.
+            durum = ck.isle(kucuk, lambda kutu, bgr=kare: oturum.run(
+                None, {girdi: model_girdisi(bgr, kutu, kirpma)})[0])
+            kutu_ciz(kare, durum["kutu"] if kirpma else None)
 
             simdi = time.perf_counter()
             anlik_fps = 1.0 / max(simdi - onceki_zaman, 1e-6)
