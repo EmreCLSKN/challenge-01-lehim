@@ -112,5 +112,4 @@ python3 training/tidl_derle.py \
 
 ## TODO
 
-- TIDL int8 PTQ derlemesi (`model/artifacts/`, `G-29`)
 - Sıcaklık ölçekleme (T) ve enerji eşiği kalibrasyonu, sonucu `model/esik.json`'a yaz (`G-27` / `G-34`)
