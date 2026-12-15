@@ -130,6 +130,26 @@ python3 training/kalibre.py \
 python3 training/kalibre.py --val-logitler tidl_val_logitler.npz --bolme-raporu docs/bolme_raporu.json
 ```
 
+## o1_dogrula.py: O1 kartında CPU vs. TIDL ölçümü ve `val` logit çıkarımı (`G-31` / `G-36`)
+
+T3 Gemstone O1 kartında (veya Docker TIDL emülasyonunda) `dpkg` Edge AI paket sürümlerini kaydeder, `src/onisleme.py` (`K-26`) ve `ISINMA=5` ısınma koşusuyla `CPUExecutionProvider` vs. `TIDLExecutionProvider` doğruluk/gecikme/FPS kıyaslamasını üretir; `--yalnizca-val` modunda kilitli `test-seti/` sızıntısını engelleyerek `kalibre.py --val-logitler` için `.npz` çıkarır:
+
+```bash
+# G-31: O1 üzerinde yalnız K2 val setinden TIDL logitleri + CPU vs. TIDL farkı
+python3 training/o1_dogrula.py \
+  --dizin veri_seti/val_seti \
+  --bolme-raporu docs/bolme_raporu.json \
+  --yalnizca-val \
+  --val-logit-cikti o1_val_logitler.npz \
+  --rapor o1_val_rapor.json
+
+# G-36: Kilitli test-seti/ üzerinde CPU vs. TIDL hız ve doğruluk tablosu
+python3 training/o1_dogrula.py \
+  --dizin test-seti/goruntuler \
+  --rapor o1_cpu_tidl.json \
+  --markdown-cikti o1_cpu_tidl.md
+```
+
 ## TODO
 
 - O1 TIDL `val` logitleriyle son `model/esik.json` doğrulaması ve `docs/guvenilirlik_egrisi.png` (`G-34`)

@@ -13,8 +13,6 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-# NOT (ileride iyileştirilebilir): aşağıdaki numpy içe aktarımı kullanılmıyor, kaldırılabilir.
-import numpy as np
 from PIL import Image
 
 TAKIM_DIZINI = Path(__file__).resolve().parent.parent
@@ -107,6 +105,57 @@ class TidlDerleTesti(unittest.TestCase):
                 encoding="utf-8",
             )
             self.assertEqual(td.haric_kimlikleri_yukle(rapor), {"pet-1", "cam-2"})
+            bozuk = Path(tmp) / "bozuk.json"
+            bozuk.write_text(json.dumps({"val_nesne_kimlikleri": ["pet-1"]}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                td.haric_kimlikleri_yukle(bozuk)
+
+    def test_tidl_tools_yokken_mevcut_artifacts_silinmez_ve_cwd_reddedilir(self) -> None:
+        sahte_ort = type(
+            "SahteOrt",
+            (),
+            {"get_available_providers": staticmethod(lambda: ["TIDLCompilationProvider", "CPUExecutionProvider"])},
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            kok = Path(tmp).resolve()
+            model = kok / "model.onnx"
+            model.write_bytes(b"onnx")
+            kal = kok / "kal"
+            _bos_gorsel(kal / "pet" / "pet-1_1.jpg")
+            art = kok / "art"
+            art.mkdir()
+            korunan = art / "eski.bin"
+            korunan.write_bytes(b"koru")
+            with mock.patch.dict(sys.modules, {"onnxruntime": sahte_ort}):
+                with mock.patch.dict(os.environ, {"TIDL_TOOLS_PATH": ""}, clear=False):
+                    with self.assertRaises(ValueError):
+                        td.tidl_derle(model, kal, art, kare_sayisi=1)
+                    self.assertTrue(korunan.is_file())
+                    with mock.patch("pathlib.Path.cwd", return_value=kok):
+                        with self.assertRaises(ValueError):
+                            td.tidl_derle(model, kal, kok, kare_sayisi=1)
+
+    def test_goreli_yol_ve_sessiz_cpu_dususu_engeli(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            kok = Path(tmp).resolve()
+            ic = kok / "model" / "model.onnx"
+            self.assertEqual(td._goreli_yol(ic, kok), "model/model.onnx")
+            self.assertEqual(td._goreli_yol(Path("/baska/yer/model.onnx"), kok), "model.onnx")
+
+            sahte_oturum = type("S", (), {"get_providers": lambda self: ["CPUExecutionProvider"]})()
+            sahte_ort = type(
+                "SahteOrt",
+                (),
+                {
+                    "get_available_providers": staticmethod(lambda: ["TIDLExecutionProvider", "CPUExecutionProvider"]),
+                    "InferenceSession": staticmethod(lambda *a, **k: sahte_oturum),
+                },
+            )
+            kal = kok / "val"
+            _bos_gorsel(kal / "pet" / "pet-1_1.jpg")
+            with mock.patch.dict(sys.modules, {"onnxruntime": sahte_ort}):
+                with self.assertRaises(RuntimeError):
+                    td.host_emulasyon_karsilastir(ic, kok / "art", kal)
 
     def test_tidl_provider_yoksa_acik_hata_verir(self) -> None:
         sahte_ort = type("SahteOrt", (), {"get_available_providers": staticmethod(lambda: ["CPUExecutionProvider"])})
