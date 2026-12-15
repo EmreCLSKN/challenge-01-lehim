@@ -130,6 +130,26 @@ python3 training/kalibre.py \
 python3 training/kalibre.py --val-logitler tidl_val_logitler.npz --bolme-raporu docs/bolme_raporu.json
 ```
 
+## o1_dogrula.py: O1 kartında CPU vs. TIDL ölçümü ve `val` logit çıkarımı (`G-31` / `G-36`)
+
+T3 Gemstone O1 kartında (veya Docker TIDL emülasyonunda) `dpkg` Edge AI paket sürümlerini kaydeder, `src/onisleme.py` (`K-26`) ve `ISINMA=5` ısınma koşusuyla `CPUExecutionProvider` vs. `TIDLExecutionProvider` doğruluk/gecikme/FPS kıyaslamasını üretir; `--yalnizca-val` modunda kilitli `test-seti/` sızıntısını engelleyerek `kalibre.py --val-logitler` için `.npz` çıkarır:
+
+```bash
+# G-31: O1 üzerinde yalnız K2 val setinden TIDL logitleri + CPU vs. TIDL farkı
+python3 training/o1_dogrula.py \
+  --dizin veri_seti/trashnet_egitim veri_seti/taco_ek_egitim \
+  --bolme-raporu docs/bolme_raporu.json \
+  --yalnizca-val \
+  --val-logit-cikti cikti/o1_val_logitler.npz \
+  --rapor cikti/o1_val_rapor.json
+
+# G-36: Kilitli test-seti/ üzerinde CPU vs. TIDL hız ve doğruluk tablosu
+python3 training/o1_dogrula.py \
+  --dizin test-seti/goruntuler \
+  --rapor cikti/o1_cpu_tidl.json \
+  --markdown-cikti cikti/o1_cpu_tidl.md
+```
+
 ## guvenilirlik_ciz.py: güvenilirlik diyagramı ve risk-kapsam grafiği (`G-34` / `K-30`)
 
 `docs/kalibrasyon_raporu.json` verisinden ek çizim kütüphanesi gerektirmeden (saf Pillow, 2x süperörnekleme) iki panelli [docs/guvenilirlik_egrisi.png](../docs/guvenilirlik_egrisi.png) grafiğini üretir (`#31` O1 TIDL kalibrasyonundan sonra tek komutla güncellenir):

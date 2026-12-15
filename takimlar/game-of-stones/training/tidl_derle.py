@@ -9,18 +9,6 @@
   - Derleme sonrası artifacts/tempDir klasörünü temizler ve 1 subgraph (K1/K-09) kapısını doğrular.
   - İsteğe bağlı --dogrulama-dizini ile host emülasyonunda CPU FP32 vs. TIDL INT8 farkını ölçer (K-11).
 
-İleride iyileştirilebilir (PR #58 inceleme notları — bloklamayan):
-  1. Silme sırası (tidl_derle): shutil.rmtree(artifacts_dizini) öncesinde
-     derleme_secenekleri_olustur() doğrulaması yapılmalı ve artifacts_dizini != Path.cwd()
-     koruması eklenmeli.
-  2. Rapor JSON'unda göreli yol (tidl_derle): --rapor Docker dışında çalıştırılıp commit
-     edilirse kullanıcı adı sızmaması (K-44) için mutlak yol yerine göreli yol yazılmalı;
-     _rapor_yaz() dosya sonuna yeni satır eklemeli.
-  3. Sessiz CPU düşüşü (host_emulasyon_karsilastir): TIDLExecutionProvider sessizce
-     CPUExecutionProvider'a düşerse açık uyarı/hata verilmeli.
-  4. Eski bolme_raporu.json şeması (haric_kimlikleri_yukle): beklenen anahtarlar yoksa
-     sessizce boş küme döndürmek yerine uyarı/hata üretilmeli.
-
 Örnek (Docker tidl_rel_11_00 ortamı içinde):
   python3 training/tidl_derle.py \\
     --model model/model.onnx \\
@@ -67,15 +55,30 @@ def guvenli_yol_coz(yol: Path | str, kok: Path | None = None) -> Path:
     return Path(aday)
 
 
+def _goreli_yol(yol: Path, kok: Path | None = None) -> str:
+    """Raporlarda ev/kullanıcı yolu sızmasını önlemek için göreli yol döndürür (K-44)."""
+    taban = (kok if kok is not None else Path.cwd()).resolve()
+    try:
+        return yol.resolve().relative_to(taban).as_posix()
+    except ValueError:
+        return yol.name
+
+
 def haric_kimlikleri_yukle(bolme_raporu_yolu: Path) -> set[str]:
     """bolme_raporu.json içinden val ve kilitli test nesne kimliklerini okur (K-18)."""
     if not bolme_raporu_yolu.is_file():
         raise FileNotFoundError(f"Bölme raporu bulunamadı: {bolme_raporu_yolu}")
     veri = json.loads(bolme_raporu_yolu.read_text(encoding="utf-8"))
-    # NOT (ileride iyileştirilebilir): eski şemada beklenen anahtarlar yoksa sessizce boş küme dönmek yerine uyar.
-    val_id = set(veri.get("val_nesne_kimlikleri", []))
-    test_id = set(veri.get("kilitli_test_nesne_kimlikleri", []))
-    return val_id | test_id
+    if not isinstance(veri, dict):
+        raise ValueError("Geçersiz bolme_raporu.json şeması: kök JSON nesnesi olmalı")
+    val_liste = veri.get("val_nesne_kimlikleri")
+    test_liste = veri.get("kilitli_test_nesne_kimlikleri")
+    if not isinstance(val_liste, list) or not isinstance(test_liste, list):
+        raise ValueError(
+            "Geçersiz bolme_raporu.json şeması: 'val_nesne_kimlikleri' ve "
+            "'kilitli_test_nesne_kimlikleri' listeleri zorunludur"
+        )
+    return {str(x) for x in val_liste} | {str(x) for x in test_liste}
 
 
 def _gorselleri_grupla(dizin: Path, haric_kimlikler: set[str]) -> dict[str, list[Path]]:
@@ -283,12 +286,16 @@ def host_emulasyon_karsilastir(
         raise ValueError(f"Doğrulama için görsel bulunamadı: {dogrulama_dizini}")
 
     cpu_oturum = ort.InferenceSession(str(model_yolu), providers=["CPUExecutionProvider"])
-    # NOT (ileride iyileştirilebilir): TIDLExecutionProvider sessizce CPU'ya düşerse açık uyarı/hata ekle.
     tidl_oturum = ort.InferenceSession(
         str(model_yolu),
         providers=["TIDLExecutionProvider", "CPUExecutionProvider"],
         provider_options=[{"artifacts_folder": str(artifacts_dizini), "debug_level": 0}, {}],
     )
+    tidl_saglayicilar = tidl_oturum.get_providers()
+    if not tidl_saglayicilar or tidl_saglayicilar[0] != "TIDLExecutionProvider":
+        raise RuntimeError(
+            f"TIDLExecutionProvider etkinleşmedi; CPU'ya sessiz düşüş engellendi (etkin: {tidl_saglayicilar})"
+        )
     girdi_adi = cpu_oturum.get_inputs()[0].name
 
     fp32_tahmin, tidl_tahmin, gercekler = [], [], []
@@ -355,17 +362,13 @@ def tidl_derle(
     if not model_yolu.is_file():
         raise FileNotFoundError(f"ONNX model bulunamadı: {model_yolu}")
 
+    if artifacts_dizini.resolve() == Path.cwd().resolve():
+        raise ValueError("Güvenlik: çalışma kökü artifacts klasörü olarak temizlenemez")
+
     tidl_tools_path = os.environ.get("TIDL_TOOLS_PATH", "")
     secilen_gorseller = kalibrasyon_gorsellerini_sec(
         kalibrasyon_dizini, kare_sayisi, haric_kimlikler=haric_kimlikler
     )
-
-    # NOT (ileride iyileştirilebilir): derleme_secenekleri_olustur() doğrulamasını rmtree öncesine al ve
-    # artifacts_dizini != Path.cwd() koruması ekle (TIDL_TOOLS_PATH boşsa mevcut artifacts silinmesin).
-    if artifacts_dizini.exists():
-        shutil.rmtree(artifacts_dizini)
-    artifacts_dizini.mkdir(parents=True, exist_ok=True)
-
     secenekler = derleme_secenekleri_olustur(
         tidl_tools_path=tidl_tools_path,
         artifacts_dizini=artifacts_dizini,
@@ -375,6 +378,10 @@ def tidl_derle(
         accuracy_level=accuracy_level,
         hassas_katmanlar=hassas_katmanlar,
     )
+
+    if artifacts_dizini.exists():
+        shutil.rmtree(artifacts_dizini)
+    artifacts_dizini.mkdir(parents=True, exist_ok=True)
 
     t0 = time.perf_counter()
     with tempfile.TemporaryDirectory() as gecici_dizin:
@@ -398,9 +405,8 @@ def tidl_derle(
     eser_ozeti = eserleri_dogrula(artifacts_dizini, temp_izin=temp_sakla)
     return {
         "soc": os.environ.get("SOC", "bilinmiyor"),
-        # NOT (ileride iyileştirilebilir): K-44 için mutlak yol yerine göreli yol (relative_to(Path.cwd())) yaz.
-        "model": str(model_yolu),
-        "artifacts": str(artifacts_dizini),
+        "model": _goreli_yol(model_yolu),
+        "artifacts": _goreli_yol(artifacts_dizini),
         "tensor_bits": tensor_bits,
         "accuracy_level": accuracy_level,
         "kalibrasyon_karesi": len(secilen_gorseller),
@@ -464,7 +470,7 @@ def _rapor_yaz(rapor_yolu: Path | None, veri: dict[str, object]) -> None:
     if rapor_yolu is None:
         return
     rapor_yolu.parent.mkdir(parents=True, exist_ok=True)
-    rapor_yolu.write_text(json.dumps(veri, ensure_ascii=False, indent=2), encoding="utf-8")
+    rapor_yolu.write_text(json.dumps(veri, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def _yalnizca_dogrula_calistir(a: argparse.Namespace, kok: Path, ap: argparse.ArgumentParser) -> int:
