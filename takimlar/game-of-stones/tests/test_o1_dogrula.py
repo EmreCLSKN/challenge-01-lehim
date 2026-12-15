@@ -105,12 +105,43 @@ class O1DogrulaTesti(unittest.TestCase):
             self.assertEqual(s_ok, siniflar)
             self.assertTrue(np.allclose(l_ok, logitler))
             self.assertTrue(np.array_equal(g_ok, gercek))
+            with np.load(npz_yolu, allow_pickle=False) as ham:
+                self.assertEqual(str(ham["saglayici"]), "TIDLExecutionProvider")
 
-    def test_tidl_yokken_cpu_izin_olmadan_hata_verir(self) -> None:
+    def test_coklu_dizin_ornekleri_birlestirir(self) -> None:
+        siniflar = ["pet", "cam", "metal", "kagit-karton"]
+        with tempfile.TemporaryDirectory() as tmp:
+            kok = Path(tmp).resolve()
+            d1, d2 = kok / "trashnet_egitim", kok / "taco_ek_egitim"
+            _bos_gorsel(d1 / "pet" / "pet-tn1_1.jpg")
+            _bos_gorsel(d2 / "cam" / "cam-tc2_1.jpg")
+            sonuc = od.ornekleri_topla([d1, d2], siniflar, val_idler={"pet-tn1", "cam-tc2"}, test_idler=set())
+            self.assertEqual([(idx, nid) for _, idx, nid in sonuc], [(0, "pet-tn1"), (1, "cam-tc2")])
+
+    def test_tidl_yokken_cpu_izin_olmadan_hata_verir_ve_k12_korumasi(self) -> None:
         sahte_ort = type("SahteOrt", (), {"get_available_providers": staticmethod(lambda: ["CPUExecutionProvider"]), "__version__": "1.15.0"})
-        with mock.patch.dict(sys.modules, {"onnxruntime": sahte_ort}):
-            bilgi = od.ortam_bilgisi_topla()
-            self.assertEqual(bilgi["saglayicilar"], ["CPUExecutionProvider"])
+        with tempfile.TemporaryDirectory() as tmp:
+            kok = Path(tmp).resolve()
+            (kok / "siniflar.txt").write_text("pet\ncam\nmetal\nkagit-karton\n", encoding="utf-8")
+            (kok / "model.onnx").write_bytes(b"onnx")
+            _bos_gorsel(kok / "gorsel" / "pet" / "pet-1_1.jpg")
+            with mock.patch("pathlib.Path.cwd", return_value=kok):
+                with mock.patch.dict(sys.modules, {"onnxruntime": sahte_ort}):
+                    with self.assertRaises(RuntimeError):
+                        od.main(["--dizin", "gorsel", "--siniflar", "siniflar.txt", "--model", "model.onnx"])
+                    with self.assertRaises(ValueError):
+                        od.main(
+                            [
+                                "--dizin",
+                                "gorsel",
+                                "--siniflar",
+                                "siniflar.txt",
+                                "--model",
+                                "model.onnx",
+                                "--val-logit-cikti",
+                                "cikti.npz",
+                            ]
+                        )
 
 
 if __name__ == "__main__":
