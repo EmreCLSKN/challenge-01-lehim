@@ -10,3 +10,5 @@ G5 replay, 42 scheduled targets with 12 distinct inputs. Acquisition through eve
 At 4 / 4, median YOLOX-S inference took 2398.12 ms out of 2516.10 ms across all three models. During a separate 900 s stream, 306 of 1,800 targets ran and 1,494 were skipped. The 2 Hz target remains unmet.
 
 On a separate board, YOLOX-M INT8 assigned 340 nodes to one subgraph. IPC failed before inference. No measured TIDL speedup. Wave5 decode alone improved from 40 to 42 of 42 deadlines after warmup at an added startup cost of 435.66 ms.
+
+![A0 CPU latency percentiles for G5 replay](cpu_latency.svg)
