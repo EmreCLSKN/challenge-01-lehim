@@ -15,9 +15,18 @@ python3 training/bolme.py ham-foto/ --kopyala --cikti bolunmus/
 
 # Hamming eşiği ve özet fonksiyonu
 python3 training/bolme.py ham-foto/ --hash ahash --hamming 5
+
+# K2 kilitli test modu: test-seti/ kilitli kalır, eğitim havuzu (kaynak + sınıf tabakalı,
+# havuz içi yakın-kopyalar atomik kümelenmiş) 0 yakın-kopya ile train/val olarak bölünür
+python3 training/bolme.py veri_seti/trashnet_egitim veri_seti/taco_ek_egitim \
+  --kilitli-test test-seti/goruntuler \
+  --siniflar test-seti/siniflar.txt \
+  --ood-kontrol veri_seti/ood_seti veri_seti/trashnet_ood \
+  --val-orani 0.15 --tohum 42 --hamming 5 \
+  --rapor docs/bolme_raporu.json
 ```
 
-Çıkış kodu: 0 temiz, 1 bölmeler arasında yakın-kopya bulundu (rapora bakın, ilgili nesneleri gözle inceleyip silin/birleştirin), 2 hatalı kullanım.
+Çıkış kodu: 0 temiz, 1 bölmeler arasında yakın-kopya veya K2 kuralı ihlali bulundu (rapora bakın), 2 hatalı kullanım. Kilitli K2 bölmesinin son raporu ve deterministik `val_nesne_kimlikleri` listesi [docs/bolme_raporu.json](../docs/bolme_raporu.json) dosyasındadır (`G-26`, `G-27`, `G-31` ve `G-34` aynı `val` bölmesini kullanır).
 
 ## saha_foto_hazirla.py: EXIF temizleme, adlandırma ve ön doğrulama
 
