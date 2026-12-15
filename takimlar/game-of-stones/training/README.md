@@ -88,6 +88,28 @@ python3 training/egit.py veri_seti/trashnet_egitim veri_seti/taco_ek_egitim \
 python3 src/model_kontrol.py
 ```
 
+## tidl_derle.py: TI Edge AI TIDL derlemesi (`rel_11_00`, `SOC=am67a`) (`G-14` / `G-29`)
+
+ONNX modellerini PC'deki Ubuntu 22.04 + `edgeai-tidl-tools` (`rel_11_00`, `SOC=am67a`) Docker ortamında (`--shm-size=1g` ile, TIOVX ortak bellek gereksinimi nedeniyle) `TIDLCompilationProvider` ile INT8 PTQ derler, `tempDir/` artıklarını temizler, 1 subgraph (`K1`/`K-09`) kapısını denetler ve isteğe bağlı host emülasyonuyla `CPU` vs. `TIDL` çıktı farkını raporlar:
+
+```bash
+# K1 kuru derleme (örnek MobileNetV2 ONNX -> 1 subgraph doğrulaması)
+python3 training/tidl_derle.py \
+  --model kuru_mobilenetv2.onnx \
+  --kalibrasyon-dizini test-seti/goruntuler \
+  --artifacts kuru_artifacts \
+  --kalibrasyon-karesi 16
+
+# Model B INT8 PTQ derlemesi (yalnızca eğitim split'inden 40 kare; val/test hariç)
+python3 training/tidl_derle.py \
+  --model model/model.onnx \
+  --kalibrasyon-dizini veri_seti/egitim_havuzu \
+  --bolme-raporu docs/bolme_raporu.json \
+  --artifacts model/artifacts \
+  --kalibrasyon-karesi 40 \
+  --rapor docs/tidl_derleme_raporu.json
+```
+
 ## TODO
 
 - TIDL int8 PTQ derlemesi (`model/artifacts/`, `G-29`)
