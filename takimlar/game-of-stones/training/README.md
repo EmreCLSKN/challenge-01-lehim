@@ -130,6 +130,34 @@ python3 training/kalibre.py \
 python3 training/kalibre.py --val-logitler tidl_val_logitler.npz --bolme-raporu docs/bolme_raporu.json
 ```
 
+## guvenilirlik_ciz.py: güvenilirlik diyagramı ve risk-kapsam grafiği (`G-34` / `K-30`)
+
+`docs/kalibrasyon_raporu.json` verisinden ek çizim kütüphanesi gerektirmeden (saf Pillow, 2x süperörnekleme) iki panelli [docs/guvenilirlik_egrisi.png](../docs/guvenilirlik_egrisi.png) grafiğini üretir (`#31` O1 TIDL kalibrasyonundan sonra tek komutla güncellenir):
+
+```bash
+python3 training/guvenilirlik_ciz.py \
+  --rapor docs/kalibrasyon_raporu.json \
+  --cikti docs/guvenilirlik_egrisi.png
+```
+
+## zor_ood_degerlendir.py: zor örnek ve OOD analizi (`G-34` / `K-19`)
+
+`training/zor_ornek_hazirla.py` (`G-19`) ile üretilen zor örnekler ve 4 sınıf dışı OOD klasörleri üzerinde `model/model.onnx` (isteğe bağlı `--artifacts model/artifacts` ile TIDL) + `model/esik.json` başarımını (4-sınıf doğruluk, 3'lü DOA doğruluğu, red oranı, kabul doğruluk artışı, yanlış DOA kabul oranı ve ID-vs-OOD AUROC) ölçerek [docs/zor_ood_raporu.json](../docs/zor_ood_raporu.json) ve [docs/zor_ood_raporu.md](../docs/zor_ood_raporu.md) üretir:
+
+```bash
+python3 training/zor_ood_degerlendir.py \
+  --model model/model.onnx \
+  --esik model/esik.json \
+  --siniflar test-seti/siniflar.txt \
+  --zor-dizin veri_seti/zor_ornekler \
+  --ood-dizinleri veri_seti/ood_seti veri_seti/trashnet_ood \
+  --manifest veri_seti/manifest.json \
+  --val-logitler val_logitler.npz \
+  --bolme-raporu docs/bolme_raporu.json \
+  --cikti-json docs/zor_ood_raporu.json \
+  --cikti-md docs/zor_ood_raporu.md
+```
+
 ## TODO
 
-- O1 TIDL `val` logitleriyle son `model/esik.json` doğrulaması ve `docs/guvenilirlik_egrisi.png` (`G-34`)
+- O1 TIDL `val` logitleriyle (`#31`) nihai `model/esik.json` doğrulaması ve rapor/grafik yenilemesi (`G-34`)
