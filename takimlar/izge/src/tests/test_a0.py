@@ -36,25 +36,25 @@ class Baseline(unittest.TestCase):
                 run.assert_not_called()
                 self.assertFalse(out.exists())
 
-    def test_bgr_ve_dolgu(self):
+    def test_bgr_and_padding(self):
         img = np.full((16, 32, 3), (10, 20, 30), dtype=np.uint8)
         x, a, b = prepare(img, 640)
         self.assertEqual((x.shape, a, b), ((1, 3, 640, 640), 640, 320))
         np.testing.assert_array_equal(x[0, :, 0, 0], [30, 20, 10])
         self.assertTrue((x[0, :, b:, :] == 114).all())
 
-    def test_sinif_guven_ve_sinir(self):
+    def test_class_score_and_bounds(self):
         rows = np.array([[0, 0, 320, 400, s] for s in (0.4, 0.8, 0.39)])
         val = decode((rows, np.array([19, 1, 19])), 640, 320, 19, 0.4, dynamic=True)
         self.assertEqual(val, [[0, 0, 0.5, 1, 0.4]])
 
-    def test_gecersiz_cikti(self):
+    def test_invalid_output(self):
         with self.assertRaises(RuntimeError):
             decode((np.full((1, 5), np.nan), np.array([19])), 32, 32, 19, 0.4, dynamic=True)
         with self.assertRaises(ValueError):
             combine([], np.zeros((5, 48, 24)))
 
-    def test_birlestirme(self):
+    def test_box_fusion(self):
         grid = np.zeros((5, 24, 48), dtype=np.float32)
         grid[0] = -10
         self.assertEqual(combine([], grid), [])
@@ -66,7 +66,7 @@ class Baseline(unittest.TestCase):
         grid[0, 11, 34] = 1
         self.assertEqual(len(combine([low, high], grid)), 2)
 
-    def test_kirpim(self):
+    def test_crop(self):
         x = patch(np.zeros((30, 60, 3), np.uint8), (0, 0, 1, 1))
         self.assertEqual(x.shape, (80, 80))
         self.assertTrue((x[:20] == 127).all())
@@ -75,7 +75,7 @@ class Baseline(unittest.TestCase):
         with self.assertRaises(ValueError):
             patch(x, (-0.1, 0, 1, 1))
 
-    def test_dengeli_dogruluk(self):
+    def test_balanced_accuracy(self):
         self.assertEqual(CLASSES, ("ayakta", "yatiyor"))
         report = scores([0, 0, 0, 1], [0, 0, 0, 0])
         self.assertEqual((report["accuracy"], report["balanced"]), (0.75, 0.50))

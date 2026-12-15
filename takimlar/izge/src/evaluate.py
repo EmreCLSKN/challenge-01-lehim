@@ -9,20 +9,20 @@ from posture import POSTURE, evaluate
 
 
 def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--test-seti", type=Path, required=True)
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--test-seti", dest="test_dir", help="Jury crop directory", type=Path, required=True)
     p.add_argument("--model", type=Path, required=True)
-    p.add_argument("--cikti", type=Path, required=True)
+    p.add_argument("--cikti", dest="output_dir", help="Result directory", type=Path, required=True)
     p.add_argument("--tidl", type=Path)
     a = p.parse_args()
     if not a.model.is_file():
-        p.error("Yerel durus.onnx gerekli. Kurulum ve kaynak bilgisi README'de.")
+        p.error("Missing local durus.onnx. See README.md for setup.")
     if sha256(a.model.read_bytes()).hexdigest() != POSTURE:
         p.error("durus.onnx SHA-256 mismatch. Expected the released A0 posture model.")
-    result, detail, providers = evaluate(a.test_seti, a.model, a.tidl)
-    a.cikti.mkdir(parents=True, exist_ok=True)
+    result, detail, providers = evaluate(a.test_dir, a.model, a.tidl)
+    a.output_dir.mkdir(parents=True, exist_ok=True)
     for name, content in [("sonuc", result), ("denetim", dict(providers=providers, metrics=detail))]:
-        (a.cikti / (name + ".json")).write_text(
+        (a.output_dir / (name + ".json")).write_text(
             json.dumps(content, ensure_ascii=False, indent=2, allow_nan=False)
         )
     print(json.dumps(result, ensure_ascii=False))
