@@ -1,5 +1,5 @@
 {
-  "T": 1.0,
-  "esik": null,
-  "_not": "esik=null: 'emin değilim' reddi kapalı. Doğrulama setinde kalibre edip enerji eşiğini yazın (training/README.md)."
+  "T": 0.757,
+  "esik": -1.0159,
+  "_not": "G-27 taslak kalibrasyon (onnx_fp32_val, n=393, hedef_kapsam=0.90, K-12 test-seti haric). O1 TIDL val logitleriyle G-34'te yeniden dogrulanir."
 }
