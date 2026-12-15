@@ -2,9 +2,10 @@
 
 import argparse
 import json
+from hashlib import sha256
 from pathlib import Path
 
-from durus import evaluate
+from durus import POSTURE, evaluate
 
 
 def main():
@@ -16,6 +17,8 @@ def main():
     a = p.parse_args()
     if not a.model.is_file():
         p.error("Yerel durus.onnx gerekli. Kurulum ve kaynak bilgisi README'de.")
+    if sha256(a.model.read_bytes()).hexdigest() != POSTURE:
+        p.error("durus.onnx SHA-256 mismatch. Expected the released A0 posture model.")
     result, detail, providers = evaluate(a.test_seti, a.model, a.tidl)
     a.cikti.mkdir(parents=True, exist_ok=True)
     for name, content in [("sonuc", result), ("denetim", dict(providers=providers, metrics=detail))]:

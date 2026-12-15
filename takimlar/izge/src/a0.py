@@ -8,13 +8,12 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 
-from durus import Durus
+from durus import POSTURE, Durus
 from merkez import decode, iou, resize
 from yama import CLASSES, patch
 from yolox import Yolo, digest, suppress
 
 CENTER = "9cf43181cb7c8fb42f175f0b57a297757a24d61566233e270bf781d65e0e0f7a"
-POSTURE = "9bb8fa83323036ec510107ee9874a69d0aa191cde109c111e1db42f1ed5dda37"
 
 
 def combine(primary, grid):

@@ -7,6 +7,9 @@ import numpy as np
 from yama import CLASSES, SIZE, tensor
 
 
+POSTURE = "9bb8fa83323036ec510107ee9874a69d0aa191cde109c111e1db42f1ed5dda37"
+
+
 class Durus:
     def __init__(self, model, artifacts=None):
         import onnxruntime as ort

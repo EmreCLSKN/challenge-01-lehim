@@ -14,6 +14,28 @@ from yolox import decode, prepare  # noqa: E402
 
 
 class Baseline(unittest.TestCase):
+    def test_jury_rejects_wrong_weights_before_inference(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch as mock_patch
+
+        import degerlendir
+
+        with TemporaryDirectory() as tmp:
+            model = Path(tmp) / "durus.onnx"
+            model.write_bytes(b"wrong model")
+            out = Path(tmp) / "output"
+            args = ["jury", "--test-seti", tmp, "--model", str(model), "--cikti", str(out)]
+            errors = StringIO()
+            with mock_patch.object(sys, "argv", args), mock_patch.object(degerlendir, "evaluate") as run:
+                with redirect_stderr(errors), self.assertRaises(SystemExit) as exc:
+                    degerlendir.main()
+                self.assertEqual(exc.exception.code, 2)
+                self.assertIn("SHA-256 mismatch", errors.getvalue())
+                run.assert_not_called()
+                self.assertFalse(out.exists())
+
     def test_bgr_ve_dolgu(self):
         img = np.full((16, 32, 3), (10, 20, 30), dtype=np.uint8)
         x, a, b = prepare(img, 640)
