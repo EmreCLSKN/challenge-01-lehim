@@ -34,7 +34,9 @@ class YayaIzi:
     pencere_uzunlugu: int = 20
     poz_tampon: Deque[np.ndarray] = field(default_factory=lambda: deque(maxlen=20))
     guven_tampon: Deque[np.ndarray] = field(default_factory=lambda: deque(maxlen=20))
-    kok_filtre: SingerKalman2D = field(default_factory=lambda: SingerKalman2D(alpha=2.0))
+    kok_filtre: SingerKalman2D = field(default_factory=lambda: SingerKalman2D(alpha=2.2, sigma_a=12.0, r=20.0))
+    yumusak_gel_poz: Optional[np.ndarray] = None
+    yumusak_alfa: float = 0.0
 
     def __post_init__(self) -> None:
         self.poz_tampon = deque(maxlen=self.pencere_uzunlugu)
@@ -45,11 +47,12 @@ class YayaIzi:
         self.son_gorulme = kare
         p = np.asarray(poz, dtype=np.float32).copy()
         g = np.asarray(guven, dtype=np.float32).copy()
-        # Eksik/dusuk guvenli eklemleri bir onceki kareden doldur
+        # Eksik/dusuk guvenli eklemleri bir onceki kareden doldur ve hafif EMA ile titremeyi azalt
         if len(self.poz_tampon) > 0:
             onceki = self.poz_tampon[-1]
             maske = g < 0.30
             p[maske] = onceki[maske]
+            p[~maske] = 0.65 * p[~maske] + 0.35 * onceki[~maske]
         self.poz_tampon.append(p)
         self.guven_tampon.append(g)
         kok = 0.5 * (p[11] + p[12])
@@ -115,10 +118,17 @@ class CokluTakipci:
         kullanilan_tespit = set()
         adaylar = []
         for iz_id, k1 in mevcut_kutular.items():
+            c1x, c1y = 0.5 * (k1[0] + k1[2]), 0.5 * (k1[1] + k1[3])
+            boy1 = max(k1[2] - k1[0], k1[3] - k1[1], 20.0)
             for idx, k2 in enumerate(yeni_kutular):
                 iou = kutu_iou(k1, k2)
                 if iou >= self.iou_esigi:
-                    adaylar.append((iou, iz_id, idx))
+                    adaylar.append((1.0 + iou, iz_id, idx))
+                else:
+                    c2x, c2y = 0.5 * (k2[0] + k2[2]), 0.5 * (k2[1] + k2[3])
+                    mesafe = float(np.hypot(c2x - c1x, c2y - c1y))
+                    if mesafe <= 0.55 * boy1:
+                        adaylar.append((0.5 * (1.0 - mesafe / (0.55 * boy1)), iz_id, idx))
         adaylar.sort(reverse=True)
         for _, iz_id, idx in adaylar:
             if iz_id in kullanilan_iz or idx in kullanilan_tespit:

@@ -137,26 +137,11 @@ def _hayalet_kisi_ciz(
     if rw < 6 or rh < 6:
         return
 
-    # Kaynak (mevcut) kisinin piksellerini gelecek ROI'ye kaydir / afine esle
-    # Govde 3 noktasi (omuz-sol, omuz-sag, kalca-orta) ile afine; cok darsa saf oteleme
-    src_tri = np.array([m_pts[5], m_pts[6], kalca_m], dtype=np.float32)
+    # Saf, titresimsiz oteleme (omuz noktasi titremesinden kaynakli kesme/egilme yok)
     kalca_g = 0.5 * (g_pts[11] + g_pts[12])
-    dst_tri = np.array([g_pts[5], g_pts[6], kalca_g], dtype=np.float32)
-    dst_tri_roi = dst_tri - np.array([[gx1, gy1]], dtype=np.float32)
-
-    omuz_gen = float(np.linalg.norm(m_pts[5] - m_pts[6]))
-    if omuz_gen >= 0.22 * olcek:
-        M = cv2.getAffineTransform(src_tri, dst_tri_roi)
-        # Asiri olcek bozulmasini engelle
-        det = abs(float(M[0, 0] * M[1, 1] - M[0, 1] * M[1, 0]))
-        if not (0.45 <= det <= 2.2):
-            dx = float(kalca_g[0] - kalca_m[0]) - gx1
-            dy = float(kalca_g[1] - kalca_m[1]) - gy1
-            M = np.array([[1.0, 0.0, dx], [0.0, 1.0, dy]], dtype=np.float32)
-    else:
-        dx = float(kalca_g[0] - kalca_m[0]) - gx1
-        dy = float(kalca_g[1] - kalca_m[1]) - gy1
-        M = np.array([[1.0, 0.0, dx], [0.0, 1.0, dy]], dtype=np.float32)
+    dx = float(kalca_g[0] - kalca_m[0]) - gx1
+    dy = float(kalca_g[1] - kalca_m[1]) - gy1
+    M = np.array([[1.0, 0.0, dx], [0.0, 1.0, dy]], dtype=np.float32)
 
     kisi_yamasi = cv2.warpAffine(
         ham_kare, M, (rw, rh), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE
@@ -243,33 +228,52 @@ def _hud_ve_panel_isle(
     ufuk_05s_idx = min(max(int(round(0.5 * fps)) - 1, 0), ongorucu.N - 1)
     ufuk_1s_idx = min(max(int(round(fps)) - 1, 1), ongorucu.N - 1)
     for yid, iz in y_izler.items():
-        if iz.son_gorulme != kare_no:
+        kayip = kare_no - iz.son_gorulme
+        if kayip > 3:
+            iz.yumusak_alfa = 0.0
             continue
-        aktif_yaya += 1
+        if kayip == 0:
+            aktif_yaya += 1
         mevcut_poz = iz.poz_tampon[-1]
+        # 1-3 karelik kisa tespit kacirmasinda konumu Singer Kalman ile yumusak surdur (flicker yok)
+        if kayip > 0:
+            (cx, cy), _ = iz.kok_filtre.ongor(kayip * dt_kare)
+            eski_kok = 0.5 * (mevcut_poz[11] + mevcut_poz[12])
+            mevcut_poz = mevcut_poz + (np.array([cx, cy], dtype=np.float32) - eski_kok)
         if len(iz.poz_tampon) >= 5:
             gecmis = iz.gecmis_dizi() if iz.hazir_mi else iz.gecmis_dizi_doldur()
             gel_poz, bel = ongorucu.ongor(gecmis, mod="hibrit", fps=fps)
             # Kisa gecmiste (5..19 kare) canli Singer Kalman hizini koru
             if not iz.hazir_mi:
                 for j in range(ongorucu.N):
-                    (rx, ry), _ = iz.kok_filtre.ongor((j + 1) * dt_kare)
+                    (rx, ry), _ = iz.kok_filtre.ongor((j + 1 + kayip) * dt_kare)
                     gel_kok = 0.5 * (gel_poz[j, 11] + gel_poz[j, 12])
                     gel_poz[j] = gel_poz[j] + (np.array([rx, ry], dtype=np.float32) - gel_kok)
-            yaya_ong[yid] = (gel_poz, bel)
+
+            # Zamansal EMA yumusatma: kareler arasi hayalet sicramasini/titremesini bastirir
+            if iz.yumusak_gel_poz is None or iz.yumusak_gel_poz.shape != gel_poz.shape:
+                iz.yumusak_gel_poz = gel_poz.copy()
+            else:
+                iz.yumusak_gel_poz = 0.28 * gel_poz + 0.72 * iz.yumusak_gel_poz
+            gel_ciz = iz.yumusak_gel_poz
+            yaya_ong[yid] = (gel_ciz, bel)
+
+            # Yumusak belirme/sonme alfasi (ani belirip kaybolma yok)
+            hedef_alfa = 1.0 if kayip == 0 else max(0.25, 1.0 - 0.25 * kayip)
+            iz.yumusak_alfa = 0.25 * hedef_alfa + 0.75 * iz.yumusak_alfa if iz.yumusak_alfa > 0.0 else 0.25 * hedef_alfa
+            a_carpan = float(np.clip(iz.yumusak_alfa, 0.0, 1.0))
 
             # Kisinin kendi goruntusunden yari seffaf hayalet/halusinasyon (+0.5s iz + +1.0s ana hayalet)
             ayak_mevcut = 0.5 * (mevcut_poz[15] + mevcut_poz[16])
-            ayak_1s = 0.5 * (gel_poz[ufuk_1s_idx, 15] + gel_poz[ufuk_1s_idx, 16])
-            # Yerde hafif yesil baglanti izi (kimin hayaleti oldugunu gosterir)
+            ayak_1s = 0.5 * (gel_ciz[ufuk_1s_idx, 15] + gel_ciz[ufuk_1s_idx, 16])
             if float(np.linalg.norm(ayak_1s - ayak_mevcut)) >= 6.0:
                 p_m = (int(round(ayak_mevcut[0])), int(round(ayak_mevcut[1])))
                 p_g = (int(round(ayak_1s[0])), int(round(ayak_1s[1])))
                 cv2.line(kare, p_m, p_g, (70, 240, 110), 2, cv2.LINE_AA)
                 cv2.circle(kare, p_g, 4, (70, 240, 110), -1, cv2.LINE_AA)
 
-            _hayalet_kisi_ciz(kare, ham_kare, mevcut_poz, gel_poz[ufuk_05s_idx], alpha=0.22)
-            _hayalet_kisi_ciz(kare, ham_kare, mevcut_poz, gel_poz[ufuk_1s_idx], alpha=0.52)
+            _hayalet_kisi_ciz(kare, ham_kare, mevcut_poz, gel_ciz[ufuk_05s_idx], alpha=0.20 * a_carpan)
+            _hayalet_kisi_ciz(kare, ham_kare, mevcut_poz, gel_ciz[ufuk_1s_idx], alpha=0.52 * a_carpan)
 
     arac_fn = {}
     aktif_arac = 0
@@ -354,7 +358,7 @@ def main() -> None:
         cpu_only=args.cpu,
         fps=args.fps,
     )
-    takipci = CokluTakipci(pencere=20)
+    takipci = CokluTakipci(pencere=20, iou_esigi=0.18)
     guvenlik = GuvenlikMotoru(fps=args.fps)
 
     panel: Optional[WebPanelSunucu] = None
@@ -377,7 +381,7 @@ def main() -> None:
                 args.test_seti, dongu=args.dongu
             ):
                 if yeni_dizi:
-                    takipci = CokluTakipci(pencere=20)
+                    takipci = CokluTakipci(pencere=20, iou_esigi=0.18)
                     kare_no = 0
                 t0 = time.perf_counter()
                 kare, durum = _hud_ve_panel_isle(
@@ -436,13 +440,13 @@ def main() -> None:
                                 cap = yeni_cap
                                 kaynak = str(yeni_vid)
                                 aktif_kaynak_adi = yeni_vid.name
-                                takipci = CokluTakipci(pencere=20)
+                                takipci = CokluTakipci(pencere=20, iou_esigi=0.18)
                                 kare_no = 0
                     ok, kare = cap.read()
                     if not ok:
                         if args.dongu and not isinstance(kaynak, int):
                             cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                            takipci = CokluTakipci(pencere=20)
+                            takipci = CokluTakipci(pencere=20, iou_esigi=0.18)
                             kare_no = 0
                             continue
                         break
