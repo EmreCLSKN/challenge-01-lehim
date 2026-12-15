@@ -71,8 +71,8 @@ class ZorOodDegerlendirTesti(unittest.TestCase):
             logitler, adlar, SINIFLAR, {"T": 1.0, "esik": -2.0}, ref_val_enerji=ref_val, kat_esleme=kat
         )
         self.assertEqual(sonuc["red_sayisi"], 1)
-        self.assertAlmostEqual(sonuc["yanlis_doa_kabul_orani"], round(1 / 3, 4))
-        self.assertAlmostEqual(sonuc["yanlis_mavi_kabul_orani"], round(1 / 3, 4))
+        self.assertAlmostEqual(sonuc["yanlis_doa_kabul_orani"], 1 / 3, places=4)
+        self.assertAlmostEqual(sonuc["yanlis_mavi_kabul_orani"], 1 / 3, places=4)
         self.assertIn("Aluminium foil", sonuc["kategori_bazli"])
         self.assertEqual(sonuc["kategori_bazli"]["Aluminium foil"]["en_sik_kabul_tahmini"], "pet")
 

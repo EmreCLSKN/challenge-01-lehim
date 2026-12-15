@@ -183,6 +183,44 @@ def _zor_kategori_ozetle(
     return ozet
 
 
+def _karisiklik_matrisi(gercek: np.ndarray, tahmin: np.ndarray, n_sinif: int) -> list[list[int]]:
+    matris = np.zeros((n_sinif, n_sinif), dtype=int)
+    for g, t in zip(gercek, tahmin):
+        matris[int(g), int(t)] += 1
+    return matris.tolist()
+
+
+def _sinif_bazli_ozetle(
+    y: np.ndarray,
+    dogru: np.ndarray,
+    red: np.ndarray,
+    enerjiler: np.ndarray,
+    siniflar: list[str],
+) -> dict[str, dict[str, object]]:
+    kabul = ~red
+    sinif_bazli: dict[str, dict[str, object]] = {}
+    for idx, ad in enumerate(siniflar):
+        m = y == idx
+        km = m & kabul
+        var = bool(np.any(m))
+        sinif_bazli[ad] = {
+            "adet": int(np.sum(m)),
+            K_DOGRULUK: round(float(np.mean(dogru[m])), 4) if var else 0.0,
+            K_RED_ORANI: round(float(np.mean(red[m])), 4) if var else 0.0,
+            K_KABUL_DOGRULUK: round(float(np.mean(dogru[km])), 4) if np.any(km) else None,
+            K_ENERJI_ORT: round(float(np.mean(enerjiler[m])), 4) if var else None,
+        }
+    return sinif_bazli
+
+
+def _yuvarla_veya_yok(deger: float | None) -> float | None:
+    return round(float(deger), 4) if deger is not None else None
+
+
+def _maskeli_ortalama(degerler: np.ndarray, maske: np.ndarray) -> float | None:
+    return round(float(np.mean(degerler[maske])), 4) if np.any(maske) else None
+
+
 def zor_ornekleri_analiz_et(
     logitler: np.ndarray,
     gercek: np.ndarray,
@@ -207,29 +245,13 @@ def zor_ornekleri_analiz_et(
     doa_dogru = gercek_doa == tahmin_doa
 
     n_sinif = len(siniflar)
-    karisiklik = np.zeros((n_sinif, n_sinif), dtype=int)
-    for g, t in zip(y, tahmin):
-        karisiklik[int(g), int(t)] += 1
-
-    sinif_bazli: dict[str, dict[str, object]] = {}
-    for idx, ad in enumerate(siniflar):
-        m = y == idx
-        km = m & kabul
-        sinif_bazli[ad] = {
-            "adet": int(np.sum(m)),
-            K_DOGRULUK: round(float(np.mean(dogru[m])), 4) if np.any(m) else 0.0,
-            K_RED_ORANI: round(float(np.mean(red[m])), 4) if np.any(m) else 0.0,
-            K_KABUL_DOGRULUK: round(float(np.mean(dogru[km])), 4) if np.any(km) else None,
-            K_ENERJI_ORT: round(float(np.mean(enerjiler[m])), 4) if np.any(m) else None,
-        }
-
     hata_auroc = kalibre.auroc_hesapla(enerjiler[dogru], enerjiler[~dogru])
     val_kiyas_auroc = (
         kalibre.auroc_hesapla(ref_val_enerji, enerjiler) if ref_val_enerji is not None else None
     )
     e_ozet = _enerji_ozeti(enerjiler)
-    e_ozet["dogru_ortalama"] = round(float(np.mean(enerjiler[dogru])), 4) if np.any(dogru) else None
-    e_ozet["hatali_ortalama"] = round(float(np.mean(enerjiler[~dogru])), 4) if np.any(~dogru) else None
+    e_ozet["dogru_ortalama"] = _maskeli_ortalama(enerjiler, dogru)
+    e_ozet["hatali_ortalama"] = _maskeli_ortalama(enerjiler, ~dogru)
 
     return {
         "ornek_sayisi": int(len(y)),
@@ -239,14 +261,14 @@ def zor_ornekleri_analiz_et(
         "emin_degilim_orani": round(float(np.mean(red)), 4),
         "kabul_sayisi": int(np.sum(kabul)),
         "red_sayisi": int(np.sum(red)),
-        "kabul_edilenlerde_dogruluk": round(float(np.mean(dogru[kabul])), 4) if np.any(kabul) else 0.0,
-        "kabul_edilenlerde_doa_dogruluk": round(float(np.mean(doa_dogru[kabul])), 4) if np.any(kabul) else 0.0,
-        "hata_ayirma_auroc": round(hata_auroc, 4) if hata_auroc is not None else None,
-        "val_vs_zor_enerji_auroc": round(val_kiyas_auroc, 4) if val_kiyas_auroc is not None else None,
+        "kabul_edilenlerde_dogruluk": _maskeli_ortalama(dogru, kabul) or 0.0,
+        "kabul_edilenlerde_doa_dogruluk": _maskeli_ortalama(doa_dogru, kabul) or 0.0,
+        "hata_ayirma_auroc": _yuvarla_veya_yok(hata_auroc),
+        "val_vs_zor_enerji_auroc": _yuvarla_veya_yok(val_kiyas_auroc),
         "enerji_ozeti": e_ozet,
-        "sinif_bazli": sinif_bazli,
+        "sinif_bazli": _sinif_bazli_ozetle(y, dogru, red, enerjiler, siniflar),
         K_KATEGORI_BAZLI: _zor_kategori_ozetle(dosya_adlari, dogru, red, etiket_bilgi or {}),
-        "karisiklik_matrisi": karisiklik.tolist(),
+        "karisiklik_matrisi": _karisiklik_matrisi(y, tahmin, n_sinif),
     }
 
 
