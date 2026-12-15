@@ -51,11 +51,13 @@ class PozMotoru:
         girdi_boyut: int = 640,
         skor_esigi: float = 0.35,
         kp_guven_esigi: float = 0.30,
+        nms_esigi: float = 0.45,
         cpu_only: bool = False,
     ) -> None:
         self.girdi_boyut = girdi_boyut
         self.skor_esigi = skor_esigi
         self.kp_guven_esigi = kp_guven_esigi
+        self.nms_esigi = nms_esigi
         self.sess = None
         self.aktif_saglayici = "none"
         self.girdi_adi = ""
@@ -125,4 +127,30 @@ class PozMotoru:
                     eklem_guven=guven,
                 )
             )
-        return sonuclar
+        return _nms_uygula(sonuclar, self.nms_esigi)
+
+
+def _nms_uygula(tespitler: List[PozTespiti], iou_esigi: float) -> List[PozTespiti]:
+    """Ayni kisi icin tekrarlanan ortusuk kutulari acgozlu IoU NMS ile ayiklar."""
+    if len(tespitler) <= 1 or iou_esigi <= 0.0:
+        return tespitler
+    sirali = sorted(tespitler, key=lambda t: t.skor, reverse=True)
+    secilen: List[PozTespiti] = []
+    for aday in sirali:
+        ax1, ay1, ax2, ay2 = aday.bbox
+        aa = max(0.0, ax2 - ax1) * max(0.0, ay2 - ay1)
+        cakisti = False
+        for s in secilen:
+            bx1, by1, bx2, by2 = s.bbox
+            iw = max(0.0, min(ax2, bx2) - max(ax1, bx1))
+            ih = max(0.0, min(ay2, by2) - max(ay1, by1))
+            kes = iw * ih
+            if kes <= 0.0:
+                continue
+            ba = max(0.0, bx2 - bx1) * max(0.0, by2 - by1)
+            if kes / max(aa + ba - kes, 1e-6) >= iou_esigi:
+                cakisti = True
+                break
+        if not cakisti:
+            secilen.append(aday)
+    return secilen
