@@ -9,6 +9,18 @@
   - Derleme sonrası artifacts/tempDir klasörünü temizler ve 1 subgraph (K1/K-09) kapısını doğrular.
   - İsteğe bağlı --dogrulama-dizini ile host emülasyonunda CPU FP32 vs. TIDL INT8 farkını ölçer (K-11).
 
+İleride iyileştirilebilir (PR #58 inceleme notları — bloklamayan):
+  1. Silme sırası (tidl_derle): shutil.rmtree(artifacts_dizini) öncesinde
+     derleme_secenekleri_olustur() doğrulaması yapılmalı ve artifacts_dizini != Path.cwd()
+     koruması eklenmeli.
+  2. Rapor JSON'unda göreli yol (tidl_derle): --rapor Docker dışında çalıştırılıp commit
+     edilirse kullanıcı adı sızmaması (K-44) için mutlak yol yerine göreli yol yazılmalı;
+     _rapor_yaz() dosya sonuna yeni satır eklemeli.
+  3. Sessiz CPU düşüşü (host_emulasyon_karsilastir): TIDLExecutionProvider sessizce
+     CPUExecutionProvider'a düşerse açık uyarı/hata verilmeli.
+  4. Eski bolme_raporu.json şeması (haric_kimlikleri_yukle): beklenen anahtarlar yoksa
+     sessizce boş küme döndürmek yerine uyarı/hata üretilmeli.
+
 Örnek (Docker tidl_rel_11_00 ortamı içinde):
   python3 training/tidl_derle.py \\
     --model model/model.onnx \\
@@ -60,6 +72,7 @@ def haric_kimlikleri_yukle(bolme_raporu_yolu: Path) -> set[str]:
     if not bolme_raporu_yolu.is_file():
         raise FileNotFoundError(f"Bölme raporu bulunamadı: {bolme_raporu_yolu}")
     veri = json.loads(bolme_raporu_yolu.read_text(encoding="utf-8"))
+    # NOT (ileride iyileştirilebilir): eski şemada beklenen anahtarlar yoksa sessizce boş küme dönmek yerine uyar.
     val_id = set(veri.get("val_nesne_kimlikleri", []))
     test_id = set(veri.get("kilitli_test_nesne_kimlikleri", []))
     return val_id | test_id
@@ -270,6 +283,7 @@ def host_emulasyon_karsilastir(
         raise ValueError(f"Doğrulama için görsel bulunamadı: {dogrulama_dizini}")
 
     cpu_oturum = ort.InferenceSession(str(model_yolu), providers=["CPUExecutionProvider"])
+    # NOT (ileride iyileştirilebilir): TIDLExecutionProvider sessizce CPU'ya düşerse açık uyarı/hata ekle.
     tidl_oturum = ort.InferenceSession(
         str(model_yolu),
         providers=["TIDLExecutionProvider", "CPUExecutionProvider"],
@@ -346,6 +360,8 @@ def tidl_derle(
         kalibrasyon_dizini, kare_sayisi, haric_kimlikler=haric_kimlikler
     )
 
+    # NOT (ileride iyileştirilebilir): derleme_secenekleri_olustur() doğrulamasını rmtree öncesine al ve
+    # artifacts_dizini != Path.cwd() koruması ekle (TIDL_TOOLS_PATH boşsa mevcut artifacts silinmesin).
     if artifacts_dizini.exists():
         shutil.rmtree(artifacts_dizini)
     artifacts_dizini.mkdir(parents=True, exist_ok=True)
@@ -382,6 +398,7 @@ def tidl_derle(
     eser_ozeti = eserleri_dogrula(artifacts_dizini, temp_izin=temp_sakla)
     return {
         "soc": os.environ.get("SOC", "bilinmiyor"),
+        # NOT (ileride iyileştirilebilir): K-44 için mutlak yol yerine göreli yol (relative_to(Path.cwd())) yaz.
         "model": str(model_yolu),
         "artifacts": str(artifacts_dizini),
         "tensor_bits": tensor_bits,
