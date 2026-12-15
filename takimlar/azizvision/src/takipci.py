@@ -62,6 +62,14 @@ class YayaIzi:
     def gecmis_dizi(self) -> np.ndarray:
         return np.stack(list(self.poz_tampon), axis=0)
 
+    def gecmis_dizi_doldur(self) -> np.ndarray:
+        """Tampon T'den kisa ise ilk gozlemle soldan doldurarak (T, 17, 2) dondurur."""
+        mevcut = list(self.poz_tampon)
+        eksik = self.pencere_uzunlugu - len(mevcut)
+        if eksik > 0:
+            mevcut = [mevcut[0]] * eksik + mevcut
+        return np.stack(mevcut, axis=0)
+
 
 @dataclass
 class AracIzi:

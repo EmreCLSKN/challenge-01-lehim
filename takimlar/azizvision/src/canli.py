@@ -98,15 +98,50 @@ def _hud_ve_panel_isle(
     y_izler, a_izler = takipci.guncelle(t_sn, kare_no, poz_list, arac_list)
 
     yaya_ong = {}
+    aktif_yaya = 0
+    dt_kare = 1.0 / max(fps, 1.0)
+    ufuk_1s_idx = min(max(int(round(fps)) - 1, 1), ongorucu.N - 1)
     for yid, iz in y_izler.items():
-        iskelet_ciz(kare, iz.poz_tampon[-1], (255, 220, 120), kalinlik=2)
-        if iz.hazir_mi:
-            gel_poz, bel = ongorucu.ongor(iz.gecmis_dizi(), mod="hibrit", fps=fps)
+        if iz.son_gorulme != kare_no:
+            continue
+        aktif_yaya += 1
+        mevcut_poz = iz.poz_tampon[-1]
+        # Mevcut iskelet (ince, yari saydam — goruntuyu bogmasin)
+        iskelet_ciz(kare, mevcut_poz, (220, 210, 160), kalinlik=1, yari_saydam=0.55)
+        if len(iz.poz_tampon) >= 5:
+            gecmis = iz.gecmis_dizi() if iz.hazir_mi else iz.gecmis_dizi_doldur()
+            gel_poz, bel = ongorucu.ongor(gecmis, mod="hibrit", fps=fps)
+            # Kisa gecmiste (5..19 kare) canli Singer Kalman hizini koru
+            if not iz.hazir_mi:
+                kok_son = 0.5 * (mevcut_poz[11] + mevcut_poz[12])
+                for j in range(ongorucu.N):
+                    (rx, ry), _ = iz.kok_filtre.ongor((j + 1) * dt_kare)
+                    gel_kok = 0.5 * (gel_poz[j, 11] + gel_poz[j, 12])
+                    gel_poz[j] = gel_poz[j] + (np.array([rx, ry], dtype=np.float32) - gel_kok)
             yaya_ong[yid] = (gel_poz, bel)
-            iskelet_ciz(kare, gel_poz[19], (60, 235, 80), kalinlik=2, yari_saydam=0.75)
+
+            # Yesil gelecek yorunge cizgisi + ok (bulunacagi yere dogru)
+            ayak_mevcut = 0.5 * (mevcut_poz[15] + mevcut_poz[16])
+            yorunge_noktalar = [ayak_mevcut]
+            for j in range(0, ufuk_1s_idx + 1, max(1, ufuk_1s_idx // 5)):
+                yorunge_noktalar.append(0.5 * (gel_poz[j, 15] + gel_poz[j, 16]))
+            yorunge_noktalar.append(0.5 * (gel_poz[ufuk_1s_idx, 15] + gel_poz[ufuk_1s_idx, 16]))
+            pts_poly = np.round(np.asarray(yorunge_noktalar, dtype=np.float32)).astype(np.int32).reshape(-1, 1, 2)
+            cv2.polylines(kare, [pts_poly], False, (50, 255, 80), 3, cv2.LINE_AA)
+            p_bas = tuple(pts_poly[-2, 0].tolist())
+            p_son = tuple(pts_poly[-1, 0].tolist())
+            cv2.arrowedLine(kare, p_bas, p_son, (50, 255, 80), 3, cv2.LINE_AA, tipLength=0.35)
+            cv2.circle(kare, p_son, 6, (50, 255, 80), -1, cv2.LINE_AA)
+
+            # +1.0s yesil hayalet iskelet (bulunacagi yerde)
+            iskelet_ciz(kare, gel_poz[ufuk_1s_idx], (50, 255, 80), kalinlik=2, yari_saydam=0.9)
 
     arac_fn = {}
+    aktif_arac = 0
     for aid, aiz in a_izler.items():
+        if aiz.son_gorulme != kare_no:
+            continue
+        aktif_arac += 1
         x1, y1, x2, y2 = [int(round(v)) for v in aiz.son_bbox]
         cv2.rectangle(kare, (x1, y1), (x2, y2), (255, 160, 40), 2)
         arac_fn[aid] = aiz.gelecek_kutu
@@ -143,8 +178,8 @@ def _hud_ve_panel_isle(
         "gecikme_ms": round(dt_ms, 2),
         "saglayici": ongorucu.aktif_saglayici,
         "kare_no": kare_no,
-        "yaya_sayisi": len(y_izler),
-        "arac_sayisi": len(a_izler),
+        "yaya_sayisi": aktif_yaya,
+        "arac_sayisi": aktif_arac,
         "ttc_s": round(ttc_en_yakin, 3) if ttc_en_yakin is not None else None,
         "uyarilar": [
             {
