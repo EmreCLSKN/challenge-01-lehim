@@ -64,9 +64,9 @@ Değerlendirme `sonuc.json`'ın yanına `tahminler.json`'ı da yazar: her test g
 
 ## Model
 
-- **Mimari:** YOLO11s (Ultralytics), tek aşamalı, çapasız nesne tespit ağı, 9,4 milyon parametre. Yapısı: C3k2 bloklu omurga, SPPF, C2PSA dikkat bloğu, P3/P4/P5 (adım 8/16/32) ölçeklerinde ayrık kafa, DFL kutu çözümü (16 kutucuk). Kartta giriş 1280×736: 16:9 kare oran korunarak 1280×720'ye sığdırılır, alta 16 satır dolgu eklenir. Eğitim de 1280 girişle yapıldı (dubalar küçük nesne).
-- **Model biçimi:** ONNX (opset 17), ham kafa çıktılı (kutu çözümü ve NMS ağın dışında), TIDL ile 8 bit derlenmiş. [TIDL araç sürümü (11_00_00_00 ya da 11_00_08_00), referans ortamdaki kartta hangisinin yüklendiğine göre kesinleşecek.]
-- **Model dosyaları:** HuggingFace'te; bağlantılar ve SHA256 özetleri [model/indir.txt](model/indir.txt)'de. Ayrıntı: [model/README.md](model/README.md).
+- **Mimari:** YOLO11s (Ultralytics), tek aşamalı, çapasız nesne tespit ağı, 9,4 milyon parametre. Yapısı: C3k2 bloklu omurga, SPPF, C2PSA dikkat bloğu, P3/P4/P5 (adım 8/16/32) ölçeklerinde ayrık kafa, DFL kutu çözümü (16 kutucuk). Kartta giriş 640×384: 16:9 kare oran korunarak 640×360'a sığdırılır, alta 24 satır dolgu eklenir. Eğitim 1280 girişle yapıldı; 1280×736 da derlendi, ama hesabı yaklaşık 4 kat olduğu için 640×384 seçildi (karşılaştırma: [training/README.md](training/README.md)).
+- **Model biçimi:** ONNX (opset 17), ham kafa çıktılı (kutu çözümü ve NMS ağın dışında), TIDL ile 8 bit derlenmiş. `model/indir.txt` TIDL 11_00_08_00 derlemesini indirir; 11_00_00_00 derlemesi de aynı HuggingFace deposundadır. [Hangisinin kullanılacağı, referans ortamdaki kartta hangisinin yüklendiğine göre kesinleşecek.]
+- **Model dosyaları:** HuggingFace'te ([ayberj/beat-duba-goz](https://huggingface.co/ayberj/beat-duba-goz)); bağlantılar ve SHA256 özetleri [model/indir.txt](model/indir.txt)'de. Ayrıntı: [model/README.md](model/README.md).
 - **Görev türü:** Nesne tespiti, 5 sınıf: `orange_buoy` (0), `yellow_buoy` (1), `red_buoy` (2), `green_buoy` (3), `black_buoy` (4).
 - **Başarım metriği ve gerekçesi:** mAP@0.5.
   - Görev, dubanın hem yerini hem rengini (sınıfını) doğru bulmayı gerektirir. Yanlış renk, teknenin yanlış taraftan geçmesi demektir.
@@ -74,12 +74,12 @@ Değerlendirme `sonuc.json`'ın yanına `tahminler.json`'ı da yazar: her test g
   - 0,5 örtüşme eşiği, uzaktaki birkaç piksellik dubalarda küçük kutu kaymalarının sonucu bozmaması için seçildi.
   - Ek olarak `sonuc.json`'a şunlar yazılır: mAP@0.5:0.95, 0,25 güvende kesinlik ve anma, FPS, gecikme (ortalama ve p95).
   - Hesap `src/olcum.py` içindedir ve pycocotools'un COCOeval akışını izler.
-- **Eğitim verisi:** TEKNOFEST 2026 İDA şartnamesindeki duba ölçü ve renklerine göre Blender'da üretilmiş sentetik görüntüler (3B geometriden otomatik YOLO etiketi) ve gerçek bir parkur videosundan alınmış kareler. [Videonun kaynağı ve kullanım izni eklenecek.] Etiketleme biçimi YOLO (sınıf, merkez x/y, genişlik, yükseklik; 0-1 aralığında). [Eğitimde kullanılan görüntü ve kutu sayıları eklenecek.]
-- **Test verisi:** [Henüz eklenmedi; `test-seti/` şu an yalnızca sınıf listesini içeriyor. Model kartta, kameradan gelen canlı görüntüyle denenecek. Etiketli test görüntüleri eklenirse kaynağı, boyutu, biçimi ve `training/sizinti_kontrol.py` sonucu buraya yazılacak.]
+- **Eğitim verisi:** TEKNOFEST 2026 İDA şartnamesindeki duba ölçü ve renklerine göre Blender'da üretilmiş sentetik görüntüler (3B geometriden otomatik YOLO etiketi) ve gerçek bir parkur videosundan alınmış kareler. [Videonun kaynağı ve kullanım izni eklenecek.] Etiketleme biçimi YOLO (sınıf, merkez x/y, genişlik, yükseklik; 0-1 aralığında). Eğitim 1488 görüntü (1350 sentetik, 138 gerçek) ve 8978 kutu; doğrulama 161 görüntü (150 sentetik, 11 gerçek) ve 860 kutu. Eğitim kutularının sınıf dağılımı: turuncu 3946, sarı 3625, kırmızı 473, yeşil 461, siyah 473.
+- **Test verisi:** `test-seti/` klasöründe 100 etiketli kare (1280×720 JPEG, YOLO etiketi; 661 kutu: turuncu 356, sarı 237, kırmızı 27, yeşil 21, siyah 20). **Görüntüler sentetiktir:** Blender'da kurulan tek bir duba parkurunun 500 karelik kesintisiz videosundan her 5. kare. Etiketler 3B geometriden otomatik üretildi. Sahne eğitimden sonra, ayrı bir yerleşim ve duba geometrisiyle kuruldu ve eğitimde kullanılmadı; ancak su, gökyüzü ve kıyı eğitimdeki sentetik verinin Blender kütüphanesinden gelir. Bu yüzden sonuç, gerçek deniz görüntüsündeki başarımın ölçüsü değildir. Eğitim verisiyle kopya denetiminde (`training/sizinti_kontrol.py`) birebir kopya çıkmadı; 9 karede fark özeti eşiğin altında kaldı, gözle bakılan örnekler farklı sahnelerdir (ortak yanları ufuk ve su). Ayrıntı: [test-seti/README.md](test-seti/README.md).
 - **Eğitim süreci:** COCO üzerinde ön eğitimli `yolo11s.pt`'den ince ayar. Ultralytics 8.4.35, 1280 giriş, en çok 300 epoch (30 epoch iyileşme yoksa erken durma), batch 16, tek GPU, seed 0, deterministik. Ayarların tamamı checkpoint'in içinden okunarak [training/egitim_ayarlari.yaml](training/egitim_ayarlari.yaml)'a yazıldı. Eğitim sonundaki doğrulama: mAP@0.5 0,968, mAP@0.5:0.95 0,919 (doğrulama kümesi eğitimle aynı kaynaklardan; test sonucu değildir).
 - **Hızlandırıcıya derleme:** `training/yolo_disa_aktar.py` ağı ham kafa çıktılı ONNX'e aktarır. Bu sırada SPPF'teki 5×5 MaxPool, bit bit aynı sonucu veren iki 3×3 MaxPool'a çevrilir ve şekil çıkarımı uygulanır. Ardından `training/tidl_derle.py` TI edgeai-tensorlab ortamında (Ubuntu 22.04) TIDL araçlarıyla, hedef AM67A, 8 bit niceleme ve 12 kalibrasyon karesiyle derler. Kalibrasyon kareleri doğrulama verisinden alınır, test setinden alınmaz.
 - **Hızlandırıcıda / CPU'da çalışan kısım:**
-  - **Hızlandırıcıda (C7x/MMA):** ağın tamamı (evrişimler, C2PSA dikkat bloğu, SPPF, kafa evrişimleri). 1280×736 giriş, TIDL 11_00_08_00 derlemesinde 308 düğümün 308'i C7x'te, CPU'ya düşen düğüm yok, desteklenmeyen katman yok, tek alt grafik; 25,05 GMAC. TI benzeticisinin (perfsim) tahmini 138,7 ms / kare; kartta ölçülecek. [Seçilen son giriş boyutu ve sürüme göre güncellenecek.]
+  - **Hızlandırıcıda (C7x/MMA):** ağın tamamı (evrişimler, C2PSA dikkat bloğu, SPPF, kafa evrişimleri). 640×384 girişte 308 düğümün 308'i C7x'te, CPU'ya düşen düğüm yok, desteklenmeyen katman yok, tek alt grafik; 6,47 GMAC. TI benzeticisinin (perfsim) ağ için tahmini 11_00_08_00 ile 38,1 ms, 11_00_00_00 ile 55,7 ms / kare; kartta ölçülecek.
   - **CPU'da (ARM Cortex-A53, `src/cikarim.py`):** görüntünün küçültülüp doldurulması, DFL kutu çözümü, sınıf başına NMS (IoU 0,7) ve kutuların özgün görüntüye ölçeklenmesi.
   - Ölçülen gecikme bu adımları içerir, görüntünün diskten okunmasını içermez.
   - [Kartta ölçülen süre dağılımı eklenecek.]
@@ -94,6 +94,8 @@ Değerlendirme `sonuc.json`'ın yanına `tahminler.json`'ı da yazar: her test g
 | mAP@0.5 | |
 | FPS | |
 | Gecikme ortalama / p95 (ms) | |
+
+**Bilgisayarda ön ölçüm (kart sonucu değildir):** aynı kod ve `model.onnx`, derlenmemiş hâliyle bilgisayar CPU'sunda sentetik `test-seti/` üzerinde mAP@0.5 0,873, mAP@0.5:0.95 0,705; 0,25 güvende kesinlik 0,595, anma 0,790.
 
 Hızlandırıcılı ve yalnız CPU'da çalışmanın karşılaştırması (`--saglayici cpu`) da buraya eklenecek.
 

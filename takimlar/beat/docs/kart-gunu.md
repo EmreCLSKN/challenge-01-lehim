@@ -11,13 +11,14 @@ Kartın referans ortama hazırlanması ayrı bir belgede: [kart-kurulum.md](kart
 ```
 kart-gunu/
   paketler/
-    duba_11_00_08_00/  teslim modeli (YOLO11s duba, 1280x736), TIDL 11_00_08_00
-    duba_11_00_00_00/  aynı model, TIDL 11_00_00_00
+    duba640_11_00_08_00/  teslim modeli (YOLO11s duba, 640x384), TIDL 11_00_08_00
+    duba640_11_00_00_00/  aynı model, TIDL 11_00_00_00
+    duba_11_00_08_00/     aynı ağ, 1280x736 (karşılaştırma için)
     (eski Beyaz denemeleri m_*, n_*, s_* de durabilir; deneme.py hepsini sınar)
   prova-test-seti-duba/  calistir.py provası için 30 doğrulama görüntüsü (5 duba sınıfı)
 ```
 
-İki sürümün paketleri birbirinin çalışma ortamında yüklenmez ("Create state function failed"). Kart hangisini yüklerse son model o sürümle derlenir.
+İki sürümün paketleri birbirinin çalışma ortamında yüklenmez ("Create state function failed"). Kart 11_00_00_00'ı yüklerse `model/indir.txt` içindeki TIDL dosyalarının adresleri ve SHA256 özetleri HuggingFace deposundaki `tidl_11_00_00_00/` klasörüne göre, `model/derleme.json` da o klasördekiyle değiştirilir.
 
 `prova-test-seti-duba/` test seti değildir: doğrulama verisinden 11 gerçek video karesi ve 19 sentetik kare, gerçek etiketleriyle. Gerçek kareler eğitim videosundan geldiği için mAP'ı iyimserdir. Amaç hattın kartta uçtan uca çalıştığını ve kartın sonucunun bilgisayardaki TIDL benzetimiyle aynı çıktığını görmektir.
 
@@ -65,10 +66,10 @@ Kamera yoksa `--kamera` verilmez. CSI kamerada GStreamer hattı verilir: `--kame
 
 Bu adım çalışma kopyasını geçici olarak değiştirir; sonunda geri alınır.
 
-Örnekteki `duba_11_00_08_00`, kartta çalışan sürüme göre değiştirilir.
+Örnekteki `duba640_11_00_08_00`, kartta çalışan sürüme göre değiştirilir.
 
 ```bash
-cp -r ~/kart-gunu/paketler/duba_11_00_08_00/* takimlar/beat/model/
+cp -r ~/kart-gunu/paketler/duba640_11_00_08_00/* takimlar/beat/model/
 rm -rf takimlar/beat/test-seti && cp -r ~/kart-gunu/prova-test-seti-duba takimlar/beat/test-seti
 sudo python3 olcum/calistir.py --takim beat
 ```
@@ -94,7 +95,7 @@ git status    # temiz olmalı
 ## 5. Canlı izleme (demo provası)
 
 ```bash
-python3 takimlar/beat/src/kamera.py --kaynak 0 --model-dizini ~/kart-gunu/paketler/duba_11_00_08_00
+python3 takimlar/beat/src/kamera.py --kaynak 0 --model-dizini ~/kart-gunu/paketler/duba640_11_00_08_00
 ```
 
 Bilgisayardan izlemek için:

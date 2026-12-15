@@ -1,12 +1,12 @@
 # model/
 
-Kartta çalışan duba tespit modeli (YOLO11s, 5 sınıf, TIDL ile derlenmiş). Ağırlık dosyaları repoda değildir: HuggingFace'te barındırılır ve [`indir.txt`](indir.txt)'deki bağlantılardan SHA256 özetleri doğrulanarak indirilir (şartname md. 4). `olcum/calistir.py` indirmeyi kendisi yapar; ardından takım klasöründeki `kurulum.sh` TIDL dosyalarını `artifacts/` altına taşır.
+Kartta çalışan duba tespit modeli (YOLO11s, 5 sınıf, TIDL ile derlenmiş). Ağırlık dosyaları repoda değildir: HuggingFace'te ([ayberj/beat-duba-goz](https://huggingface.co/ayberj/beat-duba-goz)) barındırılır ve [`indir.txt`](indir.txt)'deki bağlantılardan SHA256 özetleri doğrulanarak indirilir (şartname md. 4). `olcum/calistir.py` indirmeyi kendisi yapar; ardından takım klasöründeki `kurulum.sh` TIDL dosyalarını `artifacts/` altına taşır.
 
 Repoda duran dosyalar (ağırlık içermez):
 
 | Dosya | İçerik |
 |---|---|
-| `model_bilgisi.json` | Giriş boyu (1280×736), renk sırası (RGB), sınıf adları, adımlar, `reg_max` |
+| `model_bilgisi.json` | Giriş boyu (640×384), renk sırası (RGB), sınıf adları, adımlar, `reg_max` |
 | `derleme.json` | Derleme özeti: TIDL araç sürümü, bit, C7x/CPU düğüm sayıları, GMAC, TI benzeticisinin süre tahmini |
 | `indir.txt` | İndirilecek dosyalar: ad, HuggingFace adresi, SHA256 |
 
