@@ -22,12 +22,13 @@
       "lr_govde": 6e-05,
       "agirlik_azaltma": 0.0005,
       "etiket_yumusatma": 0.05,
-      "dropout": 0.3,
-      "saha_orani": 0.45
+      "dropout": 0.3
     }
   },
   "model_a_yalniz_trashnet": {
     "egitim_kaynagi": "TrashNet (MIT) — 2.031 egitim / 359 val",
+    "ornekleme": "Tek kaynak (TrashNet) uzerinde sinif-dengeli WeightedRandomSampler (saha_orani kullanilmaz)",
+    "secim_olcutu": "val_makro_f1 (val_saha_f1 = null)",
     "secilen_epoch": {
       "asama": "ince-ayar",
       "epoch": 8,
@@ -116,6 +117,8 @@
   },
   "model_b_trashnet_ve_taco": {
     "egitim_kaynagi": "TrashNet (MIT) + TACO (CC BY 4.0 / CC, ODbL haric) — 2.224 egitim / 393 val",
+    "ornekleme": "Cok kaynakli (kaynak, sinif) dengeli WeightedRandomSampler (saha_orani = 0.45)",
+    "secim_olcutu": "0.55 * val_makro_f1 + 0.45 * val_saha_f1",
     "secilen_epoch": {
       "asama": "ince-ayar",
       "epoch": 11,
@@ -205,7 +208,7 @@
   "fark_model_b_eksi_a": {
     "kilitli_test_dogruluk": 0.1167,
     "kilitli_test_makro_f1": 0.1451,
-    "kilitli_test_doa_dogrulugu": 0.1334,
+    "kilitli_test_doa_dogrulugu": 0.1333,
     "kilitli_test_sinif_dogruluk": {
       "pet": 0.1333,
       "cam": 0.2,

@@ -6,7 +6,7 @@ Bu rapor, yalnızca temiz stüdyo verisiyle (**Model A: yalnız TrashNet `MIT`**
 
 ## 1. Kontrollü Deney Düzeni
 
-Her iki model birebir aynı `training/egit.py` kodu, aynı K2 kilitli bölme ([bolme_raporu.json](bolme_raporu.json)), aynı `tohum=42` ve aynı hiperparametrelerle eğitilmiştir; değişen tek değişken eğitim veri kaynağıdır:
+Her iki model birebir aynı `training/egit.py` kodu, aynı K2 kilitli bölme ([bolme_raporu.json](bolme_raporu.json)), aynı `tohum=42` ve aynı temel hiperparametrelerle eğitilmiştir; değişen tek veri değişkeni eğitim kaynağıdır (çok kaynaklı örnekleme oranı `saha_orani=0.45` ve birleşik doğrulama seçim ölçütü `0.55 * val_makro_f1 + 0.45 * val_saha_f1` yalnızca Model B'de devrededir; tek kaynaklı Model A sınıf-dengeli TrashNet üzerinde doğrudan `val_makro_f1` ile seçilmiştir):
 
 - **Mimari ve lisans:** `MobileNetV2` (`torchvision.models.MobileNet_V2_Weights.IMAGENET1K_V2`, BSD-3-Clause), `Dropout(0.3) -> Linear(1280, 4)`, Softmax'sız ham logit (`opset=13`).
 - **Önişleme (`K-26`):** `src/onisleme.py` ile bit-birebir (`224×224 BILINEAR`, ImageNet mean/std, `NCHW float32`, `max_fark=0.0`).
@@ -22,11 +22,13 @@ Her iki model birebir aynı `training/egit.py` kodu, aynı K2 kilitli bölme ([b
 |---|---:|---:|---:|
 | **Top-1 Doğruluk (`dogruluk`)** | **%60,83** *(73/120)* | **%72,50** *(87/120)* | **+%11,67 puan** |
 | **Makro-F1 (`makro_f1`)** | **%56,34** | **%70,85** | **+%14,51 puan** |
-| **DOA / Mavi Kutu Karar Doğruluğu** | **%78,33** *(94/120)* | **%91,67** *(110/120)* | **+%13,34 puan** |
+| **DOA / Mavi Kutu Karar Doğruluğu** | **%78,33** *(94/120)* | **%91,67** *(110/120)* | **+%13,33 puan** |
 | `pet` doğruluğu (`30` örnek) | %70,00 *(21/30)* | **%83,33** *(25/30)* | **+%13,33 puan** |
 | `cam` doğruluğu (`30` örnek) | %13,33 *(4/30)* | **%33,33** *(10/30)* | **+%20,00 puan** |
 | `metal` doğruluğu (`30` örnek) | %70,00 *(21/30)* | **%80,00** *(24/30)* | **+%10,00 puan** |
 | `kagit-karton` doğruluğu (`30` örnek) | %90,00 *(27/30)* | **%93,33** *(28/30)* | **+%3,33 puan** |
+
+> **FP32 vs. TIDL 16-bit (`K-25` çapraz kontrol notu):** Yukarıdaki değerler FP32 CPU (`CPUExecutionProvider`) ölçümüdür (`makro_f1 = %70,85`). PR `#59` ile üretilen TIDL 16-bit (`tensor_bits=16`) host emülasyonunda (`docs/tidl_derleme_raporu.json`) aynı `dogruluk = %72,50` ile `makro_f1 = %70,72` ölçülmüştür; bu `0,13` puanlık fark FP32 vs. 16-bit kuantizasyondan kaynaklanır ve `README.md` (`G-38`/`G-42`) tablolarında FP32 ve TIDL satırları ayrı etiketlenmelidir.
 
 ### Karışıklık Matrisleri (`test-seti/`, satır = gerçek, sütun = tahmin)
 
@@ -63,5 +65,5 @@ Her iki model birebir aynı `training/egit.py` kodu, aynı K2 kilitli bölme ([b
 ## 4. Temel Bulgular ve Çıkarımlar
 
 1. **Tek başına stüdyo verisi sahada ciddi alan kayması yaratıyor:** Model A beyaz arka planlı TrashNet doğrulamasında `%95,54` alırken, gerçek saha TACO test setinde `%60,83`'e düşüyor (`-34,71` puan). Özellikle şeffaf/yansımalı `cam` örneklerinin `%86,7`'si yanlış sınıflanıyor (`11` cam örneği `kagit-karton` olarak mavi kutuya yönleniyor).
-2. **Yalnızca 193 dengeli saha örneği (`taco_ek_egitim`) büyük kazanım sağlıyor:** Model B, TrashNet stüdyo başarımından yalnızca `2,23` puan ödün vererek kilitli gerçek saha test setinde **+%11,67 puan Top-1**, **+%14,51 puan Makro-F1** ve **+%13,34 puan DOA karar doğruluğu** (%78,33 → **%91,67**) artışı elde ediyor; 4 sınıfın tamamında iyileşme var.
+2. **Yalnızca 193 gerçek saha örneği (`taco_ek_egitim`; eğitimde sınıf dengeli örnekleme ile) büyük kazanım sağlıyor:** Model B, TrashNet stüdyo başarımından yalnızca `2,23` puan ödün vererek kilitli gerçek saha test setinde **+%11,67 puan Top-1**, **+%14,51 puan Makro-F1** ve **+%13,33 puan DOA karar doğruluğu** (%78,33 → **%91,67**) artışı elde ediyor; 4 sınıfın tamamında iyileşme var.
 3. **Kalan hata analizi ve sonraki tur hedefi:** Model B'deki en büyük kalan karışıklık `cam → pet` (`16/30`) yönündedir. Bunun doğrudan nedeni açık TACO eğitim setinde yalnızca **`13`** `cam` örneği bulunmasıdır. Her iki sınıf da DOA kararında `"DOA'ya uygun"` çıktısına eşlendiği için son kullanıcı kararı yüksek kalsa da (%91,67), canlı demo / sonraki saha turunda `docs/cekim_protokolu.md` uyarınca gerçek ışık kutusu `cam` ve `pet` fotoğrafları eklenerek sınıf ayrımı daha da yükseltilecektir.
