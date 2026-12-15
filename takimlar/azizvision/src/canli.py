@@ -172,6 +172,7 @@ def main() -> None:
     ap.add_argument("--headless", action="store_true")
     ap.add_argument("--web-port", type=int, default=0, help="Canli MJPEG web panel portu (orn. 8080; 0=kapali)")
     ap.add_argument("--web-host", default="0.0.0.0", help="Web panel dinleme adresi (varsayilan: 0.0.0.0)")
+    ap.add_argument("--yukleme-dir", type=Path, default=None, help="Opsiyonel web panelinden video yukleme dizini")
     args = ap.parse_args()
 
     headless = args.headless or args.web_port > 0
@@ -188,7 +189,7 @@ def main() -> None:
 
     panel: Optional[WebPanelSunucu] = None
     if args.web_port > 0:
-        panel = WebPanelSunucu(host=args.web_host, port=args.web_port)
+        panel = WebPanelSunucu(host=args.web_host, port=args.web_port, yukleme_dizini=args.yukleme_dir)
         panel.baslat()
         print(
             f"[AzizVision] Web paneli acik: http://{args.web_host}:{panel.gercek_port}/ "
@@ -250,11 +251,23 @@ def main() -> None:
                 cpu_only=args.cpu,
             )
             kaynak: object = int(args.kaynak) if args.kaynak.isdigit() else args.kaynak
+            aktif_kaynak_adi = Path(args.kaynak).name if not isinstance(kaynak, int) else f"kamera:{kaynak}"
             cap = cv2.VideoCapture(kaynak)
             if not cap.isOpened():
                 raise RuntimeError(f"Video kaynagi acilamadi: {args.kaynak}")
             try:
                 while True:
+                    if panel is not None:
+                        yeni_vid = panel.bekleyen_video_al()
+                        if yeni_vid is not None:
+                            yeni_cap = cv2.VideoCapture(str(yeni_vid))
+                            if yeni_cap.isOpened():
+                                cap.release()
+                                cap = yeni_cap
+                                kaynak = str(yeni_vid)
+                                aktif_kaynak_adi = yeni_vid.name
+                                takipci = CokluTakipci(pencere=20)
+                                kare_no = 0
                     ok, kare = cap.read()
                     if not ok:
                         if args.dongu and not isinstance(kaynak, int):
@@ -276,7 +289,7 @@ def main() -> None:
                         ongorucu,
                         guvenlik,
                         args.fps,
-                        str(args.kaynak),
+                        aktif_kaynak_adi,
                         t0,
                     )
                     if panel is not None:
