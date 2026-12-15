@@ -120,6 +120,16 @@ class TidlDerleTesti(unittest.TestCase):
                     with self.assertRaises(RuntimeError):
                         td.tidl_derle(model, kal, kok / "art", kare_sayisi=1)
 
+    def test_yalnizca_dogrula_stdin_yol_guvenligini_denetler(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            kok = Path(tmp).resolve()
+            ap = td._arguman_ayristirici()
+            a = ap.parse_args(["--yalnizca-dogrula"])
+            disari_json = json.dumps({"model": "../disari.onnx", "artifacts": "art", "dogrulama_dizini": "val"})
+            with mock.patch("sys.stdin", new=type("S", (), {"read": lambda self: disari_json})()):
+                with self.assertRaises(ValueError):
+                    td._yalnizca_dogrula_calistir(a, kok, ap)
+
 
 if __name__ == "__main__":
     unittest.main()

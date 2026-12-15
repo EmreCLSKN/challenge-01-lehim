@@ -87,20 +87,13 @@ def _esit_aralikli_sec(liste: list[Path], adet: int) -> list[Path]:
         return []
     if len(liste) <= adet:
         return list(liste)
-    indeksler = np.linspace(0, len(liste) - 1, num=adet, dtype=int)
-    secilen: list[Path] = []
-    gorulen: set[int] = set()
-    for idx in indeksler.tolist():
-        if idx not in gorulen:
-            secilen.append(liste[idx])
-            gorulen.add(idx)
-    if len(secilen) < adet:
-        for i, oge in enumerate(liste):
-            if i not in gorulen:
-                secilen.append(oge)
-                if len(secilen) == adet:
-                    break
-    return secilen
+    ham = np.linspace(0, len(liste) - 1, num=adet, dtype=int).tolist()
+    indeksler = list(dict.fromkeys(ham))
+    if len(indeksler) < adet:
+        gorulen = set(indeksler)
+        eksik = [i for i in range(len(liste)) if i not in gorulen]
+        indeksler.extend(eksik[: adet - len(indeksler)])
+    return [liste[i] for i in indeksler]
 
 
 def kalibrasyon_gorsellerini_sec(
@@ -224,24 +217,33 @@ def _siniflari_yukle(siniflar_yolu: Path | None) -> list[str] | None:
     return siniflar or None
 
 
+def _sinif_ornekleri_topla(dogrulama_dizini: Path, siniflar: list[str]) -> list[tuple[Path, int | None]]:
+    ornekler: list[tuple[Path, int | None]] = []
+    for idx, sinif in enumerate(siniflar):
+        klasor = dogrulama_dizini / sinif
+        if not klasor.is_dir():
+            continue
+        gorseller = [y for y in sorted(klasor.glob("*")) if y.is_file() and y.suffix.lower() in UZANTILAR]
+        ornekler.extend((y, idx) for y in gorseller)
+    return ornekler
+
+
+def _duz_ornekleri_topla(dogrulama_dizini: Path) -> list[tuple[Path, int | None]]:
+    return [
+        (y, None)
+        for y in sorted(dogrulama_dizini.rglob("*"))
+        if y.is_file() and y.suffix.lower() in UZANTILAR
+    ]
+
+
 def _dogrulama_ornekleri_topla(
     dogrulama_dizini: Path,
     siniflar: list[str] | None,
     en_fazla: int = 0,
 ) -> list[tuple[Path, int | None]]:
-    ornekler: list[tuple[Path, int | None]] = []
-    if siniflar:
-        for idx, sinif in enumerate(siniflar):
-            klasor = dogrulama_dizini / sinif
-            if not klasor.is_dir():
-                continue
-            for yol in sorted(klasor.glob("*")):
-                if yol.is_file() and yol.suffix.lower() in UZANTILAR:
-                    ornekler.append((yol, idx))
+    ornekler = _sinif_ornekleri_topla(dogrulama_dizini, siniflar) if siniflar else []
     if not ornekler:
-        for yol in sorted(dogrulama_dizini.rglob("*")):
-            if yol.is_file() and yol.suffix.lower() in UZANTILAR:
-                ornekler.append((yol, None))
+        ornekler = _duz_ornekleri_topla(dogrulama_dizini)
     if en_fazla > 0 and len(ornekler) > en_fazla:
         secilen_idx = np.linspace(0, len(ornekler) - 1, num=en_fazla, dtype=int).tolist()
         ornekler = [ornekler[i] for i in secilen_idx]
@@ -403,29 +405,24 @@ def _alt_surecte_host_emulasyon(
     dogrulama_sinir: int,
 ) -> dict[str, object]:
     """TIOVX tek-başlatma kısıtı nedeniyle host emülasyonunu temiz alt süreçte çalıştırır."""
-    komut = [
-        sys.executable,
-        str(Path(__file__).resolve()),
-        "--yalnizca-dogrula",
-        "--model",
-        str(model_yolu),
-        "--artifacts",
-        str(artifacts_dizini),
-        "--dogrulama-dizini",
-        str(dogrulama_dizini),
-        "--dogrulama-sinir",
-        str(dogrulama_sinir),
-    ]
-    if siniflar_yolu is not None:
-        komut.extend(["--siniflar", str(siniflar_yolu)])
-    tamam = subprocess.run(komut, check=True, capture_output=True, text=True)
+    girdi_json = json.dumps(
+        {
+            "model": str(model_yolu),
+            "artifacts": str(artifacts_dizini),
+            "dogrulama_dizini": str(dogrulama_dizini),
+            "siniflar": str(siniflar_yolu) if siniflar_yolu is not None else None,
+            "dogrulama_sinir": dogrulama_sinir,
+        }
+    )
+    komut = [sys.executable, str(Path(__file__).resolve()), "--yalnizca-dogrula"]
+    tamam = subprocess.run(komut, input=girdi_json, check=True, capture_output=True, text=True)
     for satir in reversed(tamam.stdout.splitlines()):
         if satir.startswith(HOST_JSON_ONEK):
             return json.loads(satir[len(HOST_JSON_ONEK) :])
     raise RuntimeError("Host emülasyon alt sürecinden JSON çıktısı alınamadı")
 
 
-def main() -> int:
+def _arguman_ayristirici() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="TI Edge AI TIDL ONNX derleme ve doğrulama betiği")
     ap.add_argument("--model", type=Path, default=Path("model/model.onnx"), help="Girdi ONNX modeli")
     ap.add_argument("--kalibrasyon-dizini", type=Path, default=None, help="Kalibrasyon görselleri klasörü")
@@ -443,35 +440,66 @@ def main() -> int:
     ap.add_argument("--siniflar", type=Path, default=None, help="Doğrulama doğruluğu için siniflar.txt")
     ap.add_argument("--dogrulama-sinir", type=int, default=0, help="Doğrulama örnek sınırı (0=tümü)")
     ap.add_argument("--rapor", type=Path, default=None, help="Özet JSON rapor çıkış yolu")
-    a = ap.parse_args()
+    return ap
 
+
+def _rapor_yaz(rapor_yolu: Path | None, veri: dict[str, object]) -> None:
+    if rapor_yolu is None:
+        return
+    rapor_yolu.parent.mkdir(parents=True, exist_ok=True)
+    rapor_yolu.write_text(json.dumps(veri, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _yalnizca_dogrula_calistir(a: argparse.Namespace, kok: Path, ap: argparse.ArgumentParser) -> int:
+    if a.dogrulama_dizini is not None:
+        ayar = {
+            "model": a.model,
+            "artifacts": a.artifacts,
+            "dogrulama_dizini": a.dogrulama_dizini,
+            "siniflar": a.siniflar,
+            "dogrulama_sinir": a.dogrulama_sinir,
+        }
+    else:
+        ham = sys.stdin.read().strip()
+        if not ham:
+            ap.error("--yalnizca-dogrula için --dogrulama-dizini veya stdin JSON gereklidir")
+        ayar = json.loads(ham)
+
+    model_yolu = guvenli_yol_coz(ayar["model"], kok)
+    artifacts_dizini = guvenli_yol_coz(ayar["artifacts"], kok)
+    dogrulama_dizini = guvenli_yol_coz(ayar["dogrulama_dizini"], kok)
+    siniflar_yolu = guvenli_yol_coz(ayar["siniflar"], kok) if ayar.get("siniflar") else None
+    rapor_yolu = guvenli_yol_coz(a.rapor, kok) if a.rapor else None
+
+    sonuc = host_emulasyon_karsilastir(
+        model_yolu=model_yolu,
+        artifacts_dizini=artifacts_dizini,
+        dogrulama_dizini=dogrulama_dizini,
+        siniflar_yolu=siniflar_yolu,
+        en_fazla=int(ayar.get("dogrulama_sinir", 0)),
+    )
+    _rapor_yaz(rapor_yolu, sonuc)
+    print(f"{HOST_JSON_ONEK}{json.dumps(sonuc, ensure_ascii=False)}")
+    return 0
+
+
+def main() -> int:
+    ap = _arguman_ayristirici()
+    a = ap.parse_args()
     kok = Path.cwd()
+
+    if a.yalnizca_dogrula:
+        return _yalnizca_dogrula_calistir(a, kok, ap)
+    if a.kalibrasyon_dizini is None:
+        ap.error("--kalibrasyon-dizini gereklidir")
+
     model_yolu = guvenli_yol_coz(a.model, kok)
+    kalibrasyon_dizini = guvenli_yol_coz(a.kalibrasyon_dizini, kok)
     artifacts_dizini = guvenli_yol_coz(a.artifacts, kok)
+    bolme_raporu = guvenli_yol_coz(a.bolme_raporu, kok) if a.bolme_raporu else None
     dogrulama_dizini = guvenli_yol_coz(a.dogrulama_dizini, kok) if a.dogrulama_dizini else None
     siniflar_yolu = guvenli_yol_coz(a.siniflar, kok) if a.siniflar else None
     rapor_yolu = guvenli_yol_coz(a.rapor, kok) if a.rapor else None
-
-    if a.yalnizca_dogrula:
-        if dogrulama_dizini is None:
-            ap.error("--yalnizca-dogrula için --dogrulama-dizini gereklidir")
-        sonuc = host_emulasyon_karsilastir(
-            model_yolu=model_yolu,
-            artifacts_dizini=artifacts_dizini,
-            dogrulama_dizini=dogrulama_dizini,
-            siniflar_yolu=siniflar_yolu,
-            en_fazla=a.dogrulama_sinir,
-        )
-        if rapor_yolu is not None:
-            rapor_yolu.parent.mkdir(parents=True, exist_ok=True)
-            rapor_yolu.write_text(json.dumps(sonuc, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"{HOST_JSON_ONEK}{json.dumps(sonuc, ensure_ascii=False)}")
-        return 0
-
-    if a.kalibrasyon_dizini is None:
-        ap.error("--kalibrasyon-dizini gereklidir")
-    kalibrasyon_dizini = guvenli_yol_coz(a.kalibrasyon_dizini, kok)
-    bolme_raporu = guvenli_yol_coz(a.bolme_raporu, kok) if a.bolme_raporu else None
 
     haric = haric_kimlikleri_yukle(bolme_raporu) if bolme_raporu else set()
     rapor = tidl_derle(
@@ -486,7 +514,6 @@ def main() -> int:
         haric_kimlikler=haric,
         temp_sakla=a.temp_sakla,
     )
-
     if dogrulama_dizini is not None:
         rapor["host_emulasyon"] = _alt_surecte_host_emulasyon(
             model_yolu=model_yolu,
@@ -496,10 +523,7 @@ def main() -> int:
             dogrulama_sinir=a.dogrulama_sinir,
         )
 
-    if rapor_yolu is not None:
-        rapor_yolu.parent.mkdir(parents=True, exist_ok=True)
-        rapor_yolu.write_text(json.dumps(rapor, ensure_ascii=False, indent=2), encoding="utf-8")
-
+    _rapor_yaz(rapor_yolu, rapor)
     print(json.dumps(rapor, ensure_ascii=False, indent=2))
     if not a.coklu_subgraph_izin and rapor["subgraph_sayisi"] != 1:
         print(
