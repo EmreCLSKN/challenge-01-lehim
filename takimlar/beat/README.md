@@ -95,7 +95,7 @@ Değerlendirme `sonuc.json`'ın yanına `tahminler.json`'ı da yazar: her test g
 | FPS | |
 | Gecikme ortalama / p95 (ms) | |
 
-**Bilgisayarda ön ölçüm (kart sonucu değildir):** aynı kod ve `model.onnx`, derlenmemiş hâliyle bilgisayar CPU'sunda sentetik `test-seti/` üzerinde mAP@0.5 0,873, mAP@0.5:0.95 0,705; 0,25 güvende kesinlik 0,595, anma 0,790.
+**Bilgisayarda ön ölçüm (kart sonucu değildir):** aynı kod ve `model.onnx`, derlenmemiş hâliyle bilgisayar CPU'sunda sentetik `test-seti/` üzerinde mAP@0.5 0,873, mAP@0.5:0.95 0,705; 0,25 güvende kesinlik 0,595, anma 0,790. 8 bitlik TIDL derlemesi (11_00_08_00) TI'ın bilgisayar benzetiminde mAP@0.5 0,860, mAP@0.5:0.95 0,629; kesinlik 0,621, anma 0,766. Benzetimin hızı kartın hızını göstermez.
 
 Hızlandırıcılı ve yalnız CPU'da çalışmanın karşılaştırması (`--saglayici cpu`) da buraya eklenecek.
 
