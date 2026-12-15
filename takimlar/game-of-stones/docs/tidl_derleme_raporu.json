@@ -1,0 +1,64 @@
+{
+  "soc": "am67a",
+  "model": "model/model.onnx",
+  "artifacts": "model/artifacts",
+  "tensor_bits": 16,
+  "accuracy_level": 1,
+  "kalibrasyon_karesi": 40,
+  "kalibrasyon_iterasyonu": 15,
+  "hassas_katmanlar": "",
+  "derleme_suresi_sn": 435.04,
+  "subgraph_sayisi": 1,
+  "io_dosya_sayisi": 1,
+  "dosya_sayisi": 4,
+  "toplam_bayt": 6174839,
+  "temp_dir_temiz": true,
+  "elli_mb_ustunde": [],
+  "net_dosyalari": [
+    "subgraph_0_tidl_net.bin"
+  ],
+  "host_emulasyon": {
+    "ornek_sayisi": 393,
+    "tidl_saglayici": "TIDLExecutionProvider",
+    "top1_uyum_orani": 1.0,
+    "maks_logit_farki": 2.945176601409912,
+    "ort_logit_farki": 0.045844498206120764,
+    "cpu_ort_ms": 3.494887793936966,
+    "tidl_host_ort_ms": 213.94344613968164,
+    "fp32_dogruluk": 0.9338422391857506,
+    "tidl_dogruluk": 0.9338422391857506,
+    "dogruluk_farki": 0.0
+  },
+  "test_seti_host_emulasyon": {
+    "ornek_sayisi": 120,
+    "saglayici": "TIDLExecutionProvider",
+    "tidl_kullanildi": 1.0,
+    "dogruluk": 0.725,
+    "makro_f1": 0.7071777092963534,
+    "c7x_dugum_sayisi": 100,
+    "cpu_dugum_sayisi": 0
+  },
+  "k11_ablasyon_ozeti": [
+    {
+      "yontem": "Saf INT8 (tensor_bits=8, 40 kare, 50 iter)",
+      "val_dogruluk": 0.8778625954198473,
+      "dogruluk_farki": 0.05597964376590325,
+      "toplam_bayt": 3979999,
+      "k11_uygun": false
+    },
+    {
+      "yontem": "Karma INT8 + 11 hassas katman 16-bit (40 kare, 15 iter)",
+      "val_dogruluk": 0.9185750636132316,
+      "dogruluk_farki": 0.015267175572518998,
+      "toplam_bayt": 5175099,
+      "k11_uygun": false
+    },
+    {
+      "yontem": "Tam 16-bit TI yedek modu (tensor_bits=16, 40 kare, 15 iter)",
+      "val_dogruluk": 0.9338422391857506,
+      "dogruluk_farki": 0.0,
+      "toplam_bayt": 6174839,
+      "k11_uygun": true
+    }
+  ]
+}
