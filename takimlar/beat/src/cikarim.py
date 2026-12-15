@@ -175,7 +175,10 @@ def nms(kutular: np.ndarray, guvenler: np.ndarray, iou_esigi: float, en_cok: int
 
 
 class BeyazTespitci(Tespitci):
-    """Beyaz Studio'nun T3 Gemstone paketi: ağ ham ölçek çıktıları verir, çözüm burada yapılır."""
+    """Ham kafalı tespit paketi (Beyaz Studio ya da training/yolo_disa_aktar.py ile Ultralytics YOLO11): ağ ham
+    ölçek çıktıları (DFL kutu dağılımı + sınıf logit'leri) verir, kutu çözümü ve NMS burada yapılır."""
+
+    rgb = False  # model_bilgisi.json "renk": "RGB" ise True (Ultralytics); Beyaz paketleri BGR
 
     def __init__(self, model_dizini: Path, sinif_adlari: list[str] | None, saglayici: str = "tidl",
                  guven_esigi: float = BEYAZ_OLCUM_GUVENI, sinif_bagimsiz_nms: bool = False):
@@ -185,8 +188,10 @@ class BeyazTespitci(Tespitci):
         # paket_sina.py derleme bilgisini 'ayarlar["derleme"]'den okur
         self.ayarlar = {"derleme": json.loads(derleme_yolu.read_text(encoding="utf-8")) if derleme_yolu.is_file() else {}}
         girdi = self.bilgi["girdi"]
-        if girdi.get("renk", "BGR") != "BGR" or girdi.get("aralik", "0-1") != "0-1":
-            raise ValueError(f"beklenmeyen giriş biçimi: {girdi} (Beyaz paketi BGR ve 0-1 olmalı)")
+        if girdi.get("renk", "BGR") not in ("BGR", "RGB") or girdi.get("aralik", "0-1") != "0-1":
+            raise ValueError(f"beklenmeyen giriş biçimi: {girdi} (renk BGR ya da RGB, aralık 0-1 olmalı)")
+        # Beyaz paketleri BGR, Ultralytics (YOLO11) paketleri RGB bekler (training/yolo_disa_aktar.py)
+        self.rgb = girdi.get("renk", "BGR") == "RGB"
         self.genislik, self.yukseklik, self.dolgu = int(girdi["genislik"]), int(girdi["yukseklik"]), int(girdi["dolgu"])
         self.giris_adi = girdi["ad"]
         self.cikis_adlari = list(self.bilgi["ciktilar"])
@@ -236,7 +241,8 @@ class BeyazTespitci(Tespitci):
         tuval, oran = beyaz_boyutlandir(goruntu_bgr, self.genislik, self.yukseklik, self.dolgu, self.tuval)
         # HWC uint8 -> CHW float32 /255 tek geçişte, hazır belleğe. dtype açıkça float32: numpy 1.x'te uint8 / float32
         # sayı kuralı daha düşük duyarlılık seçebiliyor. Değerler astype(float32) / 255 ile bit bit aynı.
-        np.divide(tuval.transpose(2, 0, 1), np.float32(255.0), out=self.tensor[0], dtype=np.float32)
+        kanallar = tuval[:, :, ::-1] if self.rgb else tuval  # görüntü BGR okunur; RGB modelde kanallar ters çevrilir
+        np.divide(kanallar.transpose(2, 0, 1), np.float32(255.0), out=self.tensor[0], dtype=np.float32)
         return self.tensor, oran, oran
 
     def kutulari_coz(self, ciktilar) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -257,7 +263,9 @@ class BeyazTespitci(Tespitci):
         sinif_logit = duz[:, 4 * self.reg_max:]
         siniflar = sinif_logit.argmax(1)
         # Sigmoid yalnız en büyük logit'e: binlerce hücrenin hepsine üstel almamak için (kartın CPU'su yavaş)
-        guvenler = 1.0 / (1.0 + np.exp(-sinif_logit[np.arange(len(duz)), siniflar]))
+        # Çok negatif logit'te exp taşar (inf) ve güven doğru biçimde 0 olur; uyarı bastırılır
+        with np.errstate(over="ignore"):
+            guvenler = 1.0 / (1.0 + np.exp(-sinif_logit[np.arange(len(duz)), siniflar]))
         secilen = guvenler > self.guven_esigi
         # Test setinde olmayan sınıfın tespiti hiç çözülmez (sınıf başına NMS'de sonucu değiştirmez)
         secilen &= self.sinif_eslesmesi[siniflar] >= 0

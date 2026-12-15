@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kart günü sınaması: bir ya da birkaç derlenmiş model klasörünün (training/beyaz_paket_al.py çıktısı) kartın
+"""Kart günü sınaması: bir ya da birkaç derlenmiş model klasörünün (training/yolo_disa_aktar.py + tidl_derle.py çıktısı) kartın
 hızlandırıcısında yüklenip yüklenmediğini ve ne kadar sürede çalıştığını ölçer.
 
 Amaç: farklı TIDL araç sürümleriyle derlenmiş paketlerden hangisinin kartın Edge AI 11.0 ortamında çalıştığını

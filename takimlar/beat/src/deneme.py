@@ -8,7 +8,7 @@ Kartta (Edge AI ortamı yüklüyken, repo kök dizininden):
     python3 takimlar/beat/src/deneme.py --paketler ~/kart-gunu/paketler
     python3 takimlar/beat/src/deneme.py --paketler ~/kart-gunu/paketler --kamera 0      # + 20 sn kamera kaydı
 
---paketler: her alt klasörü bir Beyaz paketi (model.onnx, model_bilgisi.json, artifacts/, derleme.json) olan klasör.
+--paketler: her alt klasörü bir model paketi (model.onnx, model_bilgisi.json, artifacts/, derleme.json) olan klasör.
 Aynı model farklı TIDL araç sürümleriyle (11_00_00_00, 11_00_08_00) derlenmiş olarak konur: hangisinin kartta
 yüklendiği, model/ klasörüne hangi sürümün konacağını belirler.
 """
@@ -56,7 +56,7 @@ def komut_calistir(komut: list[str], gunluk: Path, zaman_asimi: int = KOMUT_ZAMA
 
 def main() -> int:
     ayristirici = argparse.ArgumentParser(description="Kart günü: ortam kaydı, paket sınaması, kamera denemesi")
-    ayristirici.add_argument("--paketler", type=Path, required=True, help="Beyaz paketlerinin alt klasörler olarak durduğu klasör")
+    ayristirici.add_argument("--paketler", type=Path, required=True, help="Model paketlerinin alt klasörler olarak durduğu klasör")
     ayristirici.add_argument("--goruntu", type=Path, help="paket sınamasında kullanılacak görüntü (isteğe bağlı)")
     ayristirici.add_argument("--kamera", help="kamera kaynağı (ör. 0); verilirse çalışan ilk paketle kayıt alınır")
     ayristirici.add_argument("--kamera-paketi", help="kamera sınamasında kullanılacak paketin klasör adı")

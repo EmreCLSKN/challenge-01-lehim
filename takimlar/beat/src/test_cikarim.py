@@ -97,6 +97,17 @@ class BeyazOnIslemeTesti(unittest.TestCase):
         self.assertAlmostEqual(float(tensor[0, 0, 0, 0]), 0.2, places=6)   # B kanalı önde, /255
         self.assertAlmostEqual(float(tensor[0, 2, 0, 0]), 1.0, places=6)
 
+    def test_tensor_rgb_ultralytics_paketi(self):
+        # Ultralytics (YOLO11) paketi RGB bekler: görüntü BGR okunur, kanallar ters çevrilir
+        tespitci = sahte_beyaz(bos_ciktilar())
+        tespitci.rgb = True
+        goruntu = np.zeros((GIRIS_Y, GIRIS_G, 3), dtype=np.uint8)
+        goruntu[..., 0], goruntu[..., 2] = 51, 255
+        tespitci.tespit_et(goruntu)
+        tensor = tespitci.oturum.son_giris["goruntu"]
+        self.assertAlmostEqual(float(tensor[0, 0, 0, 0]), 1.0, places=6)   # R kanalı önde
+        self.assertAlmostEqual(float(tensor[0, 2, 0, 0]), 0.2, places=6)
+
 
 class BeyazSinifEslesmesiTesti(unittest.TestCase):
     def test_turkce_harf_ve_buyuk_kucuk_farki_onemsenmez(self):

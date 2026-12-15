@@ -1,16 +1,19 @@
-# BEAT Drone Göz
+# BEAT Duba Göz
 
-İnsansız hava aracı görüntülerinde **Taşıt** nesnelerini, internet ya da harici hızlandırıcı olmadan, tamamen T3 Gemstone O1 kartı üzerinde gerçek zamanlı tespit eden yapay zekâ çözümü.
+İnsansız deniz aracının (İDA) kamerasından gelen görüntüde parkur dubalarını beş renk sınıfıyla, internet ya da harici hızlandırıcı olmadan, tamamen T3 Gemstone O1 kartı üzerinde gerçek zamanlı tespit eden yapay zekâ çözümü.
 
 ## Problem ve kullanım senaryosu
 
-Arama-kurtarma, afet sonrası hasar tespiti ve sınır/alan güvenliği gibi görevlerde drone'dan alınan görüntüdeki araçların hızla bulunması gerekir. Bu görevlerin yapıldığı sahada çoğu zaman güvenilir internet bağlantısı yoktur; görüntüyü buluta ya da yer istasyonuna göndermek gecikme, bant genişliği ve veri gizliliği sorunları doğurur.
+TEKNOFEST İnsansız Deniz Aracı yarışmasında tekne, parkuru dubaların rengine göre otonom geçer: turuncu dubalar parkur kenarını, sarı dubalar engelleri, kırmızı, yeşil ve siyah şamandıralar hedefleri gösterir. Teknenin karar verebilmesi için kameradaki her dubanın yerini ve rengini her karede bulması gerekir.
 
-Çıkarımı drone üzerindeki kartta (uçta) yapmak bu sorunları ortadan kaldırır: görüntü karttan çıkmaz, sonuç milisaniyeler içinde elde edilir ve bağlantı koptuğunda da sistem çalışmaya devam eder. Kartın kendi hızlandırıcısına (C7x/MMA) sığacak boyutta, takımın kendi tespit ağı Beyaz kullanılır; ağın tamamı hızlandırıcıda çalışır.
+Çıkarımın tekne üzerindeki kartta (uçta) yapılmasının gerekçesi:
+- Su üstünde güvenilir internet bağlantısı yoktur. Görüntüyü kıyıya ya da buluta göndermek gecikme ve bağlantı kopması riski getirir.
+- Dümen kararı birkaç yüz milisaniye içinde verilmelidir. Uzak sunucuya gidip gelen görüntü bu süreyi aşar.
+- Kartın kendi hızlandırıcısı (C7x/MMA, 4 TOPS), tespit ağını teknenin güç ve ağırlık sınırları içinde çalıştırır.
 
 ## Donanım düzeneği
 
-[Kamera henüz belirlenmedi; kullanılan kamera, model adı ve bağlantı şekli (USB / MIPI CSI) eklenecek.]
+Görüntü, T3 Gemstone kartına bağlı kameradan alınır. [Kameranın model adı ve bağlantı şekli (USB / MIPI CSI) eklenecek.]
 
 ![Düzenek](docs/duzenek.jpg)
 
@@ -20,9 +23,20 @@ Referans ortam: T3 Gemstone OS Minimal v2026.1 (Ubuntu 22.04) + t3-gem-o1-edgeai
 
 Kurulum tamamlandıktan sonra uygulama internet bağlantısı olmadan çalışmalıdır. Ek Python ya da sistem paketi gerekmez: numpy, OpenCV ve TIDL sağlayıcılı ONNX Runtime referans ortamla gelir (kartta `src/ortam_raporu.py` ile doğrulanacak).
 
+Model dosyaları repoda değildir; HuggingFace'ten `model/indir.txt` ile SHA256 doğrulamalı indirilir. Jüri betiği (`olcum/calistir.py`) bunu kendisi yapar, ardından `kurulum.sh` TIDL dosyalarını `model/artifacts/` altına taşır. Uygulamayı elle çalıştırmak için aynı iki adım:
+
 ```bash
 sudo su
 source /opt/t3-edgeai-env
+
+# Model dosyalarını indir ve SHA256 özetlerini doğrula (internet gerekir; yalnızca bir kez)
+cd takimlar/beat
+while read -r ad adres ozet; do
+  case "$ad" in ""|\#*) continue ;; esac
+  curl -fL -o "model/$ad" "$adres" && echo "$ozet  model/$ad" | sha256sum -c -
+done < model/indir.txt
+bash kurulum.sh
+cd ../..
 
 # Kartın yazılım ortamını raporla (salt okunur; hızlandırıcının görünüp görünmediğini de gösterir)
 python3 takimlar/beat/src/ortam_raporu.py --json /tmp/ortam_raporu.json
@@ -50,26 +64,26 @@ Değerlendirme `sonuc.json`'ın yanına `tahminler.json`'ı da yazar: her test g
 
 ## Model
 
-- **Mimari:** Beyaz, takımın kendi geliştirdiği tek aşamalı, çapasız (anchor-free) nesne tespit ağı. Yapısı: C2f (CSP) bloklu omurga ve SPPF, PAN-FPN boynu, P3/P4/P5 (adım 8/16/32) ölçeklerinde ayrık kafa. Kutu dağılım odaklı (DFL, 16 kutucuk) çözülür. Giriş 640×384: 16:9 kare oran korunarak 640×360'a küçültülür, alta 24 satır dolgu eklenir. [Boy (s) ve GMAC son model derlenince yazılacak.]
-- **Model biçimi:** ONNX (opset 17), ham çıktılı. TIDL 11_00_08_00 ile 8 bit derlenmiş.
-- **Model dosyaları:** `model/` altında ([model/README.md](model/README.md)): `model.onnx`, `model_bilgisi.json`, `artifacts/`, `derleme.json`. [Son model eklenecek.]
-- **Görev türü:** Nesne tespiti, 1 sınıf: Taşıt (0).
+- **Mimari:** YOLO11s (Ultralytics), tek aşamalı, çapasız nesne tespit ağı, 9,4 milyon parametre. Yapısı: C3k2 bloklu omurga, SPPF, C2PSA dikkat bloğu, P3/P4/P5 (adım 8/16/32) ölçeklerinde ayrık kafa, DFL kutu çözümü (16 kutucuk). Kartta giriş 1280×736: 16:9 kare oran korunarak 1280×720'ye sığdırılır, alta 16 satır dolgu eklenir. Eğitim de 1280 girişle yapıldı (dubalar küçük nesne).
+- **Model biçimi:** ONNX (opset 17), ham kafa çıktılı (kutu çözümü ve NMS ağın dışında), TIDL ile 8 bit derlenmiş. [TIDL araç sürümü (11_00_00_00 ya da 11_00_08_00), referans ortamdaki kartta hangisinin yüklendiğine göre kesinleşecek.]
+- **Model dosyaları:** HuggingFace'te; bağlantılar ve SHA256 özetleri [model/indir.txt](model/indir.txt)'de. Ayrıntı: [model/README.md](model/README.md).
+- **Görev türü:** Nesne tespiti, 5 sınıf: `orange_buoy` (0), `yellow_buoy` (1), `red_buoy` (2), `green_buoy` (3), `black_buoy` (4).
 - **Başarım metriği ve gerekçesi:** mAP@0.5.
-  - Görev, nesnenin konumunu ve sınıfını birlikte doğru bulmayı gerektirir.
-  - mAP@0.5 hem kaçırılan nesneleri (geri çağırma) hem de yanlış alarmları (kesinlik) tüm güven eşiklerinde birlikte ölçer ve nesne tespitinde yaygın kullanılan, karşılaştırılabilir bir ölçüttür.
-  - 0.5 örtüşme eşiği, birkaç piksellik kutu kaymasının büyük etki yarattığı küçük nesneler için uygundur.
+  - Görev, dubanın hem yerini hem rengini (sınıfını) doğru bulmayı gerektirir. Yanlış renk, teknenin yanlış taraftan geçmesi demektir.
+  - mAP@0.5 hem kaçırılan dubaları (anma) hem de yanlış alarmları (kesinlik) tüm güven eşiklerinde birlikte ölçer ve nesne tespitinde yaygın, karşılaştırılabilir bir ölçüttür.
+  - 0,5 örtüşme eşiği, uzaktaki birkaç piksellik dubalarda küçük kutu kaymalarının sonucu bozmaması için seçildi.
   - Ek olarak `sonuc.json`'a şunlar yazılır: mAP@0.5:0.95, 0,25 güvende kesinlik ve anma, FPS, gecikme (ortalama ve p95).
   - Hesap `src/olcum.py` içindedir ve pycocotools'un COCOeval akışını izler.
-- **Eğitim verisi:** TEKNOFEST Yapay Zekâ yarışması drone görüntüleri (Taşıt etiketli kareler), YOLO biçiminde. [Kullanılan oturumlar, görüntü ve kutu sayısı eklenecek.]
-- **Test verisi:** [`test-seti/` klasöründeki verinin kaynağı, boyutu ve biçimi eklenecek. Test verisi eğitimde hiç kullanılmamış ayrı bir uçuştan seçilecek; kopya denetimi `training/sizinti_kontrol.py` ile yapılıp sonucu buraya yazılacak.]
-- **Eğitim süreci:** Beyaz Studio, hedef cihaz T3 Gemstone (kutu görevi, P3-P5, 640 giriş), tek NVIDIA dizüstü GPU. [Adım sayısı, doğrulama mAP'ı eklenecek.] Hat ve derleme ayrıntıları `training/README.md`'de.
-- **Hızlandırıcıya derleme:** model kutu çözümü olmadan ONNX'e aktarılır. Aktarmada şekil çıkarımı uygulanır ve 5×5 MaxPool, bit bit aynı iki 3×3 MaxPool'a çevrilir. Ardından TI edgeai-tensorlab ortamında (WSL Ubuntu 22.04) TIDL araçları 11_00_08_00 ile, hedef AM67A, 8 bit niceleme ve 12 kalibrasyon karesiyle derlenir.
+- **Eğitim verisi:** TEKNOFEST 2026 İDA şartnamesindeki duba ölçü ve renklerine göre Blender'da üretilmiş sentetik görüntüler (3B geometriden otomatik YOLO etiketi) ve gerçek bir parkur videosundan alınmış kareler. [Videonun kaynağı ve kullanım izni eklenecek.] Etiketleme biçimi YOLO (sınıf, merkez x/y, genişlik, yükseklik; 0-1 aralığında). [Eğitimde kullanılan görüntü ve kutu sayıları eklenecek.]
+- **Test verisi:** [Henüz eklenmedi; `test-seti/` şu an yalnızca sınıf listesini içeriyor. Model kartta, kameradan gelen canlı görüntüyle denenecek. Etiketli test görüntüleri eklenirse kaynağı, boyutu, biçimi ve `training/sizinti_kontrol.py` sonucu buraya yazılacak.]
+- **Eğitim süreci:** COCO üzerinde ön eğitimli `yolo11s.pt`'den ince ayar. Ultralytics 8.4.35, 1280 giriş, en çok 300 epoch (30 epoch iyileşme yoksa erken durma), batch 16, tek GPU, seed 0, deterministik. Ayarların tamamı checkpoint'in içinden okunarak [training/egitim_ayarlari.yaml](training/egitim_ayarlari.yaml)'a yazıldı. Eğitim sonundaki doğrulama: mAP@0.5 0,968, mAP@0.5:0.95 0,919 (doğrulama kümesi eğitimle aynı kaynaklardan; test sonucu değildir).
+- **Hızlandırıcıya derleme:** `training/yolo_disa_aktar.py` ağı ham kafa çıktılı ONNX'e aktarır. Bu sırada SPPF'teki 5×5 MaxPool, bit bit aynı sonucu veren iki 3×3 MaxPool'a çevrilir ve şekil çıkarımı uygulanır. Ardından `training/tidl_derle.py` TI edgeai-tensorlab ortamında (Ubuntu 22.04) TIDL araçlarıyla, hedef AM67A, 8 bit niceleme ve 12 kalibrasyon karesiyle derler. Kalibrasyon kareleri doğrulama verisinden alınır, test setinden alınmaz.
 - **Hızlandırıcıda / CPU'da çalışan kısım:**
-  - **Hızlandırıcıda (C7x/MMA):** ağın tamamı. Aynı hatta derlenen deneme modelinde 289 düğümün 289'u, tek alt grafik.
+  - **Hızlandırıcıda (C7x/MMA):** ağın tamamı (evrişimler, C2PSA dikkat bloğu, SPPF, kafa evrişimleri). 1280×736 giriş, TIDL 11_00_08_00 derlemesinde 308 düğümün 308'i C7x'te, CPU'ya düşen düğüm yok, desteklenmeyen katman yok, tek alt grafik; 25,05 GMAC. TI benzeticisinin (perfsim) tahmini 138,7 ms / kare; kartta ölçülecek. [Seçilen son giriş boyutu ve sürüme göre güncellenecek.]
   - **CPU'da (ARM Cortex-A53, `src/cikarim.py`):** görüntünün küçültülüp doldurulması, DFL kutu çözümü, sınıf başına NMS (IoU 0,7) ve kutuların özgün görüntüye ölçeklenmesi.
   - Ölçülen gecikme bu adımları içerir, görüntünün diskten okunmasını içermez.
-  - [Kartta ölçülen dağılım eklenecek.]
-- **Hazır model kullanıldıysa:** [Son eğitimin başlangıç ağırlıkları eklenecek.]
+  - [Kartta ölçülen süre dağılımı eklenecek.]
+- **Hazır model kullanıldıysa:** Ultralytics `yolo11s.pt` (COCO ön eğitimli) başlangıç ağırlığı olarak kullanıldı; lisansı AGPL-3.0 (aşağıda).
 
 ## Sonuçlar
 
@@ -89,21 +103,20 @@ Hızlandırıcılı ve yalnız CPU'da çalışmanın karşılaştırması (`--sa
 
 ## Bu yarışmadaki katkı
 
-Proje, takımın TEKNOFEST Yapay Zekâ yarışması için yaptığı drone görüntülerinde nesne tespiti çalışmasından türetilmiştir. Bu yarışma süresinde yapılanlar:
+Duba tespit modeli, takımın TEKNOFEST 2026 İnsansız Deniz Aracı yarışması için yaptığı çalışmadan gelir: sentetik veri üretimi ve YOLO11s eğitimi Ağustos 2026'da, bu yarışmadan önce yapıldı. Bu yarışma süresinde yapılanlar:
 
-- **Karta derleme:** Beyaz ağı TIDL'e uyarlandı. Ham çıktılı dışa aktarma, şekil çıkarımı ve 5×5 MaxPool'un bit bit aynı karşılığı sayesinde ağın tamamı hızlandırıcıda çalışıyor.
-- **Hedef cihaz seçeneği:** modeli eğitirken karta uygun boyutta tutan ve eğitim bitince otomatik derleyen bir seçenek Beyaz Studio'ya eklendi.
-- **Kartta çıkarım:** kutu çözümü ve NMS numpy ile yazıldı; Beyaz'ın kendi tespitiyle birebir aynı sonucu verdiği doğrulandı (`src/cikarim.py`).
+- **Karta taşıma ve hızlandırıcıya uyarlama:** ham kafa çıktılı dışa aktarma ve 5×5 MaxPool'un bit bit aynı karşılığı (`training/yolo_disa_aktar.py`), TIDL derleme betiği (`training/tidl_derle.py`).
+- **Kartta çıkarım:** kutu çözümü ve NMS numpy ile yazıldı (`src/cikarim.py`). Aynı 111 doğrulama görüntüsünde Ultralytics'in kendi doğrulaması mAP@0.5 0,582, bu hat (ONNX, CPU) 0,578 verdi.
 - **Değerlendirme hattı ve metrik hesabı:** `src/degerlendir.py`, `src/olcum.py`.
 - **Canlı kamera uygulaması:** `src/kamera.py`.
-- **Kart sınama araçları:** ortam raporu ve paket sınaması (`src/ortam_raporu.py`, `src/paket_sina.py`).
+- **Kart sınama araçları:** ortam raporu ve paket sınaması (`src/ortam_raporu.py`, `src/paket_sina.py`, `src/deneme.py`).
 - **Sızıntı denetimi:** eğitim-test kopya denetimi (`training/sizinti_kontrol.py`).
 
-[Son modelin eğitimi ve kart ölçümleri eklenecek.]
+[Kart ölçümleri eklenecek.]
 
 ## Kullanılan yapay zekâ araçları
 
-Claude Code (Anthropic): veri hazırlama ve dönüştürme betiklerinin yazılması, eğitim denemelerinin planlanması ve izlenmesi, ONNX/TIDL dönüştürme adımları, çıkarım/değerlendirme/kamera kodu ile testlerinin taslağı ve bu README'nin taslağı için kullanıldı. Üretilen kod ve sonuçlar takım tarafından çalıştırılıp doğrulandı.
+Claude Code (Anthropic): veri hazırlama ve dönüştürme betiklerinin yazılması, ONNX/TIDL dönüştürme adımları, çıkarım/değerlendirme/kamera kodu ile testlerinin taslağı ve bu README'nin taslağı için kullanıldı. Üretilen kod ve sonuçlar takım tarafından çalıştırılıp doğrulandı.
 
 ## Takım ve lisans
 
@@ -111,9 +124,14 @@ Claude Code (Anthropic): veri hazırlama ve dönüştürme betiklerinin yazılma
 - **Takım Kaptanı:** klashain
 - **Üyeler:** klashain, AyberkTheGrift
 - **Danışman:** Var
-- **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
+- **Lisans:** Bu repodaki kod ve belgeler referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın. **Model ağırlıkları bu lisansın dışındadır:** aşağıya bakın.
 - **Üçüncü taraf model, veri seti ve kütüphaneler:**
-  - Ultralytics YOLO, AGPL-3.0, https://github.com/ultralytics/ultralytics
-  - VisDrone2019-DET, yalnızca akademik/araştırma amaçlı kullanım, https://github.com/VisDrone/VisDrone-Dataset
-  - TEKNOFEST Yapay Zekâ yarışması veri seti, TEKNOFEST kullanım koşulları
-  - TI edgeai-tidl-tools, BSD-3-Clause, https://github.com/TexasInstruments/edgeai-tidl-tools
+  - **YOLO11s (Ultralytics) ve ön eğitimli `yolo11s.pt` ağırlıkları:** AGPL-3.0, https://github.com/ultralytics/ultralytics. Teslim edilen duba modeli (`best.pt` ve ondan türetilen `model.onnx` ile TIDL dosyaları) bu ağırlıklardan ince ayarla elde edildiği için AGPL-3.0 lisansına tabidir.
+  - Ultralytics Python kütüphanesi (yalnız eğitim ve ONNX'e aktarmada; kartta kullanılmaz), AGPL-3.0, https://github.com/ultralytics/ultralytics
+  - COCO 2017 (ön eğitim verisi, Ultralytics tarafından): etiketler CC BY 4.0, görüntüler Flickr kullanım koşulları, https://cocodataset.org
+  - ONNX Runtime (kartta referans ortamla gelen TI derlemesi), MIT, https://github.com/microsoft/onnxruntime
+  - NumPy, BSD-3-Clause, https://github.com/numpy/numpy
+  - OpenCV, Apache-2.0, https://github.com/opencv/opencv
+  - Pillow (OpenCV yoksa görüntü okuma), MIT-CMU, https://github.com/python-pillow/Pillow
+  - TI edgeai-tidl-tools (modelin TIDL'e derlenmesi; `model/artifacts/` bu araçların çıktısıdır), Texas Instruments Text File License, https://github.com/TexasInstruments/edgeai-tidl-tools
+  - TI edgeai-tensorlab (derleme ortamı), BSD-3-Clause, https://github.com/TexasInstruments/edgeai-tensorlab

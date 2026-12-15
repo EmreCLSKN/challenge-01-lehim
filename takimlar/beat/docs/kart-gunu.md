@@ -11,16 +11,15 @@ Kartın referans ortama hazırlanması ayrı bir belgede: [kart-kurulum.md](kart
 ```
 kart-gunu/
   paketler/
-    m_11_00_08_00/     araç modeli (Beyaz-m, deneme), TIDL 11_00_08_00
-    m_11_00_00_00/     aynı model, TIDL 11_00_00_00
-    n_11_00_08_00/     küçük model (Beyaz-n, duba), TIDL 11_00_08_00
-    n_11_00_00_00/     aynı model, TIDL 11_00_00_00
-  prova-test-seti/     calistir.py provası için 12 görüntü
+    duba_11_00_08_00/  teslim modeli (YOLO11s duba, 1280x736), TIDL 11_00_08_00
+    duba_11_00_00_00/  aynı model, TIDL 11_00_00_00
+    (eski Beyaz denemeleri m_*, n_*, s_* de durabilir; deneme.py hepsini sınar)
+  prova-test-seti-duba/  calistir.py provası için 30 doğrulama görüntüsü (5 duba sınıfı)
 ```
 
 İki sürümün paketleri birbirinin çalışma ortamında yüklenmez ("Create state function failed"). Kart hangisini yüklerse son model o sürümle derlenir.
 
-`prova-test-seti/` doğruluk ölçmez. Etiketleri, m modelinin bilgisayardaki (CPU, kayan nokta) tespitleridir. Kartta çıkan mAP, kartın hızlandırıcısının bilgisayarla ne kadar aynı sonucu verdiğini gösterir.
+`prova-test-seti-duba/` test seti değildir: doğrulama verisinden 11 gerçek video karesi ve 19 sentetik kare, gerçek etiketleriyle. Gerçek kareler eğitim videosundan geldiği için mAP'ı iyimserdir. Amaç hattın kartta uçtan uca çalıştığını ve kartın sonucunun bilgisayardaki TIDL benzetimiyle aynı çıktığını görmektir.
 
 ## 1. Kurulumu doğrula
 
@@ -41,7 +40,7 @@ python3 olcum/kontrol.py --takim beat
 Paketleri bilgisayardan karta kopyala (bilgisayarda, PowerShell):
 
 ```
-scp -r C:\Users\sulef\Desktop\kart-gunu\paketler C:\Users\sulef\Desktop\kart-gunu\prova-test-seti gemstone@<kart-ip>:~/kart-gunu/
+scp -r $env:USERPROFILE\Desktop\kart-gunu\paketler $env:USERPROFILE\Desktop\kart-gunu\prova-test-seti-duba gemstone@<kart-ip>:~/kart-gunu/
 ```
 
 ## 3. Tek komut: ortam + paketler + kamera
@@ -66,11 +65,11 @@ Kamera yoksa `--kamera` verilmez. CSI kamerada GStreamer hattı verilir: `--kame
 
 Bu adım çalışma kopyasını geçici olarak değiştirir; sonunda geri alınır.
 
-Örnekteki `m_11_00_08_00`, kartta çalışan sürüme göre değiştirilir.
+Örnekteki `duba_11_00_08_00`, kartta çalışan sürüme göre değiştirilir.
 
 ```bash
-cp -r ~/kart-gunu/paketler/m_11_00_08_00/* takimlar/beat/model/
-rm -rf takimlar/beat/test-seti && cp -r ~/kart-gunu/prova-test-seti takimlar/beat/test-seti
+cp -r ~/kart-gunu/paketler/duba_11_00_08_00/* takimlar/beat/model/
+rm -rf takimlar/beat/test-seti && cp -r ~/kart-gunu/prova-test-seti-duba takimlar/beat/test-seti
 sudo python3 olcum/calistir.py --takim beat
 ```
 
@@ -95,7 +94,7 @@ git status    # temiz olmalı
 ## 5. Canlı izleme (demo provası)
 
 ```bash
-python3 takimlar/beat/src/kamera.py --kaynak 0 --model-dizini ~/kart-gunu/paketler/m_11_00_08_00
+python3 takimlar/beat/src/kamera.py --kaynak 0 --model-dizini ~/kart-gunu/paketler/duba_11_00_08_00
 ```
 
 Bilgisayardan izlemek için:
@@ -109,7 +108,8 @@ Ardından tarayıcıda `http://localhost:8080` açılır.
 ## 6. Bilgisayara getirilecekler
 
 ```
-scp -r gemstone@<kart-ip>:~/challenge-01/deneme_* gemstone@<kart-ip>:~/challenge-01/sonuclar C:\Users\sulef\Desktop\kart-gunu\sonuc\
+New-Item -ItemType Directory -Force $env:USERPROFILE\Desktop\kart-gunu\sonuc
+scp -r gemstone@<kart-ip>:~/challenge-01/deneme_* gemstone@<kart-ip>:~/challenge-01/sonuclar $env:USERPROFILE\Desktop\kart-gunu\sonuc\
 ```
 
 Bunlara ek olarak not edilecekler:

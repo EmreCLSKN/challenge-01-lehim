@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Canlı taşıt tespiti: kameradan (ya da video dosyasından) kare alır, cikarim.py ile T3 Gemstone O1'in
+"""Canlı duba tespiti: kameradan (ya da video dosyasından) kare alır, cikarim.py ile T3 Gemstone O1'in
 hızlandırıcısında tespit yapar, kutuları çizip tarayıcıya MJPEG akışı olarak yayınlar.
 
 Minimal imajda ekran olmadığı için görüntü tarayıcıdan izlenir. Varsayılan olarak yalnızca kartın kendisine
@@ -42,10 +42,10 @@ RAPOR_ARALIGI_SN = 5.0           # konsola FPS/gecikme yazma aralığı
 ASCII_HARFLER = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
 RENKLER = [(0, 140, 255), (0, 220, 255), (80, 200, 80), (255, 120, 0), (200, 80, 200)]  # BGR, sınıf sırasıyla
 
-SAYFA = """<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>BEAT - canlı taşıt tespiti</title>
+SAYFA = """<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>BEAT - canlı duba tespiti</title>
 <style>body{margin:0;background:#111;color:#ddd;font-family:sans-serif;text-align:center}
 img{max-width:100vw;max-height:92vh}</style></head>
-<body><p>BEAT - T3 Gemstone O1 canlı taşıt tespiti</p><img src="/akis" alt="canlı akış"></body></html>"""
+<body><p>BEAT - T3 Gemstone O1 canlı duba tespiti</p><img src="/akis" alt="canlı akış"></body></html>"""
 
 
 def jpeg_kodlayici(genislik: int = YAYIN_GENISLIGI):
@@ -228,7 +228,7 @@ def ciz(kare: np.ndarray, tespitler: np.ndarray, sinif_adlari: list[str], bilgi:
 
 
 def main() -> int:
-    ayristirici = argparse.ArgumentParser(description="BEAT canlı taşıt tespiti (kamera -> hızlandırıcı -> tarayıcı)")
+    ayristirici = argparse.ArgumentParser(description="BEAT canlı duba tespiti (kamera -> hızlandırıcı -> tarayıcı)")
     ayristirici.add_argument("--kaynak", default="0", help="kamera numarası (0 = /dev/video0), aygıt yolu, video dosyası ya da GStreamer hattı")
     ayristirici.add_argument("--model-dizini", type=Path, default=TAKIM_DIZINI / "model")
     ayristirici.add_argument("--siniflar", type=Path, default=TAKIM_DIZINI / "test-seti" / "siniflar.txt")

@@ -1,16 +1,22 @@
 # model/
 
-Kartta çalışan model paketi. Beyaz Studio'nun "Cihaza hazırla -> T3 Gemstone" çıktısından şu komutla alınır (ayrıntı: [training/README.md](../training/README.md)):
+Kartta çalışan duba tespit modeli (YOLO11s, 5 sınıf, TIDL ile derlenmiş). Ağırlık dosyaları repoda değildir: HuggingFace'te barındırılır ve [`indir.txt`](indir.txt)'deki bağlantılardan SHA256 özetleri doğrulanarak indirilir (şartname md. 4). `olcum/calistir.py` indirmeyi kendisi yapar; ardından takım klasöründeki `kurulum.sh` TIDL dosyalarını `artifacts/` altına taşır.
 
-```
-python training/beyaz_paket_al.py --paket "<Beyaz>/modeller/<ad>/cihaz_t3gemstone" --hedef model
-```
+Repoda duran dosyalar (ağırlık içermez):
 
 | Dosya | İçerik |
 |---|---|
-| `model.onnx` | Ham çıktılı ağ (P3/P4/P5); kutu çözümü ve NMS `src/cikarim.py`'de |
-| `model_bilgisi.json` | Giriş boyu (ör. 640×384), sınıf adları, adımlar, `reg_max` |
-| `artifacts/` | TIDL derleme çıktısı (hızlandırıcıda çalışan ağ) |
-| `derleme.json` | Derleme özeti: TIDL araç sürümü, bit, C7x/CPU düğüm sayısı, GMAC, benzetici süresi |
+| `model_bilgisi.json` | Giriş boyu (1280×736), renk sırası (RGB), sınıf adları, adımlar, `reg_max` |
+| `derleme.json` | Derleme özeti: TIDL araç sürümü, bit, C7x/CPU düğüm sayıları, GMAC, TI benzeticisinin süre tahmini |
+| `indir.txt` | İndirilecek dosyalar: ad, HuggingFace adresi, SHA256 |
 
-GitHub 100 MB'tan büyük dosyayı kabul etmez; `beyaz_paket_al.py` bunu denetler. Model repo dışında tutulacaksa `indir.txt.ornek`'e bakın.
+İndirilen dosyalar (kurulumdan sonra):
+
+| Dosya | İçerik |
+|---|---|
+| `model.onnx` | Ham kafa çıktılı ağ (P3/P4/P5); kutu çözümü ve NMS `src/cikarim.py`'de |
+| `artifacts/subgraph_*`, `artifacts/allowedNode.txt`, `artifacts/onnxrtMetaData.txt` | TIDL derleme çıktısı (hızlandırıcıda çalışan ağ) |
+
+Dosyaların nasıl üretildiği: [training/README.md](../training/README.md).
+
+**Lisans:** model ağırlıkları (ve onlardan türetilen `model.onnx` ile TIDL dosyaları) Ultralytics'in AGPL-3.0 lisanslı `yolo11s.pt` ağırlıklarından ince ayarla elde edildiği için AGPL-3.0'a tabidir; repodaki MIT lisansı yalnızca kod ve belgeler içindir.
