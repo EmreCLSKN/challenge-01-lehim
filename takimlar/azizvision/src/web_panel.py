@@ -13,13 +13,14 @@ import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional, Tuple
 
 import cv2
 import numpy as np
 
 IZINLI_UZANTILAR = {".mp4", ".mov", ".webm", ".avi", ".mkv"}
 MAKS_YUKLEME_BAYT = 100 * 1024 * 1024  # 100 MB
+MAKS_KARE_BAYT = 4 * 1024 * 1024  # 4 MB
 
 PANEL_HTML = """<!doctype html>
 <html lang="tr">
@@ -101,6 +102,10 @@ PANEL_HTML = """<!doctype html>
     padding: 8px 12px; font-weight: 700; font-size: 13px; cursor: pointer;
   }
   .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn.sec { background: #1f2735; color: var(--text); border: 1px solid var(--border); }
+  .btn.danger { background: var(--red); color: #fff; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn-row .btn { flex: 1; }
   .up-msg { font-size: 12px; color: var(--muted); min-height: 16px; }
 </style>
 </head>
@@ -115,8 +120,7 @@ PANEL_HTML = """<!doctype html>
         <img id="stream" src="/stream.mjpg" alt="AzizVision Canlı Akış">
       </div>
       <div class="legend">
-        <span><i class="dot" style="background:#78dcff"></i>Mevcut 17-eklem iskelet</span>
-        <span><i class="dot" style="background:#3ceb50"></i>+1.0s yeşil hayalet iskelet (SiMLPe2D)</span>
+        <span><i class="dot" style="background:#3ceb50"></i>+0.5s / +1.0s yarı şeffaf yeşil hayalet (SiMLPe2D)</span>
         <span><i class="dot" style="background:#ffa028"></i>Araç &amp; Singer Kalman rotası</span>
       </div>
     </div>
@@ -128,6 +132,16 @@ PANEL_HTML = """<!doctype html>
         <div class="metric"><div class="k">En Yakın TTC</div><div id="ttc" class="v">--</div></div>
         <div class="metric full"><div class="k">Çıkarım Sağlayıcısı</div><div id="saglayici" class="v small">--</div></div>
         <div class="metric full"><div class="k">Kaynak · Kare</div><div id="kaynak" class="v small">--</div></div>
+      </div>
+      <div id="camBox" class="upload-box" style="display:none">
+        <h3>Canlı Kamera (Webcam / Telefon)</h3>
+        <div class="upload-card">
+          <div class="btn-row">
+            <button id="camBtn" class="btn" type="button">Canlı Kamera Aç</button>
+            <button id="flipBtn" class="btn sec" type="button" style="display:none">Ön / Arka</button>
+          </div>
+          <div id="camMsg" class="up-msg">Kendi kameranı tarayıcıdan anlık işle</div>
+        </div>
       </div>
       <div id="uploadBox" class="upload-box" style="display:none">
         <h3>Test Videosu Yükle</h3>
@@ -144,34 +158,157 @@ PANEL_HTML = """<!doctype html>
     </div>
   </div>
 <script>
+let camAktif = false;
+let camStream = null;
+let camYuz = 'environment';
+let camObjUrl = null;
+const camClientId = 'cam_' + Math.random().toString(36).slice(2, 10);
+const camVideo = document.createElement('video');
+camVideo.playsInline = true;
+camVideo.muted = true;
+const camCanvas = document.createElement('canvas');
+const camCtx = camCanvas.getContext('2d');
+
+function telemetriYaz(d) {
+  const b = document.getElementById('badge');
+  b.textContent = d.durum || 'GUVENLI';
+  b.className = 'badge ' + (d.durum || 'GUVENLI');
+  document.getElementById('fps').textContent = (d.fps ?? 0).toFixed(1);
+  document.getElementById('ms').textContent = (d.gecikme_ms ?? 0).toFixed(1) + ' ms';
+  document.getElementById('sayilar').textContent = (d.yaya_sayisi ?? 0) + ' / ' + (d.arac_sayisi ?? 0);
+  document.getElementById('ttc').textContent = d.ttc_s != null ? d.ttc_s.toFixed(2) + ' s' : '--';
+  document.getElementById('saglayici').textContent = d.saglayici || '--';
+  document.getElementById('kaynak').textContent = (d.kaynak || '--') + ' · #' + (d.kare_no ?? 0);
+  if (d.yukleme_aktif) document.getElementById('uploadBox').style.display = 'block';
+  if (d.kamera_aktif) document.getElementById('camBox').style.display = 'block';
+  const box = document.getElementById('uyarilar');
+  if (d.uyarilar && d.uyarilar.length) {
+    box.innerHTML = d.uyarilar.map(u =>
+      '<div class="alert-item ' + u.seviye + '"><strong>' + u.seviye +
+      '</strong> · TTC ' + u.ttc_s.toFixed(2) + 's (Yaya #' + u.yaya_id + ' - Araç #' + u.arac_id + ')</div>'
+    ).join('');
+  } else {
+    box.innerHTML = '<div class="empty">Aktif çarpışma uyarısı yok.</div>';
+  }
+}
+
 async function guncelle() {
+  if (camAktif) return;
   try {
     const r = await fetch('/api/durum', { cache: 'no-store' });
     if (!r.ok) return;
-    const d = await r.json();
-    const b = document.getElementById('badge');
-    b.textContent = d.durum || 'GUVENLI';
-    b.className = 'badge ' + (d.durum || 'GUVENLI');
-    document.getElementById('fps').textContent = (d.fps ?? 0).toFixed(1);
-    document.getElementById('ms').textContent = (d.gecikme_ms ?? 0).toFixed(1) + ' ms';
-    document.getElementById('sayilar').textContent = (d.yaya_sayisi ?? 0) + ' / ' + (d.arac_sayisi ?? 0);
-    document.getElementById('ttc').textContent = d.ttc_s != null ? d.ttc_s.toFixed(2) + ' s' : '--';
-    document.getElementById('saglayici').textContent = d.saglayici || '--';
-    document.getElementById('kaynak').textContent = (d.kaynak || '--') + ' · #' + (d.kare_no ?? 0);
-    if (d.yukleme_aktif) {
-      document.getElementById('uploadBox').style.display = 'block';
-    }
-    const box = document.getElementById('uyarilar');
-    if (d.uyarilar && d.uyarilar.length) {
-      box.innerHTML = d.uyarilar.map(u =>
-        '<div class="alert-item ' + u.seviye + '"><strong>' + u.seviye +
-        '</strong> · TTC ' + u.ttc_s.toFixed(2) + 's (Yaya #' + u.yaya_id + ' - Araç #' + u.arac_id + ')</div>'
-      ).join('');
-    } else {
-      box.innerHTML = '<div class="empty">Aktif çarpışma uyarısı yok.</div>';
-    }
+    telemetriYaz(await r.json());
   } catch (_) {}
 }
+
+function kamerayiKapat() {
+  camAktif = false;
+  if (camStream) {
+    camStream.getTracks().forEach(t => t.stop());
+    camStream = null;
+  }
+  if (camObjUrl) {
+    URL.revokeObjectURL(camObjUrl);
+    camObjUrl = null;
+  }
+  document.getElementById('stream').src = '/stream.mjpg?t=' + Date.now();
+  const btn = document.getElementById('camBtn');
+  btn.textContent = 'Canlı Kamera Aç';
+  btn.className = 'btn';
+  document.getElementById('flipBtn').style.display = 'none';
+  document.getElementById('camMsg').textContent = 'Sunucu akışına dönüldü.';
+}
+
+async function kameraDongusu() {
+  const img = document.getElementById('stream');
+  const msg = document.getElementById('camMsg');
+  while (camAktif) {
+    if (camVideo.readyState < 2 || !camVideo.videoWidth) {
+      await new Promise(r => setTimeout(r, 40));
+      continue;
+    }
+    const maxW = 640;
+    const w = Math.min(maxW, camVideo.videoWidth);
+    const h = Math.max(2, Math.round(camVideo.videoHeight * (w / camVideo.videoWidth)));
+    if (camCanvas.width !== w || camCanvas.height !== h) {
+      camCanvas.width = w;
+      camCanvas.height = h;
+    }
+    camCtx.drawImage(camVideo, 0, 0, w, h);
+    const blob = await new Promise(res => camCanvas.toBlob(res, 'image/jpeg', 0.72));
+    if (!blob || !camAktif) break;
+    try {
+      const r = await fetch('/api/kare-isle', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'image/jpeg',
+          'X-Client-Id': camClientId
+        },
+        body: blob
+      });
+      if (!r.ok || !camAktif) {
+        msg.textContent = 'Sunucu hatası: ' + r.status;
+        await new Promise(res => setTimeout(res, 200));
+        continue;
+      }
+      const hdr = r.headers.get('X-Durum');
+      if (hdr) {
+        try { telemetriYaz(JSON.parse(decodeURIComponent(hdr))); } catch (_) {}
+      }
+      const outBlob = await r.blob();
+      if (!camAktif) break;
+      const yeniUrl = URL.createObjectURL(outBlob);
+      img.src = yeniUrl;
+      if (camObjUrl) URL.revokeObjectURL(camObjUrl);
+      camObjUrl = yeniUrl;
+    } catch (e) {
+      msg.textContent = 'Bağlantı gecikmesi...';
+      await new Promise(res => setTimeout(res, 200));
+    }
+  }
+}
+
+async function kamerayiAc() {
+  const btn = document.getElementById('camBtn');
+  const msg = document.getElementById('camMsg');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    msg.textContent = 'Tarayıcı kamera erişimini desteklemiyor (HTTPS gerekli).';
+    return;
+  }
+  msg.textContent = 'Kamera izni isteniyor...';
+  try {
+    if (camStream) camStream.getTracks().forEach(t => t.stop());
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: camYuz }, width: { ideal: 640 }, height: { ideal: 360 } },
+      audio: false
+    });
+    camVideo.srcObject = camStream;
+    await camVideo.play();
+    camAktif = true;
+    btn.textContent = 'Kamerayı Kapat';
+    btn.className = 'btn danger';
+    document.getElementById('flipBtn').style.display = 'block';
+    msg.textContent = 'Canlı kamera işleniyor (' + (camYuz === 'user' ? 'Ön' : 'Arka') + ')';
+    kameraDongusu();
+  } catch (e) {
+    msg.textContent = 'Kamera açılamadı: ' + (e.message || e);
+    kamerayiKapat();
+  }
+}
+
+document.getElementById('camBtn').addEventListener('click', () => {
+  if (camAktif) kamerayiKapat();
+  else kamerayiAc();
+});
+
+document.getElementById('flipBtn').addEventListener('click', async () => {
+  camYuz = camYuz === 'environment' ? 'user' : 'environment';
+  if (camAktif) {
+    camAktif = false;
+    await new Promise(r => setTimeout(r, 80));
+    kamerayiAc();
+  }
+});
 
 document.getElementById('vidBtn').addEventListener('click', async () => {
   const inp = document.getElementById('vidFile');
@@ -228,6 +365,7 @@ class WebPanelSunucu:
         port: int = 8080,
         jpeg_kalite: int = 80,
         yukleme_dizini: Optional[Path] = None,
+        kare_isleyici: Optional[Callable[[str, np.ndarray], Tuple[np.ndarray, Dict[str, Any]]]] = None,
     ) -> None:
         self.host = host
         self.port = int(port)
@@ -235,6 +373,7 @@ class WebPanelSunucu:
         self.yukleme_dizini: Optional[Path] = Path(yukleme_dizini) if yukleme_dizini else None
         if self.yukleme_dizini is not None:
             self.yukleme_dizini.mkdir(parents=True, exist_ok=True)
+        self._kare_isleyici = kare_isleyici
         self._kilit = threading.Lock()
         self._kosul = threading.Condition(self._kilit)
         self._son_jpeg: Optional[bytes] = None
@@ -252,6 +391,7 @@ class WebPanelSunucu:
             "uyarilar": [],
             "kaynak": "-",
             "yukleme_aktif": self.yukleme_dizini is not None,
+            "kamera_aktif": self._kare_isleyici is not None,
         }
         self._kapaniyor = False
         self._httpd: Optional[ThreadingHTTPServer] = None
@@ -262,6 +402,13 @@ class WebPanelSunucu:
         if self._httpd is not None:
             return int(self._httpd.server_address[1])
         return self.port
+
+    def kare_isleyici_ayarla(
+        self, fn: Optional[Callable[[str, np.ndarray], Tuple[np.ndarray, Dict[str, Any]]]]
+    ) -> None:
+        with self._kilit:
+            self._kare_isleyici = fn
+            self._durum["kamera_aktif"] = fn is not None
 
     def bekleyen_video_al(self) -> Optional[Path]:
         with self._kilit:
@@ -301,6 +448,7 @@ class WebPanelSunucu:
                     with sunucu._kilit:
                         kopya = dict(sunucu._durum)
                     kopya["yukleme_aktif"] = sunucu.yukleme_dizini is not None
+                    kopya["kamera_aktif"] = sunucu._kare_isleyici is not None
                     self._json_gonder(HTTPStatus.OK, kopya)
                     return
 
@@ -336,6 +484,53 @@ class WebPanelSunucu:
 
             def do_POST(self) -> None:  # noqa: N802
                 yol = self.path.split("?", 1)[0]
+                if yol == "/api/kare-isle":
+                    isleyici = sunucu._kare_isleyici
+                    if isleyici is None:
+                        self._json_gonder(HTTPStatus.FORBIDDEN, {"ok": False, "hata": "Canli kamera kapali"})
+                        return
+                    try:
+                        uzunluk = int(self.headers.get("Content-Length", "0"))
+                    except ValueError:
+                        self._json_gonder(HTTPStatus.BAD_REQUEST, {"ok": False, "hata": "Gecersiz Content-Length"})
+                        return
+                    if uzunluk <= 0 or uzunluk > MAKS_KARE_BAYT:
+                        self._json_gonder(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"ok": False, "hata": "Kare boyutu 0..4 MB olmali"})
+                        return
+                    ham = self.rfile.read(uzunluk)
+                    arr = np.frombuffer(ham, dtype=np.uint8)
+                    bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+                    if bgr is None:
+                        self._json_gonder(HTTPStatus.BAD_REQUEST, {"ok": False, "hata": "JPEG okunamadi"})
+                        return
+                    istemci = (self.headers.get("X-Client-Id", "varsayilan") or "varsayilan")[:48]
+                    try:
+                        islenmis, durum = isleyici(istemci, bgr)
+                    except Exception as exc:  # noqa: BLE001
+                        self._json_gonder(HTTPStatus.INTERNAL_SERVER_ERROR, {"ok": False, "hata": str(exc)})
+                        return
+                    ok, buf = cv2.imencode(
+                        ".jpg",
+                        islenmis,
+                        [int(cv2.IMWRITE_JPEG_QUALITY), sunucu.jpeg_kalite],
+                    )
+                    if not ok:
+                        self._json_gonder(HTTPStatus.INTERNAL_SERVER_ERROR, {"ok": False, "hata": "JPEG kodlanamadi"})
+                        return
+                    jpeg = buf.tobytes()
+                    from urllib.parse import quote
+                    durum_ozet = dict(durum)
+                    durum_ozet["yukleme_aktif"] = sunucu.yukleme_dizini is not None
+                    durum_ozet["kamera_aktif"] = True
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", "image/jpeg")
+                    self.send_header("Content-Length", str(len(jpeg)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Durum", quote(json.dumps(durum_ozet, ensure_ascii=False)))
+                    self.end_headers()
+                    self.wfile.write(jpeg)
+                    return
+
                 if yol != "/api/video-yukle":
                     self.send_error(HTTPStatus.NOT_FOUND)
                     return
@@ -407,6 +602,7 @@ class WebPanelSunucu:
                 self._kare_sayac += 1
             yeni_durum = dict(durum)
             yeni_durum["yukleme_aktif"] = self.yukleme_dizini is not None
+            yeni_durum["kamera_aktif"] = self._kare_isleyici is not None
             self._durum = yeni_durum
             self._kosul.notify_all()
 

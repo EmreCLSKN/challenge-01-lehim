@@ -93,3 +93,44 @@ def test_web_panel_video_yukleme(tmp_path: Path) -> None:
         assert sunucu.bekleyen_video_al() is None
     finally:
         sunucu.durdur()
+
+
+def test_web_panel_canli_kamera_kare_isle() -> None:
+    import cv2
+    def _isleyici(istemci_id: str, bgr: np.ndarray):
+        out = bgr.copy()
+        out[:, :, 1] = 255
+        return out, {
+            "durum": "GUVENLI",
+            "fps": 12.5,
+            "gecikme_ms": 80.0,
+            "saglayici": "CPUExecutionProvider",
+            "kare_no": 1,
+            "yaya_sayisi": 1,
+            "arac_sayisi": 0,
+            "ttc_s": None,
+            "uyarilar": [],
+            "kaynak": f"canli:{istemci_id}",
+        }
+
+    sunucu = WebPanelSunucu(host="127.0.0.1", port=0, kare_isleyici=_isleyici)
+    sunucu.baslat()
+    try:
+        base = f"http://127.0.0.1:{sunucu.gercek_port}"
+        kare = np.zeros((120, 160, 3), dtype=np.uint8)
+        ok, buf = cv2.imencode(".jpg", kare)
+        assert ok
+        req = urllib.request.Request(
+            f"{base}/api/kare-isle",
+            data=buf.tobytes(),
+            method="POST",
+            headers={"Content-Type": "image/jpeg", "X-Client-Id": "test_cam"},
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            assert resp.status == 200
+            assert resp.headers.get("Content-Type") == "image/jpeg"
+            assert resp.headers.get("X-Durum")
+            yanit = resp.read()
+            assert yanit.startswith(b"\xff\xd8")
+    finally:
+        sunucu.durdur()

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import threading
 import time
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Tuple
@@ -424,6 +425,61 @@ def main() -> None:
                 tidl_dizin=args.model_dir / "yolox_veh_tidl",
                 cpu_only=args.cpu,
             )
+            cikarim_kilidi = threading.Lock()
+            if panel is not None:
+                istemciler: Dict[str, Dict[str, object]] = {}
+
+                def _istemci_kare_isle(istemci_id: str, bgr: np.ndarray) -> Tuple[np.ndarray, Dict[str, object]]:
+                    simdi = time.perf_counter()
+                    if bgr.shape[1] > 640:
+                        olcek = 640.0 / float(bgr.shape[1])
+                        bgr = cv2.resize(
+                            bgr,
+                            (640, max(2, int(round(bgr.shape[0] * olcek)))),
+                            interpolation=cv2.INTER_AREA,
+                        )
+                    with cikarim_kilidi:
+                        # 60 sn bos kalan istemcileri temizle
+                        for k_id in [k for k, v in istemciler.items() if (simdi - float(v["son_t"])) > 60.0]:
+                            istemciler.pop(k_id, None)
+                        st = istemciler.get(istemci_id)
+                        if st is None:
+                            st = {
+                                "takipci": CokluTakipci(pencere=20, iou_esigi=0.18),
+                                "kare_no": 0,
+                                "bas_t": simdi,
+                                "son_t": simdi,
+                                "fps": 10.0,
+                                "araclar": [],
+                            }
+                            istemciler[istemci_id] = st
+                        dt = max(simdi - float(st["son_t"]), 1e-3)
+                        st["son_t"] = simdi
+                        anlik_fps = float(np.clip(1.0 / dt, 4.0, 30.0))
+                        st["fps"] = 0.3 * anlik_fps + 0.7 * float(st["fps"])
+                        k_no = int(st["kare_no"])
+                        t0_c = time.perf_counter()
+                        pozlar_c = poz_motor.tespit_et(bgr)
+                        if not args.cpu or (k_no % 2 == 0):
+                            st["araclar"] = arac_motor.tespit_et(bgr)
+                        araclar_c = st["araclar"]
+                        out_kare, out_durum = _hud_ve_panel_isle(
+                            bgr,
+                            k_no,
+                            simdi - float(st["bas_t"]),
+                            [(p.bbox, p.eklemler, p.eklem_guven) for p in pozlar_c],
+                            [(a.bbox, a.sinif_adi) for a in araclar_c],
+                            st["takipci"],
+                            ongorucu,
+                            guvenlik,
+                            float(st["fps"]),
+                            "canli-kamera",
+                            t0_c,
+                        )
+                        st["kare_no"] = k_no + 1
+                        return out_kare, out_durum
+
+                panel.kare_isleyici_ayarla(_istemci_kare_isle)
             kaynak: object = int(args.kaynak) if args.kaynak.isdigit() else args.kaynak
             aktif_kaynak_adi = Path(args.kaynak).name if not isinstance(kaynak, int) else f"kamera:{kaynak}"
             cap = cv2.VideoCapture(kaynak)
@@ -471,23 +527,24 @@ def main() -> None:
                         )
                     etkin_fps = vid_fps / float(adim)
                     t0 = time.perf_counter()
-                    pozlar = poz_motor.tespit_et(kare)
-                    if not (args.cpu and panel is not None) or (kare_no % 2 == 0):
-                        son_araclar = arac_motor.tespit_et(kare)
-                    araclar = son_araclar
-                    kare, durum = _hud_ve_panel_isle(
-                        kare,
-                        kare_no,
-                        kare_no / max(etkin_fps, 1.0),
-                        [(p.bbox, p.eklemler, p.eklem_guven) for p in pozlar],
-                        [(a.bbox, a.sinif_adi) for a in araclar],
-                        takipci,
-                        ongorucu,
-                        guvenlik,
-                        etkin_fps,
-                        aktif_kaynak_adi,
-                        t0,
-                    )
+                    with cikarim_kilidi:
+                        pozlar = poz_motor.tespit_et(kare)
+                        if not (args.cpu and panel is not None) or (kare_no % 2 == 0):
+                            son_araclar = arac_motor.tespit_et(kare)
+                        araclar = son_araclar
+                        kare, durum = _hud_ve_panel_isle(
+                            kare,
+                            kare_no,
+                            kare_no / max(etkin_fps, 1.0),
+                            [(p.bbox, p.eklemler, p.eklem_guven) for p in pozlar],
+                            [(a.bbox, a.sinif_adi) for a in araclar],
+                            takipci,
+                            ongorucu,
+                            guvenlik,
+                            etkin_fps,
+                            aktif_kaynak_adi,
+                            t0,
+                        )
                     if panel is not None:
                         panel.guncelle(kare, durum)
                     if args.cikti is not None:
