@@ -1,6 +1,5 @@
-# test-seti/
+# Jüri duruş verisi
 
-Jüri Heyeti'nin modeli test etmesi için gereken test verisini bu klasöre koyun (şartname md. 5). Görev türünüze uyan biçim için [Test Seti Biçimleri](https://docs.t3gemstone.org/tr/competitions/t3-gemstone-challenge/edge-ai/test-set-formats) sayfasına bakın; bu klasör, oradaki `test-seti/` kök klasörüne karşılık gelir.
+Bu sürümde test görüntüleri eksik. Beklenen yapı `siniflar.txt` içinde sırasıyla `ayakta` ve `yatiyor` satırları, `goruntuler/ayakta/` ve `goruntuler/yatiyor/` altında 80×80 gri PNG dosyalarıdır. İki sınıf da bulunmalıdır.
 
-- Eğitimde kullandığınız veriyi buraya koymayın. Demo videosunda, test verisinin modelin başarımında avantaj yaratmadığı gösterilmelidir (şartname md. 5).
-- Test verisi kişisel veri ya da kişiyi tanımlayabilecek bilgi içermemelidir (şartname md. 8).
+Açık verinin 97 kaynak görüntüsünden 979 kırpım elde edildi. Sabit 500 örnek, model çıktısına bakmadan anonim kimlik ve 17 tohumu ile belirlenen SHA-256 sırasına göre seçildi. Lisans, yeniden dağıtım koşulları ve teslim paketi doğrulanmadan medya eklenmeyecek.

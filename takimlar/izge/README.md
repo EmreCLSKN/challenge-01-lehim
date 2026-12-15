@@ -1,102 +1,71 @@
-<!--
-README şablonu. Köşeli parantezli alanları doldurun ve bu açıklamayı silin.
-README Türkçe yazılır (şartname md. 3: yarışmanın resmî dili Türkçedir).
+# İZGE · Ahırda sığır tespiti ve duruş sınıflandırması
 
-Aşağıdaki başlıklar, şartnamenin repoda belirtilmesini istediği bilgileri kapsar: kurulum ve çalıştırma adımları,
-başarım metriği ve gerekçesi, veri setinin niteliği, hızlandırıcıda ve CPU'da çalışan kısımlar, kullanılan üçüncü
-taraf model, veri seti ve kütüphanelerin lisansları. Jüri Heyeti'nin aradığı bilgiyi her repoda aynı yerde
-bulabilmesi için başlıkları silmeyin.
-
-Repoda ad soyad gibi kişiyi tanımlayabilecek bilgi bulunmamalıdır (şartname md. 8).
-
-Bu klasörü takimlar/<takim-adi>/ olarak kopyalayın. Klasör yapısı:
-  README.md          bu dosya
-  LICENSE            referans repodaki lisans; lisans türünü değiştirmeyin
-  degerlendir.sh     modeli test-seti/ ile çalıştırıp sonuc.json yazan betik (olcum/README.md)
-  kurulum.sh         isteğe bağlı: requirements.txt ve apt.txt dışındaki kurulum adımları (ör. model derleme)
-  src/               kart üzerinde çalışan uygulama ve çıkarım kodu
-  model/             model dosyaları (repo dışında barındırılacaksa HuggingFace/Kaggle bağlantıları indir.txt'de)
-  training/          eğitim, ince ayar ve dönüştürme betikleri
-  test-seti/         Jüri Heyeti'nin modeli test etmesi için gereken test verisi
-  requirements.txt   Python bağımlılıkları, sürümleriyle
-  apt.txt            varsa sistem paketleri, sürümleriyle
-  docs/              düzenek fotoğrafları, şemalar
--->
-
-# [Proje adı]
-
-[Bir cümlelik özet.]
+**İlk geliştirme taslağı** · A0’ın tek karedeki çıkarım yolu ve jüri için duruş değerlendirme kodu. Kaynaklar ve ağırlıksız testler çalıştırılabilir. Dağıtım izni doğrulanmış ağırlıklar, jüri test kümesi ve canlı demo henüz eksik. Resmî teslim hazır değil.
 
 ## Problem ve kullanım senaryosu
 
-[Çözülen problem ve uygulamanın bulut ya da bilgisayar yerine kart üzerinde (uçta) çalışmasının gerekçesi.]
+Ahır kamerasından gelen görüntüde sığırları buluyor, her hayvanın duruşunu ayakta veya yatıyor olarak sınıflandırıyoruz. Karanlıkta, uzakta ve kısmi örtüşmede kaçan hayvanlar iki aşamayı da etkileyebilir. Bu nedenle kırpım başarımını ve tam sistem gecikmesini ayrı raporluyoruz.
 
 ## Donanım düzeneği
 
-[Kullanılan kamera, mikrofon ya da sensör, model adı, bağlantı şekli (MIPI CSI, USB, I2C, kart üstü sensör vb.).]
-
-![Düzenek](docs/duzenek.jpg)
+Hedef T3 Gemstone O1 (AM67A), T3 Gemstone OS Minimal v2026.1 ve Edge AI 11.0. A0 CPU üzerinde yerel çalışır. Kamera akışı için hedef saniyede iki gözlemdir. [Gerçek kart ölçümünde](docs/README.md) sistem bu hedefe ulaşamadı. Bu taslaktaki komut tek görüntü alır.
 
 ## Kurulum ve çalıştırma
 
-Referans ortam: T3 Gemstone OS Minimal v2026.1 (Ubuntu 22.04) + t3-gem-o1-edgeai 11.0.
+O1 referans ortamında Python 3.10, NumPy, OpenCV ve ONNX Runtime sistem paketlerini kullanın. Model indirme veya ağ erişimi gerektirmeyen birim testlerini depo kökünden çalıştırın.
 
-Kurulum tamamlandıktan sonra uygulama internet bağlantısı olmadan çalışmalıdır.
-
-```bash
-# Kurulum (requirements.txt, apt.txt, varsa model dosyalarının indirilmesi ve kurulum.sh)
-[komutlar]
-
-# Uygulamayı çalıştırma
-[komut]
-
-# test-seti/ ile değerlendirme (repo kök dizininden; degerlendir.sh'ı çalıştırır)
-sudo python3 olcum/calistir.py --takim [takim-adi]
+```sh
+python3 -B -m unittest discover -s takimlar/izge/src/tests -v
+python3 -B takimlar/izge/src/a0.py --help
 ```
+
+Tam çıkarım için [üç modelin](model/README.md) izinli yerel kopyaları ve kullanma izniniz olan bir görüntü gerekir. `A0_MODELLER` dizini ve `KARE` dosyası hazır olduğunda aşağıdaki komut her hayvan için normalize köşe koordinatları, dedektör skoru ve duruş etiketini JSON olarak döndürür.
+
+```sh
+python3 -B takimlar/izge/src/a0.py --model-dir "$A0_MODELLER" "$KARE"
+```
+
+Jüri giriş noktası `degerlendir.sh`, [tanımlı test biçimi](test-seti/README.md) ve `model/durus.onnx` sağlandığında `sonuc.json` üretir. Güncel eksikleri görmek için `python3 olcum/kontrol.py --takim izge` çalıştırın.
 
 ## Model
 
-- **Mimari:** [ör. YOLOX-nano-lite, giriş boyutu 416×416]
-- **Model biçimi:** [ör. ONNX, TFLite]
-- **Model dosyaları:** [`model/` altında ya da HuggingFace/Kaggle bağlantısı]
-- **Görev türü:** [ör. nesne tespiti]
-- **Başarım metriği ve gerekçesi:** [ör. mAP@0.5; bu metriğin problem için neden uygun olduğu]
-- **Eğitim verisi:** [kaynağı, boyutu, içeriği, etiketleme biçimi, lisansı; kendi topladığınız veriyse nasıl toplandığı. Veri setini paylaşmak zorunlu değildir.]
-- **Test verisi:** [`test-seti/` klasöründeki verinin kaynağı, boyutu, biçimi ([Test Seti Biçimleri](https://docs.t3gemstone.org/tr/competitions/t3-gemstone-challenge/edge-ai/test-set-formats)) ve eğitim verisinden nasıl ayrıldığı]
-- **Eğitim süreci:** [ortam, süre, önemli ayarlar; betikler `training/` altında. Model eğitilmediyse ya da yalnızca ince ayar yapıldıysa belirtin.]
-- **Hızlandırıcıya derleme:** [kullanılan araç ve adımlar]
-- **Hızlandırıcıda / CPU'da çalışan kısım:** [hızlandırıcıda çalışan katmanlar ve CPU'da kalan katmanlar]
-- **Hazır model kullanıldıysa:** [kaynağı ve lisansı]
+```mermaid
+flowchart LR
+  K[BGR kare] --> Y[YOLOX-S 640×640]
+  K --> M[Merkez 384×192]
+  Y --> F[Kutu birleştirme]
+  M --> F
+  F --> P[Gri kırpım 80×80]
+  P --> C[Conv4]
+  C --> S[Ayakta veya yatıyor]
+```
+
+[Ön işleme ve eşikler](src/README.md) · [Eğitim yöntemi ve veri kaynağı](training/README.md)
 
 ## Sonuçlar
 
-[`olcum/calistir.py` ile `test-seti/` üzerinde elde edilen sonuçlar (`sonuc.json`).]
+Duruş için ana metrik iki sınıfın duyarlılıklarının aritmetik ortalaması olan dengeli doğruluk. Az görülen sınıftaki hatalar çoğunluk sınıfının arkasında kalmaz.
 
-| | Değer |
-|---|---|
-| [Başarım metriği] | |
-| FPS | |
-| Gecikme ortalama / p95 (ms) | |
+| Önceki açık veri deneyi | Kırpım | Dengeli doğruluk |
+|---|---:|---:|
+| Kutu en-boy oranı | 979 | %67,26 |
+| Conv4 ONNX CPU | 979 | %83,00 |
+| Conv4 ONNX CPU, sabit alt küme | 500 | %81,76 |
 
-[Varsa hızlandırıcılı ve yalnız CPU çalışmanın karşılaştırması: hız kazanımı, doğruluk farkı ve nedenleri.]
+Aynı 979 kırpımda fark +15,74 yüzde puan. Bunlar açık veri sonuçlarıdır. Kendi ahırımızdaki doğruluk, dedektörün kaçırdığı hayvanlar ve uçtan uca olay başarımı bu testle ölçülemez. O1 üzerinde CPU A0 akışında 500 ms içinde tamamlanan hedef sayısı sıfırdı.
 
 ## Demo videosu
 
-[YouTube bağlantısı (liste dışı ya da herkese açık); aynı bağlantı başvuru formunda da paylaşılır. 30–90 saniye uzunluğunda, kesintisiz ve kurgusuz canlı çalışma çekimi olmalıdır. Kart, düzenek ve modelin gerçek bir ortamda gerçek zamanlı çalışması anlaşılır biçimde gösterilmeli; test verisi olarak sunulan içeriğin modelin başarımında avantaj yaratmadığı gösterilmelidir. Anlatım ya da altyazı eklenebilir.]
+Bekliyor. O1, kamera ve canlı çıktı aynı kesintisiz 30–90 saniyelik çekimde gösterilecek. Video bağlantısı teslim öncesinde eklenecek.
 
 ## Bu yarışmadaki katkı
 
-[Proje önceki bir çalışmadan (TEKNOFEST vb.) türetildiyse: önceki çalışma neydi ve bu yarışma süresinde ne yapıldı (O1'e taşıma, hızlandırıcıya uyarlama, yeni model vb.). Yeni bir projeyse "Proje bu yarışma için geliştirilmiştir." yazın.]
+İZGE, genel dedektör ile sığıra özgü merkez ağını birleştiriyor. Çakışmalarda aynı hayvanın iki kez sayılmasını sınırlıyor. Kırpım geometrisini, model sürümlerini ve sınıf sırasını sabitleyerek duruş ölçümünü tekrar edilebilir tutuyor.
 
 ## Kullanılan yapay zekâ araçları
 
-[Geliştirmede kullanılan yapay zekâ asistanları ve ne için kullanıldıkları. Kullanılmadıysa "Kullanılmadı." yazın.]
+OpenAI Codex kod geliştirme, test, ölçüm analizi ve belgelemede kullanıldı. Otomatik etiketler bağımsız saha referansı olarak kabul edilmedi.
 
 ## Takım ve lisans
 
-- **Takım:** [takım adı]
-- **Takım Kaptanı:** [GitHub kullanıcı adı]
-- **Üyeler:** [GitHub kullanıcı adları]
-- **Danışman:** [var / yok; lise takımları için zorunludur]
-- **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
-- **Üçüncü taraf model, veri seti ve kütüphaneler:** [adı, kaynağı, lisansı]
+İZGE · [MIT](LICENSE). Veri ve modellerin kullanım koşulları ayrıdır. [Açık veri atfı](training/README.md) ve [model kaynakları](model/README.md) ilgili dizinlerde bulunur. NumPy BSD-3-Clause, OpenCV 4.5.4 ve ONNX Apache-2.0, ONNX Runtime MIT lisanslıdır. PyTorch eğitimde kullanıldı ve kendi BSD tarzı lisansına tabidir.
