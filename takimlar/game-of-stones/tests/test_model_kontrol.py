@@ -168,6 +168,25 @@ class SahteModelDenetimiTesti(unittest.TestCase):
         b = self.denetle(sira=("pet", "metal", "cam", "kagit-karton"))
         self.assertEqual(seviyeler(b, "sinif_sirasi"), [mk.HATA])
 
+    def oturum(self, **model_ayari):
+        import onnxruntime as ort
+
+        yol = self.kok / "hizli.onnx"
+        sahte_model_yaz(yol, **model_ayari)
+        return ort.InferenceSession(str(yol), providers=["CPUExecutionProvider"])
+
+    def test_hizli_denetim_uygun_modelde_hatasiz(self):
+        self.assertEqual(mk.cikis_kodu(mk.hizli_denetim(self.oturum(), 4)), 0)
+
+    def test_hizli_denetim_cikis_sayisi_uyusmazsa_hata(self):
+        b = mk.hizli_denetim(self.oturum(sira=("pet", "cam", "metal")), 4)
+        self.assertEqual(seviyeler(b, "cikti_boyutu"), [mk.HATA])
+
+    def test_hizli_denetim_giris_uyumsuzsa_calistirmaz(self):
+        b = mk.hizli_denetim(self.oturum(boyut=256), 4)
+        self.assertEqual([x.kontrol for x in b], ["giris_boyutu"])
+        self.assertEqual(b[0].seviye, mk.HATA)
+
     def test_model_yoksa_tek_hata(self):
         b = mk.denetle(self.kok / "yok.onnx", self.kok / "siniflar.txt", self.kok / "esik.json",
                        self.kok, artifacts=self.kok / "artifacts-yok")

@@ -12,11 +12,64 @@ import unittest
 import urllib.request
 from pathlib import Path
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import canli  # noqa: E402
 from canli import Yayin, sunucu_olustur  # noqa: E402
 
 JPEG = b"\xff\xd8sahte-jpeg\xff\xd9"
+
+
+class KareYardimcilariTesti(unittest.TestCase):
+    """canli.py'nin OpenCV gerektirmeyen kare yardımcıları (BGR kamera karesi)."""
+
+    def setUp(self):
+        rng = np.random.default_rng(1)
+        self.bgr = rng.integers(0, 256, (120, 160, 3), dtype=np.uint8)
+
+    def test_model_girdisi_kirpilmis_rgb_bolgedir(self):
+        import onisleme
+
+        kutu = (0.25, 0.5, 0.75, 1.0)
+        beklenen = onisleme.dizi_hazirla(np.ascontiguousarray(self.bgr[60:120, 40:120, ::-1]))
+        np.testing.assert_array_equal(canli.model_girdisi(self.bgr, kutu, kirpma=True), beklenen)
+
+    def test_tam_kare_modunda_kutu_yok_sayilir(self):
+        import onisleme
+
+        beklenen = onisleme.dizi_hazirla(np.ascontiguousarray(self.bgr[..., ::-1]))
+        np.testing.assert_array_equal(canli.model_girdisi(self.bgr, (0.25, 0.5, 0.75, 1.0), kirpma=False), beklenen)
+
+    def test_kutu_ciz_yalniz_cerceveyi_boyar(self):
+        kare = np.zeros((120, 160, 3), dtype=np.uint8)
+        canli.kutu_ciz(kare, (0.25, 0.25, 0.75, 0.75), renk=(0, 200, 255), kalinlik=2)
+        self.assertEqual(tuple(kare[30, 80]), (0, 200, 255))   # üst kenar
+        self.assertEqual(tuple(kare[89, 80]), (0, 200, 255))   # alt kenar
+        self.assertEqual(tuple(kare[60, 40]), (0, 200, 255))   # sol kenar
+        self.assertEqual(tuple(kare[60, 80]), (0, 0, 0))       # iç kısım boyanmaz
+        self.assertEqual(tuple(kare[10, 10]), (0, 0, 0))       # dış kısım boyanmaz
+
+    def test_uyumsuz_model_baslangicta_reddedilir(self):
+        class SahteGirdi:
+            name, shape, type = "x", [1, 3, 256, 256], "tensor(float)"
+
+        class SahteOturum:
+            def get_inputs(self):
+                return [SahteGirdi()]
+
+        import contextlib
+        import io
+
+        hata_akisi = io.StringIO()
+        with contextlib.redirect_stderr(hata_akisi):
+            self.assertFalse(canli.model_uygun_mu(SahteOturum(), 4, "model.onnx"))
+        self.assertIn("giris_boyutu", hata_akisi.getvalue())
+
+    def test_kutu_yoksa_kare_degismez(self):
+        kare = self.bgr.copy()
+        canli.kutu_ciz(kare, None)
+        np.testing.assert_array_equal(kare, self.bgr)
 
 
 class WebSunucusuTesti(unittest.TestCase):

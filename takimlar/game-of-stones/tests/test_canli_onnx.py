@@ -24,7 +24,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import karar  # noqa: E402
 import onisleme  # noqa: E402
-from canli_mantik import CanliKarar, KareKapisi, Oylama  # noqa: E402
+from canli_mantik import CanliKarar, KareKapisi, Oylama, kirp  # noqa: E402
 
 ONNX_VAR = all(importlib.util.find_spec(ad) for ad in ("onnx", "onnxruntime"))
 SINIFLAR = ["pet", "cam", "metal", "kagit-karton"]
@@ -88,8 +88,8 @@ class SahteOnnxUctanUcaTesti(unittest.TestCase):
         ck = CanliKarar(SINIFLAR, {"T": 1.0, "esik": esik}, kapi, Oylama(5))
         durumlar = []
         for rgb in kareler:
-            durumlar.append(ck.isle(rgb, lambda r=rgb: self.oturum.run(
-                None, {self.girdi: onisleme.dizi_hazirla(r)})[0]))
+            durumlar.append(ck.isle(rgb, lambda kutu, r=rgb: self.oturum.run(
+                None, {self.girdi: onisleme.dizi_hazirla(kirp(r, kutu))})[0]))
         return durumlar
 
     def test_cpu_saglayicisi_acilir(self):

@@ -14,7 +14,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import karar  # noqa: E402
-from canli_mantik import CanliKarar, KareKapisi, Oylama  # noqa: E402
+from canli_mantik import CanliKarar, KareKapisi, Oylama, kirp  # noqa: E402
 
 SINIFLAR = ["pet", "cam", "metal", "kagit-karton"]
 BOS = np.full((120, 160), 40.0, dtype=np.float32)  # boş ışık kutusu: koyu, düz zemin
@@ -39,8 +39,10 @@ class SayanModel:
     def __init__(self, *cikislar: np.ndarray):
         self.cikislar = list(cikislar)
         self.cagri = 0
+        self.kutular = []
 
-    def __call__(self) -> np.ndarray:
+    def __call__(self, kutu=None) -> np.ndarray:
+        self.kutular.append(kutu)
         cikis = self.cikislar[min(self.cagri, len(self.cikislar) - 1)]
         self.cagri += 1
         return cikis
@@ -50,6 +52,75 @@ def yeni_karar(esik=None, sabit_kare=3, pencere=5, T=1.0) -> CanliKarar:
     kapi = KareKapisi(sabit_kare=sabit_kare)
     kapi.referans_al(BOS)
     return CanliKarar(SINIFLAR, {"T": T, "esik": esik}, kapi, Oylama(pencere))
+
+
+class NesneKutusuTesti(unittest.TestCase):
+    # nesneli(): 120x160 karede satır 30-89, sütun 50-109 (60x60 piksel).
+    def kapi(self) -> KareKapisi:
+        k = KareKapisi(sabit_kare=3)
+        k.referans_al(BOS)
+        return k
+
+    def test_kutu_nesneyi_payla_kapsar(self):
+        k = self.kapi()
+        k.guncelle(nesneli())
+        x0, y0, x1, y1 = k.nesne_kutusu(pay=0.1)
+        # Nesne tamamen içeride; her yana nesne boyunun ~%10'u (6 piksel) kadar pay.
+        self.assertAlmostEqual(x0, 44 / 160, delta=1.5 / 160)
+        self.assertAlmostEqual(y0, 24 / 120, delta=1.5 / 120)
+        self.assertAlmostEqual(x1, 116 / 160, delta=1.5 / 160)
+        self.assertAlmostEqual(y1, 96 / 120, delta=1.5 / 120)
+
+    def test_bos_kutuda_kutu_yok(self):
+        k = self.kapi()
+        k.guncelle(BOS)
+        self.assertIsNone(k.nesne_kutusu())
+
+    def test_referans_yokken_kutu_yok(self):
+        self.assertIsNone(KareKapisi().nesne_kutusu())
+
+    def test_daginik_gurultu_pikselleri_kutuyu_buyutmez(self):
+        k = self.kapi()
+        kare = nesneli()
+        for y, x in ((0, 0), (0, 159), (119, 0), (119, 159), (5, 80), (115, 80)):
+            kare[y, x] = 255  # köşelerde tek tük parlayan piksel
+        k.guncelle(kare)
+        x0, y0, x1, y1 = k.nesne_kutusu(pay=0.1)
+        self.assertGreater(x0, 30 / 160)
+        self.assertGreater(y0, 15 / 120)
+        self.assertLess(x1, 130 / 160)
+        self.assertLess(y1, 105 / 120)
+
+    def test_kutu_cerceve_disina_tasmaz(self):
+        k = self.kapi()
+        kare = BOS.copy()
+        kare[0:50, 0:70] = 200  # sol üst köşeye dayalı nesne
+        k.guncelle(kare)
+        kutu = k.nesne_kutusu(pay=0.3)
+        self.assertEqual(kutu[:2], (0.0, 0.0))
+        self.assertTrue(all(0.0 <= v <= 1.0 for v in kutu))
+
+
+class KirpTesti(unittest.TestCase):
+    def setUp(self):
+        self.kare = np.arange(480 * 640 * 3, dtype=np.uint32).reshape(480, 640, 3)
+
+    def test_normalize_kutuyu_piksele_cevirir(self):
+        parca = kirp(self.kare, (0.25, 0.25, 0.5, 0.75))
+        self.assertEqual(parca.shape, (240, 160, 3))
+        np.testing.assert_array_equal(parca, self.kare[120:360, 160:320])
+
+    def test_kutu_yoksa_tum_kare(self):
+        self.assertIs(kirp(self.kare, None), self.kare)
+
+    def test_cok_kucuk_kutu_en_kucuk_boyuta_buyur(self):
+        parca = kirp(self.kare, (0.5, 0.5, 0.501, 0.501), en_kucuk=32)
+        self.assertEqual(parca.shape[:2], (32, 32))
+
+    def test_kenardaki_kucuk_kutu_kare_icinde_kalir(self):
+        parca = kirp(self.kare, (0.999, 0.999, 1.0, 1.0), en_kucuk=32)
+        self.assertEqual(parca.shape[:2], (32, 32))
+        np.testing.assert_array_equal(parca, self.kare[448:480, 608:640])
 
 
 class KareKapisiTesti(unittest.TestCase):
@@ -165,6 +236,14 @@ class CanliKararTesti(unittest.TestCase):
         self.assertEqual(durum["karar"], karar.KARAR_DOA)
         self.assertEqual(durum["anlik_sinif"], "pet")
         self.assertGreater(model.cagri, 0)
+
+    def test_modele_nesne_kutusu_iletilir_ve_durumda_gorunur(self):
+        ck, model = yeni_karar(sabit_kare=3), SayanModel(logit("pet"))
+        for _ in range(6):
+            durum = ck.isle(nesneli(), model)
+        self.assertIsNotNone(durum["kutu"])
+        self.assertEqual(model.kutular[-1], durum["kutu"])
+        self.assertIsNone(ck.isle(BOS, model)["kutu"])
 
     def test_nesne_hareket_ederken_model_calismaz(self):
         ck, model = yeni_karar(), SayanModel(logit("pet"))

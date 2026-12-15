@@ -9,9 +9,13 @@ Kamera ve OpenCV'den bağımsızdır (yalnızca numpy); bu yüzden kartsız test
      kalmadıkça (el kadrajdayken, nesne oynarken) çıkarım yapılmaz ve oylama sıfırlanır.
   3. Nesne sabitken her karede çıkarım yapılır; son `pencere` kararın çoğunluğu
      gösterilir. Böylece karar titremez ve eski nesnenin oyları yenisine karışmaz.
+  4. Model tüm kareyi değil, referansa göre değişen piksellerden çıkarılan nesne kutusunu
+     (`nesne_kutusu`, `kirp`) görür. Model sıkı kırpılmış nesne fotoğraflarıyla eğitildi;
+     nesne karenin küçük bir kısmını kaplarken tüm kare verilirse doğruluk çok düşer.
 """
 from __future__ import annotations
 
+import math
 import time
 from collections import Counter, deque
 from typing import Callable
@@ -49,11 +53,40 @@ class KareKapisi:
         self.onceki: np.ndarray | None = None
         self.sabit_sayac = 0
 
-    def degisen_oran(self, a: np.ndarray, b: np.ndarray) -> float:
+    def degisim_maskesi(self, a: np.ndarray, b: np.ndarray) -> np.ndarray:
         fark = np.abs(a - b)
         if fark.ndim == 3:  # renkli kare: herhangi bir kanalı değişen piksel değişmiş sayılır
             fark = fark.max(axis=-1)
-        return float(np.mean(fark > self.piksel_esigi))
+        return fark > self.piksel_esigi
+
+    def degisen_oran(self, a: np.ndarray, b: np.ndarray) -> float:
+        return float(np.mean(self.degisim_maskesi(a, b)))
+
+    def nesne_kutusu(self, pay: float = 0.1, kirpma_yuzdesi: float = 0.5):
+        """Son karede referansa göre değişen piksellerin kutusu: (x0, y0, x1, y1), 0-1 aralığında.
+
+        Her eksende değişen piksellerin en dıştaki `kirpma_yuzdesi`'lik dilimi atılır (tek tük
+        parlayan gürültü pikseli kutuyu büyütmesin), sonra her yana kutu boyunun `pay` katı eklenir.
+        Kutu boşsa ya da referans yoksa None döner.
+        """
+        if self.referans is None or self.onceki is None:
+            return None
+        maske = self.degisim_maskesi(self.onceki, self.referans)
+        if maske.mean() <= self.nesne_orani:
+            return None
+        ys, xs = np.nonzero(maske)
+        h, w = maske.shape
+        sonuc = []
+        for koord, boy in ((xs, w), (ys, h)):
+            # np.percentile(method=...) numpy>=1.22 ister; kartın numpy'si eski olabilir.
+            sirali = np.sort(koord)
+            son = len(sirali) - 1
+            alt = float(sirali[math.floor(son * kirpma_yuzdesi / 100)])
+            ust = float(sirali[math.ceil(son * (100 - kirpma_yuzdesi) / 100)]) + 1.0
+            ek = (ust - alt) * pay
+            sonuc.append((max(0.0, (alt - ek) / boy), min(1.0, (ust + ek) / boy)))
+        (x0, x1), (y0, y1) = sonuc
+        return (x0, y0, x1, y1)
 
     def referans_al(self, kare: np.ndarray) -> None:
         self.referans = np.asarray(kare, dtype=np.float32).copy()
@@ -72,6 +105,30 @@ class KareKapisi:
         else:
             self.sabit_sayac += 1
         return SABIT if self.sabit_sayac >= self.sabit_kare else HAREKETLI
+
+
+def _aralik(alt: float, ust: float, boy: int, en_kucuk: int) -> tuple[int, int]:
+    a, b = max(0, math.floor(alt * boy)), min(boy, math.ceil(ust * boy))
+    m = min(en_kucuk, boy)
+    if b - a < m:  # çok küçük kutu: merkezi koruyarak büyüt, çerçeve içinde tut
+        a = min(max(0, round((a + b - m) / 2)), boy - m)
+        b = a + m
+    return a, b
+
+
+def kutu_pikselleri(kutu, h: int, w: int, en_kucuk: int = 32) -> tuple[int, int, int, int]:
+    """Normalize (x0, y0, x1, y1) kutusunu h x w karede piksel aralığına çevirir (x1, y1 hariç)."""
+    x0, x1 = _aralik(kutu[0], kutu[2], w, en_kucuk)
+    y0, y1 = _aralik(kutu[1], kutu[3], h, en_kucuk)
+    return x0, y0, x1, y1
+
+
+def kirp(kare: np.ndarray, kutu, en_kucuk: int = 32) -> np.ndarray:
+    """Tam çözünürlüklü kareden normalize (x0, y0, x1, y1) kutusunu keser; kutu None ise kareyi döndürür."""
+    if kutu is None:
+        return kare
+    x0, y0, x1, y1 = kutu_pikselleri(kutu, kare.shape[0], kare.shape[1], en_kucuk)
+    return kare[y0:y1, x0:x1]
 
 
 class Oylama:
@@ -101,18 +158,24 @@ class CanliKarar:
         self.oylama = oylama
         self.kesin: str | None = None
 
-    def isle(self, kare: np.ndarray, model_cagir: Callable[[], np.ndarray]) -> dict:
-        """`model_cagir` yalnızca nesne sabitken çağrılır ve ham logitleri döndürür."""
+    def isle(self, kare: np.ndarray, model_cagir: Callable[[tuple | None], np.ndarray]) -> dict:
+        """`model_cagir(kutu)` yalnızca nesne sabitken çağrılır ve ham logitleri döndürür.
+
+        `kutu`, nesnenin normalize kutusudur (`KareKapisi.nesne_kutusu`); model yalnızca bu
+        bölgeyi görmelidir (`kirp`).
+        """
         durum = {"durum": self.kapi.guncelle(kare), "karar": None, "anlik_sinif": None,
                  "anlik_karar": None, "enerji": None, "guven": None, "cikarim_yapildi": False,
-                 "cikarim_ms": None}
+                 "cikarim_ms": None, "kutu": None}
         if durum["durum"] != SABIT:
             self.oylama.sifirla()
             self.kesin = None
             return durum
 
+        kutu = self.kapi.nesne_kutusu()
+        durum["kutu"] = kutu
         t0 = time.perf_counter()
-        logit = np.asarray(model_cagir(), dtype=np.float64).reshape(-1)
+        logit = np.asarray(model_cagir(kutu), dtype=np.float64).reshape(-1)
         durum["cikarim_ms"] = (time.perf_counter() - t0) * 1000.0
         if logit.size != len(self.siniflar):
             raise ValueError(f"model çıktısı {logit.size} değer veriyor, siniflar.txt'de "
