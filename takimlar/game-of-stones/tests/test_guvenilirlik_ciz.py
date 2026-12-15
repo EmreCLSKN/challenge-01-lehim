@@ -8,8 +8,10 @@ from __future__ import annotations
 import json
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from PIL import Image
 
@@ -82,6 +84,16 @@ class GuvenilirlikCizTesti(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ValueError):
                 gc.guvenilirlik_grafigi_ciz({"gorev": "G-27"}, Path(tmp) / "bos.png")
+
+    def test_pillow_9_resampling_olmadan_cizer(self) -> None:
+        # Ubuntu 22.04 sistem Pillow 9.0.1'de Image.Resampling (9.1+) bulunmaz.
+        sahte_image = types.SimpleNamespace(new=Image.new)
+        self.assertEqual(gc._LANCZOS, getattr(Image, "Resampling", Image).LANCZOS)
+        with tempfile.TemporaryDirectory() as tmp:
+            cikti = Path(tmp) / "pillow9.png"
+            with mock.patch.object(gc, "Image", sahte_image):
+                gc.guvenilirlik_grafigi_ciz(_ornek_rapor(), cikti)
+            self.assertTrue(cikti.is_file())
 
 
 if __name__ == "__main__":
