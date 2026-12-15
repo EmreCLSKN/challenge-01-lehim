@@ -358,6 +358,40 @@ def _dosya_yaz(yol: Path | None, icerik: str) -> None:
     yol.write_text(icerik, encoding="utf-8")
 
 
+def _opsiyonel_yol(yol: Path | None, kok: Path) -> Path | None:
+    return guvenli_yol_coz(yol, kok) if yol is not None else None
+
+
+def _bolme_filtreleri_hazirla(
+    bolme_yolu: Path | None,
+    yalnizca_val: bool,
+    val_logit_yolu: Path | None,
+) -> tuple[set[str] | None, set[str] | None]:
+    if val_logit_yolu is not None and not yalnizca_val:
+        raise ValueError("K-12 koruması: --val-logit-cikti yalnızca --yalnizca-val ile kullanılabilir")
+    if yalnizca_val and bolme_yolu is None:
+        raise ValueError("--yalnizca-val için --bolme-raporu zorunludur")
+    if bolme_yolu is None:
+        return None, None
+    okunan_val, test_idler = bolme_kimlikleri_oku(bolme_yolu)
+    return (okunan_val if yalnizca_val else None), test_idler
+
+
+def _val_logit_yaz_gerekirse(
+    val_logit_yolu: Path | None,
+    logit_cpu: np.ndarray,
+    logit_tidl: np.ndarray | None,
+    gercek: np.ndarray,
+    siniflar: list[str],
+    nesne_idler: list[str],
+) -> None:
+    if val_logit_yolu is None:
+        return
+    hedef_logit = logit_tidl if logit_tidl is not None else logit_cpu
+    kaynak_saglayici = "TIDLExecutionProvider" if logit_tidl is not None else "CPUExecutionProvider"
+    val_logit_kaydet(val_logit_yolu, hedef_logit, gercek, siniflar, nesne_idler, saglayici=kaynak_saglayici)
+
+
 def main(argv: list[str] | None = None) -> int:
     a = _arguman_ayristirici().parse_args(argv)
     kok = Path.cwd()
@@ -365,23 +399,12 @@ def main(argv: list[str] | None = None) -> int:
     siniflar_yolu = guvenli_yol_coz(a.siniflar, kok)
     model_yolu = guvenli_yol_coz(a.model, kok)
     artifacts_dizini = guvenli_yol_coz(a.artifacts, kok)
-    bolme_yolu = guvenli_yol_coz(a.bolme_raporu, kok) if a.bolme_raporu else None
-    val_logit_yolu = guvenli_yol_coz(a.val_logit_cikti, kok) if a.val_logit_cikti else None
-    rapor_yolu = guvenli_yol_coz(a.rapor, kok) if a.rapor else None
-    md_yolu = guvenli_yol_coz(a.markdown_cikti, kok) if a.markdown_cikti else None
+    bolme_yolu = _opsiyonel_yol(a.bolme_raporu, kok)
+    val_logit_yolu = _opsiyonel_yol(a.val_logit_cikti, kok)
+    rapor_yolu = _opsiyonel_yol(a.rapor, kok)
+    md_yolu = _opsiyonel_yol(a.markdown_cikti, kok)
 
-    if val_logit_yolu is not None and not a.yalnizca_val:
-        raise ValueError("K-12 koruması: --val-logit-cikti yalnızca --yalnizca-val ile kullanılabilir")
-    if a.yalnizca_val and bolme_yolu is None:
-        raise ValueError("--yalnizca-val için --bolme-raporu zorunludur")
-
-    val_idler: set[str] | None = None
-    test_idler: set[str] | None = None
-    if bolme_yolu is not None:
-        okunan_val, test_idler = bolme_kimlikleri_oku(bolme_yolu)
-        if a.yalnizca_val:
-            val_idler = okunan_val
-
+    val_idler, test_idler = _bolme_filtreleri_hazirla(bolme_yolu, a.yalnizca_val, val_logit_yolu)
     siniflar = siniflari_oku(siniflar_yolu)
     ornekler = ornekleri_topla(dizinler, siniflar, val_idler=val_idler, test_idler=test_idler)
     gercek = np.asarray([idx for _, idx, _ in ornekler], dtype=int)
@@ -393,16 +416,12 @@ def main(argv: list[str] | None = None) -> int:
         raise RuntimeError(f"TIDLExecutionProvider bulunamadı (mevcut: {ortam['saglayicilar']})")
 
     logit_cpu, sure_cpu = oturum_cikarim(model_yolu, "CPUExecutionProvider", artifacts_dizini, ornekler, a.isinma)
-    logit_tidl, sure_tidl = (None, None)
-    if tidl_var:
-        logit_tidl, sure_tidl = oturum_cikarim(
-            model_yolu, "TIDLExecutionProvider", artifacts_dizini, ornekler, a.isinma
-        )
-
-    if val_logit_yolu is not None:
-        hedef_logit = logit_tidl if logit_tidl is not None else logit_cpu
-        kaynak_saglayici = "TIDLExecutionProvider" if logit_tidl is not None else "CPUExecutionProvider"
-        val_logit_kaydet(val_logit_yolu, hedef_logit, gercek, siniflar, nesne_idler, saglayici=kaynak_saglayici)
+    logit_tidl, sure_tidl = (
+        oturum_cikarim(model_yolu, "TIDLExecutionProvider", artifacts_dizini, ornekler, a.isinma)
+        if tidl_var
+        else (None, None)
+    )
+    _val_logit_yaz_gerekirse(val_logit_yolu, logit_cpu, logit_tidl, gercek, siniflar, nesne_idler)
 
     ozet = metrik_ozetle(gercek, logit_cpu, sure_cpu, logit_tidl, sure_tidl, siniflar)
     ozet["ortam"] = ortam
