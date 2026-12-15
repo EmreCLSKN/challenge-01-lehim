@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+# NOT (ileride iyileştirilebilir): aşağıdaki numpy içe aktarımı kullanılmıyor, kaldırılabilir.
 import numpy as np
 from PIL import Image
 
