@@ -1,16 +1,16 @@
-"""Kırpılmış hayvanda ikili duruş alt görevi ve çevrimdışı çıkarım."""
+"""Binary posture classification and offline evaluation."""
 
 import time
 
 import cv2
 import numpy as np
-from yama import CLASSES, SIZE, tensor
+from preprocessing import CLASSES, SIZE, tensor
 
 
 POSTURE = "9bb8fa83323036ec510107ee9874a69d0aa191cde109c111e1db42f1ed5dda37"
 
 
-class Durus:
+class Posture:
     def __init__(self, model, artifacts=None):
         import onnxruntime as ort
 
@@ -22,22 +22,22 @@ class Durus:
                 str(model), opts, providers=["CPUExecutionProvider"]
             )
         else:
-            from ti_uyum import Profil, session
+            from tidl_runtime import Profile, session
 
             self.session = session(ort, opts, model, artifacts)
-            self.profile = Profil()
+            self.profile = Profile()
         self.providers = self.session.get_providers()
         if self.session.get_inputs()[0].shape != [1, 1, SIZE, SIZE] or self.session.get_outputs()[
             0
         ].shape != [1, len(CLASSES)]:
-            raise ValueError("Beklenmeyen ONNX imzası")
+            raise ValueError("Unexpected ONNX signature")
 
     def predict(self, gray):
         z = self.session.run(["logits"], {"gray": tensor([gray])})[0][0]
         if self.profile is not None:
             self.profile.read(self.session)
         if not np.all(np.isfinite(z)):
-            raise ValueError("Geçersiz logits")
+            raise ValueError("Invalid logits")
         exp = np.exp(z - np.max(z))
         return exp / exp.sum()
 
@@ -45,20 +45,20 @@ class Durus:
 def evaluate(folder, model, artifacts=None):
     labels = tuple((folder / "siniflar.txt").read_text().strip().splitlines())
     if labels != CLASSES:
-        raise ValueError("Sınıf sırası hatalı")
-    runtime = Durus(model, artifacts)
+        raise ValueError("Unexpected class order")
+    runtime = Posture(model, artifacts)
     truth, pred, latency = [], [], []
     cv2.setNumThreads(1)
     start = time.perf_counter()
     for c, name in enumerate(labels):
         files = sorted((folder / "goruntuler" / name).glob("*.png"))
         if not files:
-            raise ValueError("Sınıf veya test resmi eksik")
+            raise ValueError("Missing class or test image")
         for f in files:
             tic = time.perf_counter_ns()
             img = cv2.imread(str(f), cv2.IMREAD_GRAYSCALE)
             if img is None or img.shape != (SIZE, SIZE):
-                raise ValueError("Geri okunamayan veya yanlış boyutlu örnek")
+                raise ValueError("Unreadable sample or invalid dimensions")
             p = runtime.predict(img)
             truth.append(c)
             pred.append(int(p.argmax()))

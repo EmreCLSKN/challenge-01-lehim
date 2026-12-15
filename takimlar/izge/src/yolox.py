@@ -1,4 +1,4 @@
-"""TI YOLOX-S 8220 · COCO 19, gömülü giriş dönüşümü ve CPU oturumu."""
+"""TI YOLOX-S 8220 CPU inference for COCO class 19."""
 
 from hashlib import sha256
 
@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 
-from merkez import iou
+from center_detector import iou
 
 EMBEDDED = "d7c93e93bc5f3849cf0c5ac6dd6181355072110919a194e5ac063c8d419d69ee"
 
@@ -34,7 +34,7 @@ def decode(raw, a, b, cow, score, *, dynamic=False):
         or not np.isfinite(det).all()
         or not np.isfinite(lab).all()
     ):
-        raise RuntimeError("Model çıkış sözleşmesi değişti")
+        raise RuntimeError("Unexpected output signature")
     valid = det[(lab == cow) & (det[:, 4] >= score)]
     if not len(valid):
         return []
@@ -44,7 +44,7 @@ def decode(raw, a, b, cow, score, *, dynamic=False):
 
 
 def suppress(boxes):
-    """Tek sınıfta, ONNX NMS düğümündeki 0,65 IoU sınırını uygula."""
+    """Match the single-class ONNX NMS threshold of 0.65 IoU."""
     keep = []
     for box in sorted(boxes, key=lambda b: -b[4]):
         if all(iou(box[:4], other[:4]) <= 0.65 for other in keep):
@@ -56,7 +56,7 @@ class Yolo:
     def __init__(self, model, threads=3):
         self.digest = digest(model)
         if self.digest != EMBEDDED:
-            raise ValueError("Karttaki YOLOX-S modeliyle eşleşmeyen kaynak")
+            raise ValueError("Unexpected YOLOX-S weights")
         so = ort.SessionOptions()
         so.inter_op_num_threads = 1
         so.intra_op_num_threads = threads
@@ -64,11 +64,11 @@ class Yolo:
         (v,) = self.session.get_inputs()
         self.name = v.name
         if v.type != "tensor(uint8)" or v.shape != [1, 3, 640, 640]:
-            raise ValueError("Gömülü girdi sözleşmesi")
+            raise ValueError("Unexpected embedded input signature")
         self.session.disable_fallback()
 
     def detect(self, img):
         x, a, b = prepare(img, 640)
         raw = self.session.run(["dets", "labels"], {self.name: x})
-        # ORT'nin standart NMS çıktısı değişken uzunlukta, TIDL ise 200 satır döndürür.
+        # ORT returns variable-length NMS output. TIDL returns 200 rows.
         return decode(raw, a, b, 19, 0.40, dynamic=True)

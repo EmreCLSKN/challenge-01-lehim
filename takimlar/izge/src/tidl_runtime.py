@@ -1,4 +1,4 @@
-"""İzge için derleme kimliği ve çalışırken değişen TI alt grafik zamanları."""
+"""Verify TI artifacts and profile subgraph execution."""
 
 import hashlib
 import json
@@ -13,12 +13,12 @@ def verify(model, root):
     model, root = Path(model), Path(root)
     manifest = root / "izge.json"
     if not manifest.is_file() or manifest.is_symlink():
-        raise ValueError("İzge derleme özeti gerekli")
+        raise ValueError("Missing IZGE build manifest")
     data = json.loads(manifest.read_text())
     if data.get("onnx_sha256") != fingerprint(model) or not data.get("compiled"):
-        raise ValueError("Derleme farklı modele ait veya tamamlanmamış")
+        raise ValueError("Incomplete build or mismatched model")
     if data.get("soc") != "am67a" or data.get("tensor_bits") != 8:
-        raise ValueError("AM67A INT8 derlemesi bekleniyor")
+        raise ValueError("Expected AM67A INT8 artifacts")
     actual = {}
     for f in sorted(root.rglob("*.bin")):
         if (
@@ -27,17 +27,17 @@ def verify(model, root):
             or not f.stat().st_size
             or not f.resolve().is_relative_to(root.resolve())
         ):
-            raise ValueError("Geçersiz alt grafik dosyası")
+            raise ValueError("Invalid subgraph file")
         actual[f.relative_to(root).as_posix()] = fingerprint(f)
     if not actual or actual != data.get("binaries"):
-        raise ValueError("TIDL ikili özetleri uyuşmuyor")
+        raise ValueError("TIDL binary digest mismatch")
     return data
 
 
 def session(ort, options, model, root):
     ep = "TIDLExecutionProvider"
     if ep not in ort.get_available_providers():
-        raise RuntimeError("TIDL sağlayıcısı yok")
+        raise RuntimeError("TIDL provider unavailable")
     verify(model, root)
     args = dict(tidl_tools_path="/usr", artifacts_folder=str(Path(root).resolve()), debug_level=0)
     runtime = ort.InferenceSession(
@@ -48,11 +48,11 @@ def session(ort, options, model, root):
     )
     runtime.disable_fallback()
     if runtime.get_providers()[0] != ep or not hasattr(runtime, "get_TI_benchmark_data"):
-        raise RuntimeError("TIDL sağlayıcısı veya zaman kaydı yok")
+        raise RuntimeError("Missing TIDL provider or timing data")
     return runtime
 
 
-class Profil:
+class Profile:
     def __init__(self):
         self.last = None
         self.calls = 0
@@ -72,7 +72,7 @@ class Profil:
                 )
             )
         ):
-            raise RuntimeError("Yeni TI alt grafik yürütmesi doğrulanamadı")
+            raise RuntimeError("No fresh TI subgraph execution detected")
         self.last = stamps
         self.calls += 1
         return sum(durations) / 1e6

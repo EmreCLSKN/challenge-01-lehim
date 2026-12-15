@@ -1,4 +1,4 @@
-"""Kamera, veri dosyası ve ağ gerektirmeyen A0 sözleşme testleri."""
+"""Offline A0 contract tests."""
 
 from pathlib import Path
 import sys
@@ -8,8 +8,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from a0 import combine  # noqa: E402
-from durus import scores  # noqa: E402
-from yama import CLASSES, patch, tensor  # noqa: E402
+from posture import scores  # noqa: E402
+from preprocessing import CLASSES, patch, tensor  # noqa: E402
 from yolox import decode, prepare  # noqa: E402
 
 
@@ -20,7 +20,7 @@ class Baseline(unittest.TestCase):
         from tempfile import TemporaryDirectory
         from unittest.mock import patch as mock_patch
 
-        import degerlendir
+        import evaluate
 
         with TemporaryDirectory() as tmp:
             model = Path(tmp) / "durus.onnx"
@@ -28,9 +28,9 @@ class Baseline(unittest.TestCase):
             out = Path(tmp) / "output"
             args = ["jury", "--test-seti", tmp, "--model", str(model), "--cikti", str(out)]
             errors = StringIO()
-            with mock_patch.object(sys, "argv", args), mock_patch.object(degerlendir, "evaluate") as run:
+            with mock_patch.object(sys, "argv", args), mock_patch.object(evaluate, "evaluate") as run:
                 with redirect_stderr(errors), self.assertRaises(SystemExit) as exc:
-                    degerlendir.main()
+                    evaluate.main()
                 self.assertEqual(exc.exception.code, 2)
                 self.assertIn("SHA-256 mismatch", errors.getvalue())
                 run.assert_not_called()

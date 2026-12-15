@@ -1,1 +1,1 @@
-# Referans sistem paketleri yeterli. Ek APT paketi gerekmez.
+# No additional APT packages required.

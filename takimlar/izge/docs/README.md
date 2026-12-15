@@ -1,16 +1,12 @@
-# O1 üzerinde A0 ölçümü
+# O1 CPU performance
 
-15 Aralık 2026 tarihinde AM67A üzerinde alınmış CPU ölçümü. HEVC kaynak 2560×1440 ve 25 kare/sn. Açık prova klibinin 525 karesinden 2 Hz sıklıkla 42 hedef belirlendi. 12 farklı görüntü bulundu. Tekrarlar bağımsız doğruluk örnekleri sayılmadı.
+G5 replay, 42 scheduled targets with 12 distinct inputs. Acquisition through event logic, including inference. Measurements are from the existing pipeline.
 
-İlk üç ısınma çağrısı hariç tutuldu. Aynı sıradaki 42 kare, gecikme olsa da atlanmadan işlendi. YOLOX-S ve HEVC için iş parçacığı sayıları birlikte değişti. Bu yüzden fark yalnızca bir aşamaya atfedilemez.
-
-| A0, YOLOX / HEVC iş parçacığı | P50 (ms) | P95 (ms) | P99 (ms) | Etkin kare/sn | ≤500 ms |
+| Detector / decoder threads | P50 ms | P95 ms | P99 ms | FPS | Within 500 ms |
 |---|---:|---:|---:|---:|---:|
-| 3 / 2 | 3.601,29 | 3.644,07 | 3.858,37 | 0,277 | 0/42 |
-| 4 / 4 | 2.821,02 | 2.860,87 | 3.230,85 | 0,352 | 0/42 |
+| 3 / 2 | 3601.29 | 3644.07 | 3858.37 | 0.277 | 0/42 |
+| 4 / 4 | 2821.02 | 2860.87 | 3230.85 | 0.352 | 0/42 |
 
-P95 783,20 ms azaldı. 500 ms hedefi yine aşıldı. 4 / 4 düzeninde yalnız YOLOX-S çıkarımının P50 süresi 2.398,12 ms. Üç modelin toplam çıkarım P50 süresi 2.516,10 ms. Uçtan uca ölçüm kare edinimi öncesinden olay mantığının bitimine kadar uzanır. Tek kare komutu yalnız model yolunu içerir.
+At 4 / 4, median YOLOX-S inference took 2398.12 ms out of 2516.10 ms across all three models. During a separate 900 s stream, 306 of 1,800 targets ran and 1,494 were skipped. The 2 Hz target remains unmet.
 
-**900 saniyelik akış** · 4 / 4 düzeninde 1.800 hedeften 306’sı işlendi, 1.494’ü atlandı. Sıralı koşudaki 42/42 işleme, canlı akışın tüm hedefleri zamanında karşıladığı anlamına gelmez.
-
-**Hızlandırma sınırı** · Ayrı bir kart oturumunda YOLOX-M INT8 için 340 düğüm tek alt grafa atandı. İlk çıkarım öncesinde IPC başlatması durdu. Gerçek TIDL yürütme süresi ve çift çekirdek kazancı ölçülmedi. Ayrı Wave5 çözme deneyinde ön akış, 500 ms içindeki hedefleri 40/42’den 42/42’ye çıkardı. Başlangıç maliyeti 435,66 ms arttı. Bu değerler yalnız video çözmeye aittir.
+On a separate board, YOLOX-M INT8 assigned 340 nodes to one subgraph. IPC failed before inference. No measured TIDL speedup. Wave5 decode alone improved from 40 to 42 of 42 deadlines after warmup at an added startup cost of 435.66 ms.

@@ -1,1 +1,1 @@
-# O1 referans kurulumundaki NumPy, OpenCV ve ONNX Runtime kullanılır.
+# Use NumPy, OpenCV and ONNX Runtime from the O1 image.

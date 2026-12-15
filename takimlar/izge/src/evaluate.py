@@ -1,11 +1,11 @@
-"""Resmî sonuç sözleşmesi. Ölçülen yalnızca ayrı duruş alt görevidir."""
+"""Evaluate the posture subtask under the official jury contract."""
 
 import argparse
 import json
 from hashlib import sha256
 from pathlib import Path
 
-from durus import POSTURE, evaluate
+from posture import POSTURE, evaluate
 
 
 def main():

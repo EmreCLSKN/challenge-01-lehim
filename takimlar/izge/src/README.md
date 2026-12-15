@@ -1,9 +1,7 @@
-# Tek kare işleme
+# Frame processing
 
-1. `yolox.py` BGR görüntüyü en-boy oranını koruyarak RGB 640×640 alana sol üstten yerleştirir. Dolgu 114. COCO sınıfı 19, en az 0,40 skor ve 0,65 IoU ile tek sınıflı bastırma uygulanır.
-2. `merkez.py` gri 384×192 girdiden üretilen 24×48 ızgaranın yerel maksimumlarını çözer. Skor eşiği 0,35.
-3. `a0.py` önce YOLOX kutularını tutar. Bir merkez kutusu, bütün YOLOX kutularıyla IoU değeri 0,50’nin altındaysa eklenir. Kutular sol, üst, sağ, alt sırasındadır.
-4. `yama.py` kırpımı oranını koruyarak 80×80 alana ortalar. Dolgu 127. Girdi tek kanallı float32 ve normalleştirme işlemi (piksel − 127,5) / 127,5.
-5. `durus.py` iki logiti olasılığa çevirir. Sıra ayakta ve yatıyor. `degerlendir.py` ayrı jüri alt görevini çalıştırır.
-
-Sabit şekiller, yanlış sınıf, boş tespit, tekrar bastırma, geçersiz kutu ve dengesiz sınıf örnekleri ağırlıksız testlerde kapsanır.
+1. yolox.py places RGB content at the top left of a 640×640 input with padding 114. COCO class 19 uses score 0.40 and NMS IoU 0.65.
+2. center_detector.py decodes local maxima at 0.35 from a 24×48 grid for a 384×192 grayscale input.
+3. a0.py retains center boxes only below 0.50 IoU against all YOLOX boxes. Coordinates follow left, top, right, bottom.
+4. preprocessing.py centers aspect-preserving grayscale crops on an 80×80 canvas padded with 127. Float32 normalization uses (pixel − 127.5) / 127.5.
+5. posture.py maps logits to standing and lying probabilities in that order. evaluate.py runs the jury subtask.

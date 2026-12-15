@@ -1,4 +1,4 @@
-"""İZGE A0 · tek BGR kare için çevrimdışı CPU çıkarımı."""
+"""Single-frame A0 CPU inference on BGR images."""
 
 import argparse
 import json
@@ -8,18 +8,18 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 
-from durus import POSTURE, Durus
-from merkez import decode, iou, resize
-from yama import CLASSES, patch
+from posture import POSTURE, Posture
+from center_detector import decode, iou, resize
+from preprocessing import CLASSES, patch
 from yolox import Yolo, digest, suppress
 
 CENTER = "9cf43181cb7c8fb42f175f0b57a297757a24d61566233e270bf781d65e0e0f7a"
 
 
 def combine(primary, grid):
-    """YOLOX önceliklidir. Yalnız örtüşmeyen merkez adaylarını ekle."""
+    """Keep YOLOX boxes and add non-overlapping center proposals."""
     if grid.shape != (5, 24, 48) or not np.isfinite(grid).all():
-        raise ValueError("Geçersiz Merkez ızgarası")
+        raise ValueError("Invalid center grid")
     boxes = suppress(primary)
     more = [
         [*rect, score]
@@ -32,7 +32,7 @@ def combine(primary, grid):
 class A0:
     def __init__(self, center: Path, posture: Path, detector: Path):
         if digest(center) != CENTER or digest(posture) != POSTURE:
-            raise ValueError("Merkez veya duruş sürümü A0 ile eşleşmiyor")
+            raise ValueError("Center or posture weights differ from A0")
         cv2.setNumThreads(1)
         self.yolo = Yolo(detector)
         opts = ort.SessionOptions()
@@ -40,11 +40,11 @@ class A0:
         self.center = ort.InferenceSession(
             str(center), opts, providers=["CPUExecutionProvider"]
         )
-        self.pose = Durus(posture)
+        self.pose = Posture(posture)
         for session in (self.yolo.session, self.center, self.pose.session):
             session.disable_fallback()
             if session.get_providers() != ["CPUExecutionProvider"]:
-                raise RuntimeError("A0 yalnız CPU sağlayıcısını kullanır")
+                raise RuntimeError("A0 requires the CPU provider")
 
     def run(self, bgr):
         primary = self.yolo.detect(bgr)
@@ -57,16 +57,16 @@ class A0:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("image", type=Path, help="İşleme izni olan tek yerel kare")
-    parser.add_argument("--model-dir", type=Path, required=True, help="Üç A0 ONNX dosyasının dizini")
+    parser.add_argument("image", type=Path, help="One authorized local frame")
+    parser.add_argument("--model-dir", type=Path, required=True, help="Directory containing all three A0 ONNX files")
     args = parser.parse_args()
     img = cv2.imread(str(args.image), cv2.IMREAD_COLOR)
     if img is None:
-        parser.error("Görüntü okunamadı")
+        parser.error("Cannot read image")
     root = args.model_dir
     paths = [root / n for n in ("merkez.onnx", "durus.onnx", "8220-embedded.onnx")]
     if not all(p.is_file() for p in paths):
-        parser.error("A0 ağırlıkları eksik. Beklenen sürümler için model/README.md dosyasına bakın.")
+        parser.error("Missing A0 weights. See model/README.md.")
     boxes, poses = A0(*paths).run(img)
     records = [
         {"xyxy": b[:4], "skor": b[4], "durus": CLASSES[p]}

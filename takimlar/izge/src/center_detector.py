@@ -1,4 +1,4 @@
-"""İzge merkez tabanlı sığır dedektörünün gömülü ön ve son işlemesi."""
+"""Decode cattle detections from the center grid."""
 
 import math
 
