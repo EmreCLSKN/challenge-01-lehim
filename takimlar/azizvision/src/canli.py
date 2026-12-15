@@ -429,6 +429,10 @@ def main() -> None:
             cap = cv2.VideoCapture(kaynak)
             if not cap.isOpened():
                 raise RuntimeError(f"Video kaynagi acilamadi: {args.kaynak}")
+            vid_fps = float(cap.get(cv2.CAP_PROP_FPS) or args.fps)
+            if vid_fps < 5.0 or vid_fps > 120.0:
+                vid_fps = float(args.fps)
+            son_araclar = []
             try:
                 while True:
                     if panel is not None:
@@ -440,29 +444,47 @@ def main() -> None:
                                 cap = yeni_cap
                                 kaynak = str(yeni_vid)
                                 aktif_kaynak_adi = yeni_vid.name
+                                vid_fps = float(cap.get(cv2.CAP_PROP_FPS) or args.fps)
+                                if vid_fps < 5.0 or vid_fps > 120.0:
+                                    vid_fps = float(args.fps)
                                 takipci = CokluTakipci(pencere=20, iou_esigi=0.18)
+                                son_araclar = []
                                 kare_no = 0
+                    adim = 2 if (args.cpu and panel is not None and not isinstance(kaynak, int) and vid_fps >= 24.0) else 1
                     ok, kare = cap.read()
+                    if ok and adim > 1:
+                        cap.grab()
                     if not ok:
                         if args.dongu and not isinstance(kaynak, int):
                             cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
                             takipci = CokluTakipci(pencere=20, iou_esigi=0.18)
+                            son_araclar = []
                             kare_no = 0
                             continue
                         break
+                    if panel is not None and kare.shape[1] > 720:
+                        olcek = 720.0 / float(kare.shape[1])
+                        kare = cv2.resize(
+                            kare,
+                            (720, max(2, int(round(kare.shape[0] * olcek)))),
+                            interpolation=cv2.INTER_AREA,
+                        )
+                    etkin_fps = vid_fps / float(adim)
                     t0 = time.perf_counter()
                     pozlar = poz_motor.tespit_et(kare)
-                    araclar = arac_motor.tespit_et(kare)
+                    if not (args.cpu and panel is not None) or (kare_no % 2 == 0):
+                        son_araclar = arac_motor.tespit_et(kare)
+                    araclar = son_araclar
                     kare, durum = _hud_ve_panel_isle(
                         kare,
                         kare_no,
-                        kare_no / args.fps,
+                        kare_no / max(etkin_fps, 1.0),
                         [(p.bbox, p.eklemler, p.eklem_guven) for p in pozlar],
                         [(a.bbox, a.sinif_adi) for a in araclar],
                         takipci,
                         ongorucu,
                         guvenlik,
-                        args.fps,
+                        etkin_fps,
                         aktif_kaynak_adi,
                         t0,
                     )
