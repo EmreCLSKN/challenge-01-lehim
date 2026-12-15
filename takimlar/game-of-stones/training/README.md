@@ -110,6 +110,26 @@ python3 training/tidl_derle.py \
   --rapor docs/tidl_derleme_raporu.json
 ```
 
+## kalibre.py: sıcaklık ölçekleme (T), enerji eşiği ve risk-kapsam kalibrasyonu (`G-27` / `G-34`)
+
+Kilitli `test-seti/`'ne dokunmadan (`K-12`) yalnızca doğrulama (`val`) logitlerinden sıcaklık `T > 0` (NLL minimizasyonu) ve enerji eşiği `esik` (hedef ID kapsam yüzdeliği) kalibre eder; `model/esik.json` ile risk-kapsam ve güvenilirlik verilerini (`docs/kalibrasyon_raporu.json`) yazar:
+
+```bash
+# Taslak FP32 val kalibrasyonu (G-27)
+python3 training/kalibre.py \
+  --model model/model.onnx \
+  --val-dizinleri veri_seti/trashnet_egitim veri_seti/taco_ek_egitim \
+  --ood-dizinleri veri_seti/ood_seti veri_seti/trashnet_ood \
+  --bolme-raporu docs/bolme_raporu.json \
+  --siniflar test-seti/siniflar.txt \
+  --kapsam-hedefi 0.90 \
+  --esik-cikti model/esik.json \
+  --rapor-cikti docs/kalibrasyon_raporu.json
+
+# O1 TIDL val logitleriyle son kalibrasyon (G-34)
+python3 training/kalibre.py --val-logitler tidl_val_logitler.npz --bolme-raporu docs/bolme_raporu.json
+```
+
 ## TODO
 
-- Sıcaklık ölçekleme (T) ve enerji eşiği kalibrasyonu, sonucu `model/esik.json`'a yaz (`G-27` / `G-34`)
+- O1 TIDL `val` logitleriyle son `model/esik.json` doğrulaması ve `docs/guvenilirlik_egrisi.png` (`G-34`)
