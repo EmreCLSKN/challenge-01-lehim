@@ -91,13 +91,19 @@ class AracMotoru:
         ham = np.asarray(ciktilar[0], dtype=np.float32)
         if ham.ndim == 3:
             ham = ham[0]
-        if ham.ndim != 2 or ham.shape[1] < 6:
+        etiketler: Optional[np.ndarray] = None
+        if len(ciktilar) >= 2 and ham.ndim == 2 and ham.shape[1] == 5:
+            et = np.asarray(ciktilar[1])
+            if et.ndim == 2:
+                et = et[0]
+            etiketler = et
+        elif ham.ndim != 2 or ham.shape[1] < 6:
             return []
 
         sonuclar: List[AracTespiti] = []
-        for satir in ham:
+        for idx, satir in enumerate(ham):
             skor = float(satir[4])
-            sinif_id = int(round(float(satir[5])))
+            sinif_id = int(round(float(etiketler[idx]))) if etiketler is not None else int(round(float(satir[5])))
             if skor < self.skor_esigi or sinif_id not in ARAC_SINIFLARI:
                 continue
             x1 = float((satir[0] - px) / olcek)

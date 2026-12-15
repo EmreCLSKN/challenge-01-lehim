@@ -257,6 +257,11 @@ def main() -> None:
                 while True:
                     ok, kare = cap.read()
                     if not ok:
+                        if args.dongu and not isinstance(kaynak, int):
+                            cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                            takipci = CokluTakipci(pencere=20)
+                            kare_no = 0
+                            continue
                         break
                     t0 = time.perf_counter()
                     pozlar = poz_motor.tespit_et(kare)
