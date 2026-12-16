@@ -35,12 +35,19 @@ TAKIM_DIZINI = Path(__file__).resolve().parent.parent
 VARSAYILAN_PORT = 8080
 VARSAYILAN_ADRES = "127.0.0.1"   # yalnız kartın kendisi; ağa açmak için --adres 0.0.0.0
 GOSTERIM_ESIGI = 0.3             # ekrana çizilecek en düşük güven (mAP ölçümünde eşik yoktur)
+GOSTERIM_NMS_IOU = 0.45          # ekranda aynı dubaya üst üste kutu çizilmesin; ölçüm 0.7 kullanır (doğrulama setinde
+                                 # mAP@0.5 0.7 ile 0.910, 0.45 ile 0.908)
 JPEG_KALITESI = 80
 YAYIN_GENISLIGI = 960            # tarayıcı akışı bu genişliğe küçültülür (tespiti ve kaydı etkilemez; 0 = küçültme)
 KAYIT_KUYRUGU = 64               # kayıt iş parçacığı geride kalırsa en çok bu kadar kare bekler (sonra döngü bekler)
 RAPOR_ARALIGI_SN = 5.0           # konsola FPS/gecikme yazma aralığı
 ASCII_HARFLER = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
-RENKLER = [(0, 140, 255), (0, 220, 255), (80, 200, 80), (255, 120, 0), (200, 80, 200)]  # BGR, sınıf sırasıyla
+KAMERA_BOYUTU = "1280x720"       # istenmezse çoğu USB kamera 640x480 (4:3) açılır; model 16:9 kareyle eğitildi
+KAMERA_KAYIT_FPS = 15.0          # kameradan kaydedilen videonun sabit hızı (kareler gerçek zamana göre yazılır)
+# Kutu rengi dubanın rengidir (BGR). Siyah dubanın kutusu koyu suda kaybolmasın diye beyaz çizilir.
+SINIF_RENKLERI = {"orange_buoy": (0, 140, 255), "yellow_buoy": (0, 230, 255), "red_buoy": (0, 0, 255),
+                  "green_buoy": (0, 200, 0), "black_buoy": (255, 255, 255)}
+BILINMEYEN_RENK = (255, 0, 255)
 
 SAYFA = """<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>BEAT - canlı duba tespiti</title>
 <style>body{margin:0;background:#111;color:#ddd;font-family:sans-serif;text-align:center}
@@ -91,16 +98,22 @@ class Yayin:
 
 class Kaydedici(threading.Thread):
     """Çizilmiş kareleri ayrı iş parçacığında .mp4'e yazar: video kodlama tespit döngüsünü yavaşlatmasın.
-    Kayıtta kare atlanmaz; kuyruk dolarsa döngü bekler (demo videosu eksiksiz olmalı)."""
+    Kuyruğa giren kare atlanmaz; kuyruk dolarsa döngü bekler (demo videosu eksiksiz olmalı)."""
 
     def __init__(self, yol: Path, fps: float):
         super().__init__(daemon=True)
         self.yol, self.fps = yol, fps
         self.kuyruk: queue.Queue = queue.Queue(maxsize=KAYIT_KUYRUGU)
-        self.yazici = None
+        self.yazici, self.yazilacak = None, 0
 
-    def ekle(self, kare) -> None:
-        self.kuyruk.put(kare)
+    def ekle(self, kare, gecen_sn: float | None = None) -> None:
+        """gecen_sn (kameranın ilk karesinden bu yana geçen süre) verilirse video gerçek hızda oynar: işlenen kare
+        hızı kaydın hızından düşükse kare tekrarlanır, yüksekse arada kare atlanır. Verilmezse (video dosyası)
+        her kare bir kez yazılır."""
+        tekrar = 1 if gecen_sn is None else max(0, int(gecen_sn * self.fps) + 1 - self.yazilacak)
+        self.yazilacak += tekrar
+        for _ in range(tekrar):
+            self.kuyruk.put(kare)
 
     def run(self):
         while True:
@@ -191,20 +204,47 @@ class KameraOkuyucu(threading.Thread):
             return self.kare, self.sira
 
 
-def kaynak_ac(kaynak: str):
-    """'0' gibi sayı -> /dev/videoN; '!' içeren metin -> GStreamer hattı; diğerleri dosya ya da aygıt yolu."""
+def boyut_oku(metin: str) -> tuple[int, int]:
+    """'1280x720' -> (1280, 720)"""
+    try:
+        genislik, yukseklik = (int(parca) for parca in metin.lower().split("x"))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"'1280x720' biçiminde olmalı: {metin}") from None
+    if genislik <= 0 or yukseklik <= 0:
+        raise argparse.ArgumentTypeError(f"boyut pozitif olmalı: {metin}")
+    return genislik, yukseklik
+
+
+def kamera_ayarla(yakalayici, boyut: tuple[int, int]) -> str:
+    """USB kameradan istenen boyutu ve MJPG biçimini ister (ham YUYV 1280x720 USB 2.0'da ~10 FPS'e düşer). Kamera
+    desteklemezse sürücü en yakınını seçer; bu yüzden istenen değil, sürücünün bildirdiği değer döndürülür."""
+    yakalayici.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+    yakalayici.set(cv2.CAP_PROP_FRAME_WIDTH, boyut[0])
+    yakalayici.set(cv2.CAP_PROP_FRAME_HEIGHT, boyut[1])
+    genislik, yukseklik = (int(yakalayici.get(o)) for o in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT))
+    bicim = int(yakalayici.get(cv2.CAP_PROP_FOURCC)).to_bytes(4, "little", signed=True).decode("ascii", "replace")
+    bilgi = f"Kamera: {genislik}x{yukseklik} {bicim.strip(chr(0))}, {yakalayici.get(cv2.CAP_PROP_FPS):.0f} FPS"
+    return bilgi if (genislik, yukseklik) == boyut else f"{bilgi}  UYARI: {boyut[0]}x{boyut[1]} istendi, kamera vermedi"
+
+
+def kaynak_ac(kaynak: str, boyut: tuple[int, int] | None = None):
+    """'0' gibi sayı -> /dev/videoN; '!' içeren metin -> GStreamer hattı; diğerleri dosya ya da aygıt yolu.
+    boyut yalnız doğrudan açılan kameraya uygulanır (GStreamer hattında boyut hattın içinde verilir)."""
     if cv2 is None:
         raise RuntimeError("OpenCV (cv2) yok: kamera ve video okumak için gerekli. src/ortam_raporu.py çıktısına bakın.")
-    if kaynak.isdigit():
-        yakalayici, kamera_mi = cv2.VideoCapture(int(kaynak), cv2.CAP_V4L2), True
+    v4l2 = kaynak.isdigit() or (kaynak.startswith("/dev/") and "!" not in kaynak)
+    if v4l2:
+        yakalayici, kamera_mi = cv2.VideoCapture(int(kaynak) if kaynak.isdigit() else kaynak, cv2.CAP_V4L2), True
     elif "!" in kaynak:
         yakalayici, kamera_mi = cv2.VideoCapture(kaynak, cv2.CAP_GSTREAMER), True
     else:
-        yakalayici, kamera_mi = cv2.VideoCapture(kaynak), kaynak.startswith("/dev/")
+        yakalayici, kamera_mi = cv2.VideoCapture(kaynak), False
     if not yakalayici.isOpened():
         ipucu = ("Kamera takılı mı? 'ls /dev/video*' ile aygıtı görün, başka bir program kamerayı kullanıyor olabilir."
                  if kamera_mi else "Dosya yolu doğru mu, dosya bozuk mu?")
         raise RuntimeError(f"kaynak açılamadı: {kaynak}. {ipucu}")
+    if v4l2 and boyut:
+        print(kamera_ayarla(yakalayici, boyut), flush=True)
     return yakalayici, kamera_mi
 
 
@@ -213,10 +253,10 @@ def ciz(kare: np.ndarray, tespitler: np.ndarray, sinif_adlari: list[str], bilgi:
     for sinif, guven, x1, y1, x2, y2 in tespitler:
         if guven < GOSTERIM_ESIGI:
             continue
-        renk = RENKLER[int(sinif) % len(RENKLER)]
         sol_ust = (int(x1 * genislik), int(y1 * yukseklik))
-        cv2.rectangle(kare, sol_ust, (int(x2 * genislik), int(y2 * yukseklik)), renk, 2)
         ad = sinif_adlari[int(sinif)] if int(sinif) < len(sinif_adlari) else str(int(sinif))
+        renk = SINIF_RENKLERI.get(ad, BILINMEYEN_RENK)
+        cv2.rectangle(kare, sol_ust, (int(x2 * genislik), int(y2 * yukseklik)), renk, 2)
         ad = ad.translate(ASCII_HARFLER)  # cv2.putText Türkçe harf çizemez ('Taşıt' -> 'Tasit'; yalnız ekrandaki etiket)
         # Üstteki bilgi çubuğu ~26 px; kutu üste yakınsa etiket çubuğun altında kalmasın diye kutunun içine yazılır.
         etiket_y = sol_ust[1] - 6 if sol_ust[1] > 46 else sol_ust[1] + 20
@@ -230,6 +270,8 @@ def ciz(kare: np.ndarray, tespitler: np.ndarray, sinif_adlari: list[str], bilgi:
 def main() -> int:
     ayristirici = argparse.ArgumentParser(description="BEAT canlı duba tespiti (kamera -> hızlandırıcı -> tarayıcı)")
     ayristirici.add_argument("--kaynak", default="0", help="kamera numarası (0 = /dev/video0), aygıt yolu, video dosyası ya da GStreamer hattı")
+    ayristirici.add_argument("--boyut", type=boyut_oku, default=KAMERA_BOYUTU,
+                             help="USB kameradan istenen boyut (varsayılan 1280x720; dosya ve GStreamer'ı etkilemez)")
     ayristirici.add_argument("--model-dizini", type=Path, default=TAKIM_DIZINI / "model")
     ayristirici.add_argument("--siniflar", type=Path, default=TAKIM_DIZINI / "test-seti" / "siniflar.txt")
     ayristirici.add_argument("--saglayici", choices=("tidl", "cpu"), default="tidl")
@@ -245,7 +287,8 @@ def main() -> int:
     try:
         sinif_adlari = [satir.strip() for satir in ayarlar.siniflar.read_text(encoding="utf-8").splitlines() if satir.strip()]
         tespitci = tespitci_olustur(ayarlar.model_dizini, sinif_adlari, ayarlar.saglayici, guven_esigi=GOSTERIM_ESIGI)
-        yakalayici, kamera_mi = kaynak_ac(ayarlar.kaynak)
+        tespitci.nms_iou = GOSTERIM_NMS_IOU
+        yakalayici, kamera_mi = kaynak_ac(ayarlar.kaynak, ayarlar.boyut)
     except (OSError, RuntimeError, ValueError) as hata:
         print(f"HATA: {hata}", file=sys.stderr)
         return 2
@@ -267,7 +310,7 @@ def main() -> int:
         if ayarlar.adres not in ("127.0.0.1", "localhost"):
             print("UYARI: yayın ağa açık; aynı ağdaki herkes kamera görüntüsünü izleyebilir.", flush=True)
 
-    kaydedici, sira, islenen = None, 0, 0
+    kaydedici, kayit_basi, sira, islenen = None, 0.0, 0, 0
     sureler_ms: list[float] = []
     son_rapor = baslangic = time.perf_counter()
     try:
@@ -297,9 +340,11 @@ def main() -> int:
             cizili = ciz(kare, tespitler, sinif_adlari, bilgi)
             if ayarlar.kayit is not None:
                 if kaydedici is None:
-                    kaydedici = Kaydedici(ayarlar.kayit, yakalayici.get(cv2.CAP_PROP_FPS) or 15.0)
+                    kaydedici = Kaydedici(ayarlar.kayit, KAMERA_KAYIT_FPS if okuyucu
+                                          else yakalayici.get(cv2.CAP_PROP_FPS) or KAMERA_KAYIT_FPS)
                     kaydedici.start()
-                kaydedici.ekle(cizili)
+                    kayit_basi = t0
+                kaydedici.ekle(cizili, t0 - kayit_basi if okuyucu else None)
             if sunucu:
                 yayin.guncelle(cizili)
             if time.perf_counter() - son_rapor >= RAPOR_ARALIGI_SN:

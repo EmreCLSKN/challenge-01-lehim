@@ -7,15 +7,16 @@ degerlendir.py ve kamera uygulaması yalnızca bu arayüzü bilir:
                                         GİRER: ölçülen gecikme uçtan uca değerdir.
   sinif numarası test-seti/siniflar.txt'deki sıradır (modelin kendi sırası değil; aşağıya bakın).
 
-model/ klasörü Beyaz Studio'nun "Cihaza hazırla -> T3 Gemstone" paketidir (training/beyaz_paket_al.py ile alınır):
+model/ klasörü (model/indir.txt ile HuggingFace'ten iner; kurulum.sh TIDL dosyalarını artifacts/ altına taşır):
   model/model.onnx            ham çıktılı ağ (P3/P4/P5; kutu çözümü ve NMS YOK, ağın tamamı hızlandırıcıda)
-  model/model_bilgisi.json    giriş boyu, sınıf adları, adımlar, reg_max
+  model/model_bilgisi.json    giriş boyu ve renk sırası, sınıf adları, adımlar, reg_max
   model/artifacts/            TIDL derleme çıktısı
   model/derleme.json          derleme özeti (TIDL sürümü, bit, düğüm sayıları; kartta bilgi için)
-Ön işleme Beyaz eğitimindekinin aynısı: en boy oranı korunarak sabit giriş boyuna (ör. 640x384) sığdırılır
-(küçültmede INTER_AREA), sol üste yapıştırılıp sağ/alt 114 ile doldurulur, BGR, 0-1 aralığı.
-Kutu çözümü (DFL) ve NMS burada numpy ile yapılır; Beyaz'ın doğrulamadaki tahmin akışıyla aynıdır
-(güven > 0.001, sınıf başına NMS IoU 0.7, en çok 300 kutu).
+Ön işleme: en boy oranı korunarak sabit giriş boyuna (640x384) sığdırılır (küçültmede INTER_AREA), sol üste
+yapıştırılıp sağ/alt 114 ile doldurulur, 0-1 aralığı; teslimdeki YOLO11s için RGB (model_bilgisi.json "renk").
+Kutu çözümü (DFL) ve NMS burada numpy ile yapılır (güven > 0.001, sınıf başına NMS IoU 0.7, en çok 300 kutu).
+"Beyaz" adı geçen işlevler takımın bu yarışmadan önceki ağı için yazıldı; çıktı biçimi aynı olduğu için YOLO11s
+paketinde de aynı kod kullanılır.
 """
 
 from __future__ import annotations
@@ -179,6 +180,7 @@ class BeyazTespitci(Tespitci):
     ölçek çıktıları (DFL kutu dağılımı + sınıf logit'leri) verir, kutu çözümü ve NMS burada yapılır."""
 
     rgb = False  # model_bilgisi.json "renk": "RGB" ise True (Ultralytics); Beyaz paketleri BGR
+    nms_iou = BEYAZ_NMS_IOU  # ölçüm değeri; canlı gösterim (kamera.py) daha sıkısını verir
 
     def __init__(self, model_dizini: Path, sinif_adlari: list[str] | None, saglayici: str = "tidl",
                  guven_esigi: float = BEYAZ_OLCUM_GUVENI, sinif_bagimsiz_nms: bool = False):
@@ -290,7 +292,7 @@ class BeyazTespitci(Tespitci):
         # Sınıf başına NMS: her sınıfın kutuları ayrı bir bölgeye kaydırılır, sınıflar birbirini bastıramaz
         # (torchvision batched_nms ile aynı yöntem; Beyaz'ın ölçümü bunu kullanır).
         kaydirma = 0.0 if self.sinif_bagimsiz_nms else siniflar.astype(np.float32)[:, None] * (float(kutular.max(initial=0)) + 1.0)
-        kalan = nms(kutular + kaydirma, guvenler, BEYAZ_NMS_IOU, BEYAZ_EN_COK_TESPIT)
+        kalan = nms(kutular + kaydirma, guvenler, self.nms_iou, BEYAZ_EN_COK_TESPIT)
         kutular, guvenler, siniflar = kutular[kalan].astype(np.float64) / oran, guvenler[kalan], siniflar[kalan]
         # np.clip yerine minimum/maksimum: aynı değerler, numpy'ın clip sarmalayıcısı küçük dizilerde belirgin yavaş
         x1 = np.minimum(np.maximum(kutular[:, 0], 0), genislik) / genislik
@@ -308,6 +310,6 @@ def tespitci_olustur(model_dizini: Path, sinif_adlari: list[str] | None, saglayi
     çözümüne zaman harcanmasın."""
     if not (Path(model_dizini) / BEYAZ_BILGI_DOSYASI).is_file():
         raise FileNotFoundError(f"{Path(model_dizini) / BEYAZ_BILGI_DOSYASI} yok: model paketi alınmamış "
-                                "(training/beyaz_paket_al.py; model/README.md)")
+                                "(indirme adımları: model/README.md)")
     return BeyazTespitci(model_dizini, sinif_adlari, saglayici,
                          BEYAZ_OLCUM_GUVENI if guven_esigi is None else guven_esigi)

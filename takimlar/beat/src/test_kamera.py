@@ -93,6 +93,18 @@ class YayinTesti(unittest.TestCase):
             kamera.cv2.VideoWriter = eski_yazici
         self.assertEqual(yazilan, list(range(100)) + ["kapandı"])
 
+    def test_kamera_kaydi_gercek_hizda(self):
+        import kamera
+        # kayıt iş parçacığı başlatılmaz: yalnız kuyruğa giren kareler sayılır
+        for islenen_fps in (6.0, 15.0, 40.0):   # kayıt hızından yavaş, eşit, hızlı
+            kaydedici = kamera.Kaydedici(Path("yok.mp4"), 15.0)
+            kaydedici.kuyruk.maxsize = 0
+            for no in range(int(islenen_fps * 10) + 1):
+                kaydedici.ekle(no, no / islenen_fps)
+            self.assertAlmostEqual(kaydedici.kuyruk.qsize() / 15.0, 10.0, delta=0.15)   # 10 sn'lik çekim 10 sn oynar
+            sirali = list(kaydedici.kuyruk.queue)
+            self.assertEqual(sirali, sorted(sirali))
+
     def test_kapanirken_bekleyen_istemci_takilmaz(self):
         yayin = Yayin()
         baslangic = time.perf_counter()
@@ -100,6 +112,32 @@ class YayinTesti(unittest.TestCase):
                                        yayin.kosul.notify_all(), yayin.kosul.release())).start()
         yayin.bekle(0, zaman_asimi=2.0)
         self.assertLess(time.perf_counter() - baslangic, 1.0)
+
+
+class CizimVeKameraAyariTesti(unittest.TestCase):
+    def test_kutu_rengi_dubanin_rengi(self):
+        import kamera
+        adlar = (Path(__file__).resolve().parent.parent / "test-seti" / "siniflar.txt").read_text(encoding="utf-8").split()
+        self.assertEqual(set(adlar), set(kamera.SINIF_RENKLERI))   # sınıf adı değişirse kutular mor çizilirdi
+        for no, ad in enumerate(adlar):
+            kare = kamera.ciz(np.full((200, 200, 3), 90, np.uint8), np.array([[no, 0.9, 0.3, 0.5, 0.7, 0.9]]), adlar, "")
+            self.assertEqual(tuple(int(d) for d in kare[140, 60]), kamera.SINIF_RENKLERI[ad])
+        mavi, yesil, kirmizi = kamera.SINIF_RENKLERI["red_buoy"]
+        self.assertTrue(kirmizi > 200 and yesil < 50 and mavi < 50)
+
+    def test_kamera_boyutu_istenir_ve_gercek_deger_bildirilir(self):
+        import kamera
+
+        class SahteYakalayici:
+            def __init__(self, izinli): self.izinli, self.degerler = izinli, {}
+            def set(self, ozellik, deger):
+                if self.izinli: self.degerler[ozellik] = deger
+            def get(self, ozellik):
+                return self.degerler.get(ozellik, {kamera.cv2.CAP_PROP_FRAME_WIDTH: 640.0, kamera.cv2.CAP_PROP_FRAME_HEIGHT: 480.0,
+                                                  kamera.cv2.CAP_PROP_FPS: 30.0}.get(ozellik, 0.0))
+        self.assertEqual(kamera.boyut_oku("1280x720"), (1280, 720))
+        self.assertEqual(kamera.kamera_ayarla(SahteYakalayici(True), (1280, 720)), "Kamera: 1280x720 MJPG, 30 FPS")
+        self.assertIn("UYARI", kamera.kamera_ayarla(SahteYakalayici(False), (1280, 720)))
 
 
 if __name__ == "__main__":

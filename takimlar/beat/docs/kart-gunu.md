@@ -15,12 +15,10 @@ kart-gunu/
     duba640_11_00_00_00/  aynı model, TIDL 11_00_00_00
     duba_11_00_08_00/     aynı ağ, 1280x736 (karşılaştırma için)
     (eski Beyaz denemeleri m_*, n_*, s_* de durabilir; deneme.py hepsini sınar)
-  prova-test-seti-duba/  calistir.py provası için 30 doğrulama görüntüsü (5 duba sınıfı)
+  yedek_11_00_00_00/     kart 11_00_00_00 isterse model/ altına konacak indir.txt ve derleme.json
 ```
 
-İki sürümün paketleri birbirinin çalışma ortamında yüklenmez ("Create state function failed"). Kart 11_00_00_00'ı yüklerse `model/indir.txt` içindeki TIDL dosyalarının adresleri ve SHA256 özetleri HuggingFace deposundaki `tidl_11_00_00_00/` klasörüne göre, `model/derleme.json` da o klasördekiyle değiştirilir.
-
-`prova-test-seti-duba/` test seti değildir: doğrulama verisinden 11 gerçek video karesi ve 19 sentetik kare, gerçek etiketleriyle. Gerçek kareler eğitim videosundan geldiği için mAP'ı iyimserdir. Amaç hattın kartta uçtan uca çalıştığını ve kartın sonucunun bilgisayardaki TIDL benzetimiyle aynı çıktığını görmektir.
+İki sürümün paketleri birbirinin çalışma ortamında yüklenmez ("Create state function failed"). Hangisinin kartta çalıştığını adım 3 bulur.
 
 ## 1. Kurulumu doğrula
 
@@ -41,15 +39,18 @@ python3 olcum/kontrol.py --takim beat
 Paketleri bilgisayardan karta kopyala (bilgisayarda, PowerShell):
 
 ```
-scp -r $env:USERPROFILE\Desktop\kart-gunu\paketler $env:USERPROFILE\Desktop\kart-gunu\prova-test-seti-duba gemstone@<kart-ip>:~/kart-gunu/
+ssh gemstone@<kart-ip> "mkdir -p kart-gunu"
+scp -r $env:USERPROFILE\Desktop\kart-gunu\paketler $env:USERPROFILE\Desktop\kart-gunu\yedek_11_00_00_00 gemstone@<kart-ip>:kart-gunu/
 ```
+
+Kartta yollar `/home/gemstone/...` olarak yazılır: `sudo su` sonrasında `~` artık `/root`'tur.
 
 ## 3. Tek komut: ortam + paketler + kamera
 
 Kamera takılıyken, repo kök dizininden:
 
 ```bash
-python3 takimlar/beat/src/deneme.py --paketler ~/kart-gunu/paketler --kamera 0
+python3 takimlar/beat/src/deneme.py --paketler /home/gemstone/kart-gunu/paketler --kamera 0
 ```
 
 Ne yapar:
@@ -62,41 +63,40 @@ Ne yapar:
 
 Kamera yoksa `--kamera` verilmez. CSI kamerada GStreamer hattı verilir: `--kamera "v4l2src device=/dev/video2 ! ... ! appsink"`.
 
-## 4. `calistir.py` provası
+## 4. `calistir.py` ile ölçüm
 
-Bu adım çalışma kopyasını geçici olarak değiştirir; sonunda geri alınır.
-
-Örnekteki `duba640_11_00_08_00`, kartta çalışan sürüme göre değiştirilir.
+Teslimdeki model ve test seti olduğu gibi kullanılır; hiçbir dosya elle kopyalanmaz (`calistir.py` modeli `model/indir.txt`'ten kendisi indirir, internet gerekir).
 
 ```bash
-cp -r ~/kart-gunu/paketler/duba640_11_00_08_00/* takimlar/beat/model/
-rm -rf takimlar/beat/test-seti && cp -r ~/kart-gunu/prova-test-seti-duba takimlar/beat/test-seti
 sudo python3 olcum/calistir.py --takim beat
 ```
 
-Beklenen sonuç `basarili`; çıktı `sonuclar/<tarih>/` altına yazılır.
+Beklenen sonuç `basarili`; çıktı `sonuclar/<tarih>/` altına yazılır. Bilgisayardaki 8 bit TIDL benzetimi (11_00_08_00) mAP@0.5 0,860 verdi; karttaki değer buna yakın olmalı.
 
-Hızlandırıcısız karşılaştırma (README "Sonuçlar" bölümü için):
+Adım 3'te yalnız 11_00_00_00 paketi çalıştıysa `model/indir.txt` ve `model/derleme.json` önce o sürümle değiştirilir, sonra aynı komut çalıştırılır:
+
+```bash
+cp /home/gemstone/kart-gunu/yedek_11_00_00_00/* takimlar/beat/model/
+sudo python3 olcum/calistir.py --takim beat
+```
+
+Bu iki dosya daha sonra bilgisayarda commit edilir: jürinin kartı da aynı sürümü isteyecektir.
+
+Hızlandırıcısız karşılaştırma (README "Sonuçlar" bölümü için; kartın CPU'sunda uzun sürer):
 
 ```bash
 cd takimlar/beat
-python3 src/degerlendir.py --test-seti test-seti --model-dizini model --sonuc /tmp/cpu_sonuc.json --saglayici cpu
+python3 src/degerlendir.py --test-seti test-seti --model-dizini /home/gemstone/kart-gunu/paketler/duba640_11_00_08_00 --sonuc /home/gemstone/challenge-01/sonuclar/cpu_sonuc.json --saglayici cpu
 cd ../..
-```
-
-Geri al:
-
-```bash
-git checkout -- takimlar/beat
-git clean -fd takimlar/beat/model takimlar/beat/test-seti
-git status    # temiz olmalı
 ```
 
 ## 5. Canlı izleme (demo provası)
 
 ```bash
-python3 takimlar/beat/src/kamera.py --kaynak 0 --model-dizini ~/kart-gunu/paketler/duba640_11_00_08_00
+python3 takimlar/beat/src/kamera.py --kaynak 0 --model-dizini /home/gemstone/kart-gunu/paketler/duba640_11_00_08_00
 ```
+
+Açılışta kameranın gerçekten verdiği boyut ve hız yazılır; 1280x720 istenir (`--boyut` ile değişir). `--kayit demo.mp4` çizimli görüntüyü gerçek hızında kaydeder.
 
 Bilgisayardan izlemek için:
 
@@ -110,7 +110,7 @@ Ardından tarayıcıda `http://localhost:8080` açılır.
 
 ```
 New-Item -ItemType Directory -Force $env:USERPROFILE\Desktop\kart-gunu\sonuc
-scp -r gemstone@<kart-ip>:~/challenge-01/deneme_* gemstone@<kart-ip>:~/challenge-01/sonuclar $env:USERPROFILE\Desktop\kart-gunu\sonuc\
+scp -r gemstone@<kart-ip>:challenge-01/deneme_* gemstone@<kart-ip>:challenge-01/sonuclar $env:USERPROFILE\Desktop\kart-gunu\sonuc\
 ```
 
 Bunlara ek olarak not edilecekler:
@@ -125,3 +125,4 @@ Bunlara ek olarak not edilecekler:
   - `Create state function failed` ikisinde de çıktıysa kartın TIDL sürümü ikisinden de farklıdır. `OZET.txt` ve `sistem_firmware.txt`'yi bilgisayara getir: o sürümle yeniden derlenir.
 - **`TIDLExecutionProvider` yok:** [kart-kurulum.md](kart-kurulum.md) "Sorun giderme".
 - **Kamera açılmadı:** `sistem_kameralar.txt`'de aygıt var mı bak. USB kamerada `--kamera 0` yerine `/dev/videoN` dene.
+- **Canlı görüntüde FPS düşük:** açılıştaki `Kamera:` satırına bak. Biçim MJPG değilse kamera 1280x720'yi yavaş veriyordur; `--boyut 640x480` ile karşılaştır.
