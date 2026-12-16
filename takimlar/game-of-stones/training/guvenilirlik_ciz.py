@@ -19,6 +19,9 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+_RESAMPLING = getattr(Image, "Resampling", Image)
+_LANCZOS = _RESAMPLING.LANCZOS
+
 OLCEK = 2
 GENISLIK = 1600
 YUKSEKLIK = 740
@@ -424,7 +427,7 @@ def guvenilirlik_grafigi_ciz(rapor: dict, cikti_yolu: Path) -> Path:
     dw, _ = _metin_boyutu(ciz, dipnot, fontlar[F_KUCUK])
     ciz.text(((_s(GENISLIK) - dw) // 2, _s(704)), dipnot, fill=RENK_ALT_METIN, font=fontlar[F_KUCUK])
 
-    son_gorsel = tuval.resize((GENISLIK, YUKSEKLIK), Image.Resampling.LANCZOS)
+    son_gorsel = tuval.resize((GENISLIK, YUKSEKLIK), _LANCZOS)
     cikti_yolu.parent.mkdir(parents=True, exist_ok=True)
     son_gorsel.save(cikti_yolu, format="PNG", optimize=True)
     return cikti_yolu
