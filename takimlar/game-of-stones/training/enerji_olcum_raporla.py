@@ -118,7 +118,7 @@ def sonuc_json_gecikme_oku(sonuc_yolu: Path) -> tuple[float | None, float | None
     ms = _sonlu_sayi_dogrula(veri[K_GECIKME], "sonuc_json.gecikme_ort_ms", pozitif_zorunlu=True)
     ek = veri.get("ek_metrikler")
     tk = ek.get("tidl_kullanildi") if isinstance(ek, dict) else None
-    tidl_aktif = not isinstance(tk, bool) and tk == 1.0
+    tidl_aktif = isinstance(tk, (int, float)) and not isinstance(tk, bool) and math.isclose(float(tk), 1.0, abs_tol=1e-9)
     return (None, ms) if tidl_aktif else (ms, None)
 
 
