@@ -178,6 +178,22 @@ python3 training/zor_ood_degerlendir.py \
   --cikti-md docs/zor_ood_raporu.md
 ```
 
+## enerji_olcum_raporla.py: O1 güç ve çıkarım başına enerji raporu (`G-35` / `K-30`)
+
+USB-C güç ölçer veya multimetre watt okumaları ile ortalama çıkarım gecikmesini (`ms`) birleştirerek çıkarım başına enerji (`mJ`), 1.000 çıkarım (`mWh`) ve `FPS/W` değerlerini JSON ve README uyumlu Markdown tablo olarak üretir *(yalnızca Python standart kütüphanesi; bkz. [docs/saha_ve_o1_kurulum.md](../docs/saha_ve_o1_kurulum.md))*:
+
+```bash
+python3 training/enerji_olcum_raporla.py \
+  --o1-rapor cikti/o1_cpu_tidl.json \
+  --bosta-watt 2.10 2.15 2.12 \
+  --cpu-watt 4.80 4.90 4.85 \
+  --tidl-watt 3.90 3.95 3.92 \
+  --olcer "USB-C guc olcer" \
+  --besleme "5V 5A" \
+  --cikti-json cikti/enerji_raporu.json \
+  --cikti-md cikti/enerji_raporu.md
+```
+
 ## TODO
 
 - O1 TIDL `val` logitleriyle (`#31`) nihai `model/esik.json` doğrulaması ve rapor/grafik yenilemesi (`G-34`)
