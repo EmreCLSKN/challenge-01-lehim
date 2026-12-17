@@ -169,13 +169,16 @@ sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py --kamera /dev/vi
 Kabul ölçütü: başlangıç satırında `saglayici=TIDLExecutionProvider`, sayfada "Sağlayıcı"
 satırında da aynısı. Önce modelin ve TIDL dosyalarının uyumu denetlenir:
 `python3 src/model_kontrol.py` (`artifacts_uyumu` satırı; model değişip artifacts yeniden
-derlenmediyse O1'de eski ağırlıklar çalışır).
+derlenmediyse O1'de eski ağırlıklar çalışır). Bu satır, derleme raporundaki (`docs/tidl_derleme_raporu.json`)
+`model_sha256` ile `model/model.onnx`'i karşılaştırır. `training/tidl_derle.py` bu alanı artık yazıyor;
+repodaki rapor bu sürümden önce üretildiği için artifacts yeniden derlenene kadar satır **ATLANDI** döner
+(rapor elle düzenlenmez: özet ancak gerçek derlemeden gelirse güvence verir).
 
 **cv2 denetimi ve güvenli kurulum.** Önce kartta var mı bakılır (TI Edge AI imajında hazır
 olabilir):
 
 ```bash
-sudo bash -c 'source /opt/t3-edgeai-env && python3 -c "import cv2, numpy, onnxruntime as o; print(cv2.__version__, numpy.__version__, o.get_available_providers()); print([l.strip() for l in cv2.getBuildInformation().splitlines() if \"GStreamer\" in l or \"V4L\" in l])"'
+sudo bash -c 'source /opt/t3-edgeai-env && python3 -c "import cv2, numpy, onnxruntime as o; print(cv2.__version__, numpy.__version__, o.get_available_providers()); print([l.strip() for l in cv2.getBuildInformation().splitlines() if \"GStreamer\" in l or \"v4l\" in l.lower()])"'
 ```
 
 Yoksa: sürüm sabitlemeden `pip install opencv-python-headless` **yapılmaz**. Güncel paket
@@ -210,9 +213,11 @@ Videonun ilk karesi boş kutu referansı olur: video en az 1 sn boş kutuyla ba�
 
 ## Kayıt sırasında kararlılık (G-40)
 
-- **Kamera aksarsa:** Tek bir başarısız okuma demoyu kapatmaz. 30 başarısız okumaya kadar
-  beklenir, sonra kamera bir kez bırakılıp yeniden açılır; sayfa "kamera bağlanıyor" yazar.
-  Yeniden açılan kamera da yanıt vermezse `canli.py` 2 koduyla çıkar (dosya sonu 0).
+- **Kamera aksarsa:** Tek bir başarısız okuma demoyu kapatmaz. 30 başarısız okuma ya da son
+  kareden beri 3 sn dolana kadar beklenir (takılan V4L2 aygıtında her okuma ~10 sn bekleyebilir),
+  sonra kamera bir kez bırakılıp yeniden açılır ve ısınma kareleri yeniden atlanır; sayfa "kamera
+  bağlanıyor" yazar (bu sırada "akış durdu"ya düşmez). Yeniden açılan kamera da yanıt vermezse
+  `canli.py` 2 koduyla çıkar (dosya sonu 0; hiç kare okunamayan video dosyası 1).
 - **Sayfa bağlantısı koparsa:** Sunucu yeniden başlarsa ya da kablo kısa süre çıkarsa sayfa
   "bağlantı yok" yazar, bağlantı dönünce görüntü akışını kendisi yeniden açar (sayfayı
   yenilemek gerekmez). `/durum` isteğinin 1 sn zaman aşımı vardır.
@@ -241,10 +246,14 @@ uygulanmaz (K-46). O1'e özgü arayüz adı ve NetworkManager davranışı kart 
 - `cikarim_ms`: önişleme + `oturum.run` süresi (görüntü okuma ve JPEG kodlama hariç).
 - `guven`: son çıkarımda `softmax(logit / T)` içindeki en büyük olasılık (ekranda %). Karar
   enerji skoruyla verilir; güven yalnızca jüriye ve videoya yardımcı bir göstergedir.
-- `ort_cikarim_ms`, `cikarim_sayisi`: son 100 çıkarımın ortalama süresi ve toplam çıkarım
-  sayısı. Anlık süre yalnızca nesne sabitken ölçülür; ortalama kutu boşken de görünür.
-- `fps`: ekrana verilen kare hızı (kamera okuma, kapı, varsa çıkarım ve JPEG kodlama dahil),
-  üstel ortalama. Video dosyasında videonun kendi FPS'ini geçmez.
+- `ort_cikarim_ms`, `p95_cikarim_ms`, `cikarim_sayisi`: son 100 çıkarımın ortalama ve p95 süresi,
+  toplam çıkarım sayısı. Anlık süre yalnızca nesne sabitken ölçülür; ortalama kutu boşken, video
+  bitince ve kamera yeniden bağlanırken de görünür.
+- `fps`: ekrana verilen kare hızı (kamera okuma, kapı, varsa çıkarım ve JPEG kodlama dahil), son
+  30 karenin zaman damgasından; ilk 5 karede yoktur ("-"). Geride kalan video oynatmanın art arda
+  işlediği yetişme kareleri değeri şişirmez.
+- Özetteki `ort_fps` işlenen kare sayısı / işleme süresidir; video bittikten sonra yayında beklenen
+  süre sayılmaz.
 - Çıkışta tek satır özet yazılır (IP yazılmaz):
   `Özet: kare=90 cikarim=37 ort_ms=5.3 p95_ms=11.0 ort_fps=29.9 saglayici=CPUExecutionProvider`.
 

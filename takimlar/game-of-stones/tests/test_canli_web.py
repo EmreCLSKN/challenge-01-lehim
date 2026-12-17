@@ -217,6 +217,12 @@ class WebSunucusuTesti(unittest.TestCase):
         self.assertIn("'cip '", betik)
         self.assertIn("textContent", betik)  # sınıf adı sayfaya HTML olarak girmez
 
+    def test_kamera_yeniden_baglanirken_akis_durdu_denmez(self):
+        # R6: okuma takılınca sira artmaz; "kamera bağlanıyor" ile "akış durdu" arasında gidip gelmesin.
+        kosul = canli.SAYFA.split("if(d.sira&&", 1)[1].split("){", 1)[0]
+        self.assertIn('d.durum!=="yeniden_baglaniyor"', kosul)
+        self.assertIn('d.durum!=="bitti"', kosul)
+
     def test_sayfa_dis_kaynak_yuklemez(self):
         # Kart internetsiz: yazı tipi, betik ya da stil dışarıdan gelmemeli.
         self.assertNotIn("http://", canli.SAYFA.replace("http://<", ""))

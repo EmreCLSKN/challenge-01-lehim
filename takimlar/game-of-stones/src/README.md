@@ -9,7 +9,7 @@ Kart üzerinde çalışan uygulamanın ve çıkarım kodunun kaynak kodu. Çıka
 | `karar.py` | Enerji skoru ve 3'lü karar: `DOA'ya uygun` / `mavi kutuya` / `emin değilim` | değerlendirme, canlı demo |
 | `canli.py` | Canlı demo: kamera, yerel web ekranı (`http://<kart-ip>:8080`); OpenCV gerekir | elle (`docs/canli_tasarim.md`) |
 | `canli_mantik.py` | Canlı demonun karar mantığı: nesne/sabitlik kapısı, nesne kutusu, oylama (yalnızca numpy) | `canli.py` |
-| `model_kontrol.py` | `model/model.onnx` sözleşme denetimi (giriş/çıkış, opset, sınıf sırası, eşik, TIDL artifacts uyumu) | elle, `canli.py` açılışta |
+| `model_kontrol.py` | `model/model.onnx` sözleşme denetimi (giriş/çıkış, opset, sınıf sırası, eşik, TIDL artifacts uyumu) | elle; `canli.py` açılışta yalnızca giriş/çıkış denetimini (`hizli_denetim`) kullanır |
 
 `degerlendir.sh` yalnızca `degerlendir.py`, `onisleme.py` ve `karar.py`'yi kullanır; OpenCV istemez.
 

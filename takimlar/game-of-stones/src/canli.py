@@ -46,7 +46,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import karar  # noqa: E402
 import onisleme  # noqa: E402
-from canli_mantik import (CanliKarar, KareKapisi, OkumaDenetimi, OynatmaSaati, Oylama,  # noqa: E402
+from canli_mantik import (CanliKarar, KareHizi, KareKapisi, OkumaDenetimi, OynatmaSaati, Oylama,  # noqa: E402
                           dosya_fps, kirp, kutu_pikselleri)
 
 SINIR = b"kare"
@@ -379,7 +379,8 @@ async function yenile(){
   if(kopuk){kopuk=false;akisiAc();}
   if(d.sira!==sonSira){sonSira=d.sira;sonDegisim=Date.now();}
   const k=$('karar');
-  if(d.sira&&d.durum!=="bitti"&&Date.now()-sonDegisim>DURGUN_MS){
+  // video bittiyse ya da kamera yeniden bağlanıyorsa (okuma takılı) kare gelmemesi beklenen durumdur
+  if(d.sira&&d.durum!=="bitti"&&d.durum!=="yeniden_baglaniyor"&&Date.now()-sonDegisim>DURGUN_MS){
    baglanti('durgun',"akış durdu");k.textContent="akış durdu";k.className="";temizle();return;}
   if(d.durum==="bitti")baglanti('',"video bitti");else baglanti('canli',"canlı");
   yaz('karar',d.karar||BEKLEME[d.durum]||"bekleniyor");k.className=SINIF[d.karar]||"";
@@ -609,16 +610,33 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
     # Video dosyası kendi FPS'inde oynatılır (hızlı işlenip saniyeler içinde bitmesin).
     dosya = kaynak_turu(kaynak) == "dosya"
     saat = OynatmaSaati(dosya_fps(kap.get(cv2.CAP_PROP_FPS)), time.perf_counter()) if dosya else None
-    fps, onceki_zaman = None, time.perf_counter()
+    kare_hizi = KareHizi()  # son 30 karenin zaman damgasından; yetişme anlarında şişmez
     son_jpeg, dosya_bitti, cikis = None, False, 0
-    isinma = a.isinma_kare if a.isinma_kare is not None else (0 if dosya else 30)
-    kare_sayisi, baslangic = 0, time.perf_counter()
+    ilk_isinma = a.isinma_kare if a.isinma_kare is not None else (0 if dosya else 30)
+    isinma = ilk_isinma
+    kare_sayisi, sarma_sonrasi = 0, 0  # toplam / dosyanın başından (ya da son başa sarıştan) beri
+    baslangic, isleme_bitti = time.perf_counter(), None
     okuma = OkumaDenetimi()  # canlı kamerada anlık okuma hatası demoyu kapatmasın
+
+    def ara_durum(ad: str) -> dict:
+        """Kare işlenmeyen durumların (video bitti, kamera yeniden bağlanıyor) yayın durumu.
+        Ortalama/p95 çıkarım süresi ekrandan kaybolmasın diye istatistik de eklenir."""
+        ist = ck.istatistik
+        return {"durum": ad, "karar": None, "fps": None, "saglayici": saglayici, "esik": ayar["esik"],
+                "zaman": time.time(), "ort_cikarim_ms": ist.ortalama(), "p95_cikarim_ms": ist.p95(),
+                "cikarim_sayisi": ist.sayi}
+
     try:
         while durdur is None or not durdur.is_set():
             ok, kare = kap.read()
             if not ok:
+                if dosya and sarma_sonrasi == 0:
+                    # Bozuk/boş dosya: --dongu ile sonsuz döngüye girmesin, başarı gibi de bitmesin.
+                    print(f"HATA: video dosyasından kare okunamadı: {a.kamera}", file=sys.stderr)
+                    cikis = 1
+                    break
                 if dosya and a.dongu and kap.set(cv2.CAP_PROP_POS_FRAMES, 0):
+                    sarma_sonrasi = 0
                     saat.sifirla(time.perf_counter())
                     continue
                 if dosya:
@@ -635,14 +653,15 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
                     print("UYARI: kameradan kare gelmiyor; kamera yeniden açılıyor.", file=sys.stderr, flush=True)
                     kap.release()
                     kap = kamera_ac()
+                    isinma = ilk_isinma  # yeniden açılan kamera da pozlamayı karanlıktan başlayıp ayarlar
                 if son_jpeg is not None:
-                    yayin.guncelle(son_jpeg, {"durum": "yeniden_baglaniyor", "karar": None, "fps": None,
-                                              "saglayici": saglayici, "esik": ayar["esik"], "zaman": time.time()})
+                    yayin.guncelle(son_jpeg, ara_durum("yeniden_baglaniyor"))
                 if _bekle(0.03, durdur):
                     break
                 continue
             okuma.basarili()
             kare_sayisi += 1
+            sarma_sonrasi += 1
             if isinma > 0:
                 # Kamera pozlama/beyaz dengesini ayarlarken: kapıya verilmez, referans olmaz.
                 isinma -= 1
@@ -657,11 +676,8 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
                     None, {girdi: model_girdisi(bgr, kutu, kirpma)})[0])
                 kutu_ciz(kare, durum["kutu"] if kirpma else None)
 
-            simdi = time.perf_counter()
-            anlik_fps = 1.0 / max(simdi - onceki_zaman, 1e-6)
-            fps = anlik_fps if fps is None else 0.9 * fps + 0.1 * anlik_fps
-            onceki_zaman = simdi
-            durum.update(fps=fps, saglayici=saglayici, esik=ayar["esik"], zaman=time.time())
+            durum.update(fps=kare_hizi.ekle(time.perf_counter()), saglayici=saglayici, esik=ayar["esik"],
+                         zaman=time.time())
             ok, jpeg = cv2.imencode(".jpg", kare, [cv2.IMWRITE_JPEG_QUALITY, a.jpeg_kalite])
             if ok:
                 son_jpeg = jpeg.tobytes()
@@ -673,10 +689,10 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
                         break
                 if _bekle(bekleme, durdur):
                     break
+        isleme_bitti = time.perf_counter()  # özetteki ort_fps yayında bekleme süresini saymasın
         if dosya_bitti and not a.bitince_cik and son_jpeg is not None:
             # Sayfa "bağlantı yok"a düşmesin: son kare ve "video bitti" durumu yayında kalır.
-            yayin.guncelle(son_jpeg, {"durum": "bitti", "karar": None, "fps": None,
-                                      "saglayici": saglayici, "esik": ayar["esik"], "zaman": time.time()})
+            yayin.guncelle(son_jpeg, ara_durum("bitti"))
             print("Yayın açık; çıkmak için Ctrl+C.", file=sys.stderr, flush=True)
             while not _bekle(0.5, durdur):
                 pass
@@ -686,7 +702,8 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
         yayin.kapat()
         sunucu.shutdown()
         kap.release()
-        ist, gecen = ck.istatistik, time.perf_counter() - baslangic
+        bitis = isleme_bitti if isleme_bitti is not None else time.perf_counter()
+        ist, gecen = ck.istatistik, bitis - baslangic
         print(f"Özet: kare={kare_sayisi} cikarim={ist.sayi} ort_ms={_bir_ondalik(ist.ortalama())} "
               f"p95_ms={_bir_ondalik(ist.p95())} ort_fps={_bir_ondalik(kare_sayisi / gecen if gecen > 0 else None)} "
               f"saglayici={saglayici}", flush=True)

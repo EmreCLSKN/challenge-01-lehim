@@ -14,7 +14,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import karar  # noqa: E402
-from canli_mantik import (CanliKarar, CikarimIstatistigi, KareKapisi, OkumaDenetimi,  # noqa: E402
+from canli_mantik import (CanliKarar, CikarimIstatistigi, KareHizi, KareKapisi, OkumaDenetimi,  # noqa: E402
                           OynatmaSaati, Oylama, dosya_fps, kirp)
 
 SINIFLAR = ["pet", "cam", "metal", "kagit-karton"]
@@ -376,6 +376,63 @@ class OkumaDenetimiTesti(unittest.TestCase):
         self.assertEqual(d.basarisiz(), "yeniden_ac")
         d.basarili()
         self.assertEqual(d.basarisiz(), "yeniden_ac")
+
+
+class OkumaDenetimiSureTesti(unittest.TestCase):
+    """R6: V4L2'de takılan kamerada her read() ~10 sn bekler; sayaç tek başına ~5 dk sürer."""
+
+    def setUp(self):
+        self.an = 100.0
+        self.d = OkumaDenetimi(sinir=30, sure_siniri=3.0, saat=lambda: self.an)
+
+    def test_uzun_suredir_kare_yoksa_sayac_dolmadan_yeniden_acilir(self):
+        self.an += 10.0
+        self.assertEqual(self.d.basarisiz(), "yeniden_ac")
+
+    def test_yeniden_acilan_kameraya_da_sure_taninir(self):
+        self.an += 10.0
+        self.d.basarisiz()
+        self.an += 1.0
+        self.assertEqual(self.d.basarisiz(), "bekle")
+        self.an += 3.0
+        self.assertEqual(self.d.basarisiz(), "vazgec")
+
+    def test_kisa_aksamada_beklenir_ve_basari_saati_sifirlar(self):
+        self.an += 2.0
+        self.assertEqual(self.d.basarisiz(), "bekle")
+        self.d.basarili()
+        self.an += 2.5
+        self.assertEqual(self.d.basarisiz(), "bekle")
+
+
+class KareHiziTesti(unittest.TestCase):
+    """R11: ekrandaki kare hızı son karelerin zaman damgalarından (kayan pencere) ölçülür."""
+
+    def test_yeterli_kare_yokken_deger_yok(self):
+        h = KareHizi(pencere=30, en_az=5)
+        self.assertEqual([h.ekle(i / 30) for i in range(4)], [None] * 4)
+        self.assertAlmostEqual(h.ekle(4 / 30), 30.0, places=6)
+
+    def test_yetisme_patlamasi_hizi_sisirmez(self):
+        # geride kalan oynatma iki kareyi art arda işler; ortalama yine ~30 kalır
+        h = KareHizi(pencere=30, en_az=5)
+        zamanlar = [i / 30 for i in range(10)] + [10 / 30 + 0.03, 10 / 30 + 0.031] + [(i + 1) / 30 + 0.031 for i in range(11, 20)]
+        degerler = [d for d in (h.ekle(t) for t in zamanlar) if d is not None]
+        self.assertLess(max(degerler), 33.0)
+
+    def test_pencere_eski_kareleri_unutur(self):
+        h = KareHizi(pencere=5, en_az=2)
+        for i in range(5):
+            h.ekle(i * 1.0)  # 1 FPS
+        for i in range(5):
+            son = h.ekle(5.0 + i * 0.1)  # 10 FPS
+        self.assertAlmostEqual(son, 10.0, places=6)
+
+    def test_sifirla(self):
+        h = KareHizi(pencere=30, en_az=2)
+        h.ekle(0.0), h.ekle(0.1)
+        h.sifirla()
+        self.assertIsNone(h.ekle(5.0))
 
 
 class CikarimIstatistigiTesti(unittest.TestCase):

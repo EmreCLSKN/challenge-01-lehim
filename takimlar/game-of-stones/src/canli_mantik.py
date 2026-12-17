@@ -191,27 +191,54 @@ class OynatmaSaati:
 class OkumaDenetimi:
     """Canlı kameradan okuma başarısız olunca ne yapılacağı (anlık USB/V4L2 aksamaları için).
 
-    Art arda `sinir` başarısız okumaya kadar "bekle" (kısa bekleyip yeniden dene); sınır aşılınca
-    bir kez "yeniden_ac" (kamerayı bırakıp yeniden aç); yeniden açılan kamera da yanıt vermezse
-    "vazgec". Başarılı bir okuma sayacı ve yeniden açma hakkını sıfırlar.
+    Art arda `sinir` başarısız okumaya kadar ya da son başarılı okumadan beri `sure_siniri` saniye
+    geçene kadar "bekle" (kısa bekleyip yeniden dene); ikisinden biri aşılınca bir kez "yeniden_ac"
+    (kamerayı bırakıp yeniden aç); yeniden açılan kamera da aynı süre/sayı içinde kare vermezse
+    "vazgec". Süre sınırı, takılan V4L2 aygıtında her read() ~10 sn beklediği için gerekir (yalnızca
+    sayaçla yeniden açma ~5 dk sürerdi). Başarılı bir okuma sayacı, saati ve yeniden açma hakkını sıfırlar.
     """
 
-    def __init__(self, sinir: int = 30):
-        self.sinir = sinir
+    def __init__(self, sinir: int = 30, sure_siniri: float = 3.0, saat: Callable[[], float] = time.monotonic):
+        self.sinir, self.sure_siniri, self.saat = sinir, sure_siniri, saat
         self.basarili()
 
     def basarili(self) -> None:
         self.ardisik = 0
         self.yeniden_acildi = False
+        self.baslangic = self.saat()
 
     def basarisiz(self) -> str:
         self.ardisik += 1
-        if self.ardisik < self.sinir:
+        if self.ardisik < self.sinir and self.saat() - self.baslangic < self.sure_siniri:
             return "bekle"
         if not self.yeniden_acildi:
-            self.yeniden_acildi, self.ardisik = True, 0
+            # yeniden açılan kameraya da aynı süre ve sayı tanınır
+            self.yeniden_acildi, self.ardisik, self.baslangic = True, 0, self.saat()
             return "yeniden_ac"
         return "vazgec"
+
+
+class KareHizi:
+    """Ekrandaki kare hızı: son `pencere` işlenen karenin zaman damgalarından (kayan pencere).
+
+    Anlık aralıkların üstel ortalaması, geride kalan video oynatma iki kareyi art arda işleyince
+    (yetişme) ya da ilk aralık döngü öncesinden ölçülünce yüzlerce FPS gösteriyordu. `en_az`
+    kareden azken değer yoktur (sayfa "-" gösterir).
+    """
+
+    def __init__(self, pencere: int = 30, en_az: int = 5):
+        self.en_az = max(2, en_az)
+        self.zamanlar: deque[float] = deque(maxlen=max(self.en_az, pencere))
+
+    def ekle(self, zaman: float) -> float | None:
+        self.zamanlar.append(zaman)
+        if len(self.zamanlar) < self.en_az:
+            return None
+        gecen = self.zamanlar[-1] - self.zamanlar[0]
+        return (len(self.zamanlar) - 1) / gecen if gecen > 0 else None
+
+    def sifirla(self) -> None:
+        self.zamanlar.clear()
 
 
 class CikarimIstatistigi:

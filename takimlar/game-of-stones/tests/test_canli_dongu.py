@@ -213,6 +213,128 @@ class AnaDonguTesti(unittest.TestCase):
                 self.assertEqual(durumlar[:isinma], ["hazirlaniyor"] * isinma)
                 self.assertTrue(set(durumlar[12:]) <= beklenen, durumlar)
 
+    def kayitla(self, kameralar, *argumanlar, durdur=None):
+        """calistir() gibi; ayrıca yayına giden her durumu self.durumlar'a yazar."""
+        import canli
+
+        self.durumlar = []
+        gercek = canli.Yayin.guncelle
+
+        def kaydet(yayin, jpeg, durum):
+            self.durumlar.append(dict(durum))
+            return gercek(yayin, jpeg, durum)
+
+        with mock.patch.object(canli.Yayin, "guncelle", autospec=True, side_effect=kaydet):
+            return self.calistir(kameralar, *argumanlar, durdur=durdur)
+
+    def ozet(self) -> dict:
+        satir = next(s for s in self.cikti.splitlines() if s.startswith("Özet:"))
+        return dict(parca.split("=", 1) for parca in satir.split()[1:])
+
+    def test_yeniden_acilan_kamera_once_isinir(self):
+        # R1: kamera yeniden açılınca pozlama karanlıktan başlar; ısınma yeniden uygulanmazsa
+        # eski referansa göre "nesne var" sayılır ve boş kutuda model çalışır.
+        durdur = threading.Event()
+        ilk = SahteKamera(40, kare_uret=lambda sira: np.full((120, 160, 3), 200, dtype=np.uint8))
+
+        def rampa(sira):  # 20 karede karanlıktan referans parlaklığına, sonra sabit
+            return np.full((120, 160, 3), min(200, 10 + 10 * sira), dtype=np.uint8)
+
+        ikinci = SahteKamera(0, sonsuz=True, kare_uret=rampa,
+                             okununca=lambda k: k.okuma >= 80 and durdur.set())
+        kod, hata = self.calistir([ilk, ikinci], "--kamera", "0", "--port", "0", durdur=durdur)
+        self.assertEqual(kod, 0, hata)
+        self.assertEqual(self.acilan, 2)
+        self.assertEqual(self.ozet()["cikarim"], "0", self.cikti)  # boş kutuda hiç çıkarım yok
+
+    def test_ozet_fps_video_sonundaki_beklemeyi_saymaz(self):
+        # R2: video bitince yayında beklenen süre ort_fps'i düşürmemeli.
+        port, durdur, sonuc = bos_port(), threading.Event(), {}
+
+        def is_parcacigi():
+            sonuc["kod"], _ = self.calistir([SahteKamera(15, fps=30.0)], "--kamera", "video.mp4",
+                                            "--port", str(port), durdur=durdur)
+
+        t = threading.Thread(target=is_parcacigi, daemon=True)
+        t.start()
+        try:
+            bitis = time.monotonic() + 15
+            while time.monotonic() < bitis:
+                try:
+                    if durum_oku(port).get("durum") == "bitti":
+                        break
+                except OSError:
+                    pass
+                time.sleep(0.05)
+            time.sleep(1.0)  # video bitti, yayında bekleniyor
+        finally:
+            durdur.set()
+            t.join(10)
+        self.assertEqual(sonuc.get("kod"), 0)
+        self.assertGreater(float(self.ozet()["ort_fps"]), 20.0, self.cikti)
+
+    def test_kare_vermeyen_video_hatayla_biter(self):
+        # R3: okunamayan dosya --dongu ile sonsuz döngüye girmemeli, onsuz başarı sayılmamalı.
+        for ek in ((), ("--dongu",)):
+            with self.subTest(ek=ek):
+                durdur = threading.Event()
+                zamanlayici = threading.Timer(3.0, durdur.set)  # düzeltme yoksa testi asılı bırakma
+                zamanlayici.start()
+                try:
+                    kod, hata = self.calistir([SahteKamera(0, fps=30.0)], "--kamera", "bozuk.mp4",
+                                              "--port", "0", *ek, durdur=durdur)
+                finally:
+                    zamanlayici.cancel()
+                self.assertEqual(kod, 1)
+                self.assertIn("kare okunamadı", hata)
+
+    def test_video_bitince_ortalama_cikarim_yayinda_kalir(self):
+        # R7: "bitti" ve "yeniden_baglaniyor" durumlarında ortalama/p95 kaybolmamalı.
+        kod, _ = self.kayitla([SahteKamera(5, fps=200.0)], "--kamera", "video.mp4", "--port", "0",
+                              "--bitince-cik")
+        self.assertEqual(kod, 0)
+        durdur = threading.Event()
+        kod, _ = self.kayitla([SahteKamera(3), SahteKamera(0)], "--kamera", "0", "--port", "0", durdur=durdur)
+        ara = [d for d in self.durumlar if d["durum"] == "yeniden_baglaniyor"]
+        self.assertTrue(ara)
+        for anahtar in ("ort_cikarim_ms", "p95_cikarim_ms", "cikarim_sayisi"):
+            self.assertIn(anahtar, ara[-1])
+
+    def test_video_bitti_durumunda_ortalama_alanlari(self):
+        port, durdur, sonuc = bos_port(), threading.Event(), {}
+
+        def is_parcacigi():
+            sonuc["kod"], _ = self.calistir([SahteKamera(3, fps=100.0)], "--kamera", "video.mp4",
+                                            "--port", str(port), durdur=durdur)
+
+        t = threading.Thread(target=is_parcacigi, daemon=True)
+        t.start()
+        try:
+            son, bitis = None, time.monotonic() + 15
+            while time.monotonic() < bitis:
+                try:
+                    son = durum_oku(port)
+                    if son.get("durum") == "bitti":
+                        break
+                except OSError:
+                    pass
+                time.sleep(0.05)
+        finally:
+            durdur.set()
+            t.join(10)
+        self.assertEqual(son and son.get("durum"), "bitti")
+        for anahtar in ("ort_cikarim_ms", "p95_cikarim_ms", "cikarim_sayisi"):
+            self.assertIn(anahtar, son)
+
+    def test_video_kare_hizi_dosya_fps_ini_asmaz(self):
+        # R11: ilk aralık döngüden önceki ana göre ölçülünce FPS ilk saniyelerde yüzlerce çıkıyordu.
+        kod, _ = self.kayitla([SahteKamera(30, fps=30.0)], "--kamera", "video.mp4", "--port", "0",
+                              "--bitince-cik")
+        self.assertEqual(kod, 0)
+        fpsler = [d["fps"] for d in self.durumlar if d.get("fps") is not None]
+        self.assertTrue(fpsler)
+        self.assertLess(max(fpsler), 40.0, fpsler[:5])
+
     def test_cikista_ozet_satiri_yazilir(self):
         kod, _ = self.calistir([SahteKamera(10, fps=200.0)], "--kamera", "video.mp4", "--port", "0",
                                "--bitince-cik")
