@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import gc
+import hashlib
 import json
 import os
 import shutil
@@ -53,6 +54,15 @@ def guvenli_yol_coz(yol: Path | str, kok: Path | None = None) -> Path:
     if aday != taban and not aday.startswith(taban + os.sep):
         raise ValueError(f"Güvenlik: çalışma dizini dışındaki yola erişim reddedildi: {yol}")
     return Path(aday)
+
+
+def dosya_sha256(yol: Path) -> str:
+    """Dosyanın sha256 özeti (src/model_kontrol.py dosya_ozeti ile aynı biçim)."""
+    h = hashlib.sha256()
+    with open(yol, "rb") as f:
+        for parca in iter(lambda: f.read(1 << 20), b""):
+            h.update(parca)
+    return h.hexdigest()
 
 
 def _goreli_yol(yol: Path, kok: Path | None = None) -> str:
@@ -406,6 +416,9 @@ def tidl_derle(
     return {
         "soc": os.environ.get("SOC", "bilinmiyor"),
         "model": _goreli_yol(model_yolu),
+        # G-37: model_kontrol.py artifacts_uyumu bu özeti model/model.onnx ile karşılaştırır;
+        # model değişip artifacts yeniden derlenmezse O1'den önce yakalanır.
+        "model_sha256": dosya_sha256(model_yolu),
         "artifacts": _goreli_yol(artifacts_dizini),
         "tensor_bits": tensor_bits,
         "accuracy_level": accuracy_level,

@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -156,6 +157,26 @@ class TidlDerleTesti(unittest.TestCase):
             with mock.patch.dict(sys.modules, {"onnxruntime": sahte_ort}):
                 with self.assertRaises(RuntimeError):
                     td.host_emulasyon_karsilastir(ic, kok / "art", kal)
+
+    def test_rapor_derlenen_modelin_ozetini_icerir(self) -> None:
+        # G-37: model_kontrol.py artifacts_uyumu, artifacts'in hangi model.onnx'ten derlendiğini buradan bilir.
+        with tempfile.TemporaryDirectory() as tmp:
+            kok = Path(tmp).resolve()
+            model = kok / "model.onnx"
+            model.write_bytes(b"onnx-icerik")
+            kal = kok / "kal"
+            _bos_gorsel(kal / "pet" / "pet-1_1.jpg")
+            girdi = type("G", (), {"name": "input"})()
+            oturum = type("O", (), {"get_inputs": lambda self: [girdi], "run": lambda self, *a, **k: None})()
+            sahte_ort = type("SahteOrt", (), {
+                "get_available_providers": staticmethod(lambda: ["TIDLCompilationProvider", "CPUExecutionProvider"]),
+                "InferenceSession": staticmethod(lambda *a, **k: oturum),
+            })
+            with mock.patch.dict(sys.modules, {"onnxruntime": sahte_ort}), \
+                    mock.patch.object(td, "gecici_shape_inference_kopyala", side_effect=lambda m, _d: m), \
+                    mock.patch.dict(os.environ, {"TIDL_TOOLS_PATH": "/opt/tidl"}):
+                rapor = td.tidl_derle(model, kal, kok / "art", kare_sayisi=1)
+        self.assertEqual(rapor["model_sha256"], hashlib.sha256(b"onnx-icerik").hexdigest())
 
     def test_tidl_provider_yoksa_acik_hata_verir(self) -> None:
         sahte_ort = type("SahteOrt", (), {"get_available_providers": staticmethod(lambda: ["CPUExecutionProvider"])})
