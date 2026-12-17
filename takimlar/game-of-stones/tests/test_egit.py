@@ -5,7 +5,9 @@
 """
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import pickle
 import random
@@ -130,6 +132,27 @@ class EgitCekirdekTesti(unittest.TestCase):
             self.assertTrue(all(o.etiket == -1 and o.sinif == "ood" for o in liste))
             with self.assertRaises(ValueError):
                 egit.ood_ornekleri_topla([ood], test_idler={"ood-002"})
+            with self.assertRaises(ValueError):
+                egit.ood_ornekleri_topla([ood], test_idler=set(), val_idler={"ood-001"})
+
+    def test_egitim_ayari_ve_ood_parametre_dogrulamasi(self) -> None:
+        with self.assertRaises(ValueError):
+            egit.EgitimAyari(dik_dondurme_olasiligi=-0.1)
+        with self.assertRaises(ValueError):
+            egit.EgitimAyari(ood_agirlik=-0.05)
+        with self.assertRaises(ValueError):
+            egit.EgitimAyari(saha_orani=1.2)
+        with self.assertRaises(ValueError):
+            egit._AtikVeriSeti([], egitim_mi=False, dik_dondurme_olasiligi=-0.2)
+        with self.assertRaises(ValueError):
+            egit._ood_yukleyici_hazirla([], egit.EgitimAyari(ood_agirlik=0.05), pin=False)
+
+        sahte = [egit.Ornek(Path("ood.jpg"), -1, "ood", "ood_train", "ood-1")]
+        hata_akisi = io.StringIO()
+        with contextlib.redirect_stderr(hata_akisi):
+            durum = egit._ood_yukleyici_hazirla(sahte, egit.EgitimAyari(ood_agirlik=0.0), pin=False)
+        self.assertIsNone(durum)
+        self.assertIn("UYARI", hata_akisi.getvalue())
 
     def test_makro_f1_ve_dogruluk(self) -> None:
         gercek = np.array([0, 0, 1, 1, 2, 2, 3, 3])
@@ -195,6 +218,42 @@ class EgitOnnxIhracTesti(unittest.TestCase):
         # Kötü ayrılmış: OOD yüksek güvenle (düşük enerji) tahmin ediliyor -> pozitif ceza
         ood_kotu = torch.tensor([[0.0, 0.0, 0.0, 6.0]])
         self.assertGreater(float(egit.enerji_marj_kaybi(id_iyi, ood_kotu, -4.0, -1.5)), 10.0)
+
+    def test_ood_yukleyici_drop_last_ve_tek_ileri_gecis(self) -> None:
+        import torch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            kok = Path(tmp).resolve()
+            ornekler = []
+            for i in range(5):
+                p = _kaydet(kok / f"ood-{i}_1.jpg", i + 10)
+                ornekler.append(egit.Ornek(p, -1, "ood", "ood_train", f"ood-{i}"))
+
+            # len(ood)=5 > yigin=4 -> drop_last=True; len(ood)=5 <= yigin=8 -> drop_last=False
+            d_buyuk = egit._ood_yukleyici_hazirla(ornekler, egit.EgitimAyari(yigin=4, ood_agirlik=0.05, isci=0), pin=False)
+            d_kucuk = egit._ood_yukleyici_hazirla(ornekler, egit.EgitimAyari(yigin=8, ood_agirlik=0.05, isci=0), pin=False)
+            self.assertIsNotNone(d_buyuk)
+            self.assertIsNotNone(d_kucuk)
+            self.assertTrue(d_buyuk.yukleyici.drop_last)
+            self.assertFalse(d_kucuk.yukleyici.drop_last)
+
+            # _bir_epoch_egit OOD varken ID + OOD için tek ileri geçiş (torch.cat) yapmalı
+            cagri_boyutlari: list[int] = []
+
+            class _SayacModel(torch.nn.Module):
+                def __init__(self) -> None:
+                    super().__init__()
+                    self.lin = torch.nn.Linear(3, 4)
+
+                def forward(self, x):
+                    cagri_boyutlari.append(int(x.shape[0]))
+                    return self.lin(x.mean(dim=(2, 3)))
+
+            model = _SayacModel()
+            opt = torch.optim.SGD(model.parameters(), lr=0.01)
+            sahte_yukleyici = [(torch.zeros((2, 3, 224, 224)), torch.tensor([0, 1]))]
+            egit._bir_epoch_egit(model, sahte_yukleyici, torch.nn.CrossEntropyLoss(), opt, torch.device("cpu"), None, d_buyuk)
+            self.assertEqual(cagri_boyutlari, [6])  # 2 ID + 4 OOD tek geçişte
 
 
 if __name__ == "__main__":

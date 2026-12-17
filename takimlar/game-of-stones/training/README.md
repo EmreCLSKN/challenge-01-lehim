@@ -85,7 +85,9 @@ python3 training/egit.py veri_seti/trashnet_egitim veri_seti/taco_ek_egitim \
   --val-logit-cikti val_logitler.npz
 
 # Model B v3 (ek TR cam/saha + 90° dik açı döndürme + opsiyonel ayrı OOD Outlier Exposure)
-# Not: --ood-dizinleri değerlendirmede kullanılan OOD kümesinden ayrı (ör. yalnız eğitim OOD) olmalıdır.
+# Not: --ood-dizinleri değerlendirmede kullanılan OOD kümesinden ayrı olmalıdır. Örneğin
+# eğitimde trashnet_ood kullanıldıysa zor_ood_degerlendir.py raporunda görülmemiş OOD
+# olarak yalnızca veri_seti/ood_seti (60) ayrı raporlanmalıdır (K-18/K-19).
 python3 training/egit.py veri_seti/trashnet_egitim veri_seti/taco_ek_egitim veri_seti/saha_cam_egitim \
   --siniflar test-seti/siniflar.txt \
   --bolme-raporu docs/bolme_raporu.json \
