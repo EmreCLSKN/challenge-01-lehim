@@ -26,6 +26,26 @@ import karar
 
 BOS, HAREKETLI, SABIT = "bos", "hareketli", "sabit"
 
+# Büyük karar kutusunun altındaki kısa yönlendirme (yalnızca arayüz; karar.py'nin 3'lü kararı
+# değişmez). Renkler sıfır atık biriktirme ekipmanı renkleridir; DOA kararıyla çelişmesin diye
+# "DOA yoksa" diye verilir. Sınıf, kararın çoğunluk sınıfından gelir (anlık tahmin titremesin).
+YONLENDIRME = {
+    "pet": "DOA yoksa: sarı kutu (plastik)",
+    "cam": "DOA yoksa: yeşil kutu (cam)",
+    "metal": "DOA yoksa: açık gri kutu (metal)",
+    "kagit-karton": "Kâğıt / karton geri dönüşümü",
+}
+# "Emin değilim" sınıf içi nesnelerde de çıkar (ör. zor açıdan cam); nesneyi pil sanmayan metin.
+EMIN_DEGIL_UYARISI = "DOA'ya atmayın, ikincil kontrole bırakın. Pil ya da elektronikse özel toplama noktasına."
+
+
+def alt_bilgi(kesin: str | None, kesin_sinif: str | None) -> str | None:
+    if kesin is None:
+        return None
+    if kesin == karar.KARAR_EMIN_DEGIL:
+        return EMIN_DEGIL_UYARISI
+    return YONLENDIRME.get(kesin_sinif)
+
 
 class KareKapisi:
     """Küçültülmüş karelerden kutunun durumunu çıkarır: "bos", "hareketli" ya da "sabit".
@@ -245,6 +265,7 @@ class CanliKarar:
         self.oylama = oylama
         self.kesin: str | None = None
         self.istatistik = CikarimIstatistigi()
+        self.sinif_oylari: deque[tuple[str, str]] = deque(maxlen=oylama.oylar.maxlen)  # (anlık karar, sınıf)
 
     def isle(self, kare: np.ndarray, model_cagir: Callable[[tuple | None], np.ndarray]) -> dict:
         """`model_cagir(kutu)` yalnızca nesne sabitken çağrılır ve ham logitleri döndürür.
@@ -255,9 +276,10 @@ class CanliKarar:
         durum = {"durum": self.kapi.guncelle(kare), "karar": None, "anlik_sinif": None,
                  "anlik_karar": None, "enerji": None, "guven": None, "cikarim_yapildi": False,
                  "cikarim_ms": None, "kutu": None, "ort_cikarim_ms": self.istatistik.ortalama(),
-                 "cikarim_sayisi": self.istatistik.sayi}
+                 "cikarim_sayisi": self.istatistik.sayi, "kesin_sinif": None, "alt_bilgi": None}
         if durum["durum"] != SABIT:
             self.oylama.sifirla()
+            self.sinif_oylari.clear()
             self.kesin = None
             return durum
 
@@ -275,7 +297,12 @@ class CanliKarar:
         e = float(karar.enerji(logit, self.T))
         anlik = karar.karar_ver(sinif, e, self.esik)
         self.kesin = self.oylama.ekle(anlik)
+        self.sinif_oylari.append((anlik, sinif))
+        kesin_sinif = None
+        if self.kesin is not None and self.kesin != karar.KARAR_EMIN_DEGIL:
+            kesin_sinif = Counter(s for k, s in self.sinif_oylari if k == self.kesin).most_common(1)[0][0]
         guven = float(np.max(karar.olasilik(logit, self.T)))  # sıcaklık ölçekli en yüksek olasılık
         durum.update(karar=self.kesin, anlik_sinif=sinif, anlik_karar=anlik, enerji=e, guven=guven,
-                     cikarim_yapildi=True)
+                     cikarim_yapildi=True, kesin_sinif=kesin_sinif,
+                     alt_bilgi=alt_bilgi(self.kesin, kesin_sinif))
         return durum

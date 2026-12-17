@@ -141,11 +141,12 @@ SAYFA = """<!DOCTYPE html>
  .panel{flex:1;min-width:260px}
  #karar{font-size:44px;font-weight:800;padding:18px;border-radius:10px;background:#333;text-align:center}
  #karar.doa{background:#0a7d3b}#karar.mavi{background:#1450b8}#karar.emin{background:#a86b00}
+ #alt{min-height:1.4em;margin-top:8px;font-size:18px;color:#ddd;text-align:center}
  table{margin-top:14px;border-collapse:collapse;width:100%}td{padding:4px 6px;border-bottom:1px solid #333}
  td:first-child{color:#999}button{margin-top:14px;padding:10px 14px;font-size:15px;border-radius:8px}
 </style></head><body><div class="kap">
 <img id="akis" src="/akis.mjpg" alt="Kamera görüntüsü">
-<div class="panel"><div id="karar">bağlanıyor</div>
+<div class="panel"><div id="karar">bağlanıyor</div><div id="alt"></div>
 <table>
  <tr><td>Kutu</td><td id="durum">-</td></tr>
  <tr><td>Anlık tahmin</td><td id="anlik">-</td></tr>
@@ -167,7 +168,7 @@ const SATIRLAR=__SATIRLAR__;
 const DURGUN_MS=2000;  // bu süre yeni kare gelmezse işleme döngüsü donmuş sayılır
 const img=document.getElementById('akis');
 let kopuk=false,sonSira=null,sonDegisim=Date.now();
-function temizle(){for(const i of SATIRLAR)document.getElementById(i).textContent="-";}
+function temizle(){for(const i of SATIRLAR)document.getElementById(i).textContent="-";document.getElementById('alt').textContent="";}
 // Sunucu yeniden başlar ya da ağ kısa süre koparsa görüntü akışı kendini yeniden açar.
 function akisiAc(){img.src="/akis.mjpg?t="+Date.now();}
 img.onerror=()=>setTimeout(akisiAc,1000);
@@ -181,6 +182,7 @@ async function yenile(){
    k.textContent="akış durdu";k.className="";temizle();return;}
   k.textContent=d.karar||({bos:"kutu boş",bitti:"video bitti",yeniden_baglaniyor:"kamera bağlanıyor",
    hazirlaniyor:"hazırlanıyor"}[d.durum]||"bekleniyor");k.className=SINIF[d.karar]||"";
+  document.getElementById('alt').textContent=d.alt_bilgi||"";
   document.getElementById('durum').textContent=KUTU[d.durum]||"-";
   document.getElementById('anlik').textContent=d.anlik_sinif?d.anlik_sinif+" → "+d.anlik_karar:"-";
   document.getElementById('guven').textContent=d.guven==null?"-":"%"+(100*d.guven).toFixed(0);

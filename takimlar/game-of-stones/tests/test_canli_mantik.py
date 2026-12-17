@@ -406,5 +406,42 @@ class CikarimIstatistigiTesti(unittest.TestCase):
         self.assertGreaterEqual(bos["ort_cikarim_ms"], 0.0)
 
 
+class AltBilgiTesti(unittest.TestCase):
+    """Büyük 3'lü karar değişmez; altında kutu rengi ya da 'emin değilim' uyarısı gösterilir."""
+
+    def karar_ver(self, *siniflar, esik=None, x=8.0):
+        ck = yeni_karar(esik=esik)
+        model = SayanModel(*[logit(s, x) for s in siniflar])
+        for _ in range(3 + len(siniflar)):  # 3 hareketli/sabitlenme karesi + her çıkarım
+            durum = ck.isle(nesneli(), model)
+        return durum
+
+    def test_renk_cogunluk_sinifindan_gelir(self):
+        durum = self.karar_ver("pet", "cam", "pet", "pet")  # hepsi DOA; çoğunluk pet
+        self.assertEqual(durum["karar"], karar.KARAR_DOA)
+        self.assertEqual(durum["kesin_sinif"], "pet")
+        self.assertIn("sarı", durum["alt_bilgi"])
+
+    def test_her_sinifin_kutu_rengi(self):
+        for sinif, renk in (("cam", "yeşil"), ("metal", "açık gri"), ("kagit-karton", "Kâğıt")):
+            with self.subTest(sinif=sinif):
+                self.assertIn(renk, self.karar_ver(sinif, sinif, sinif)["alt_bilgi"])
+
+    def test_emin_degilimde_tarafsiz_uyari(self):
+        durum = self.karar_ver("cam", "cam", "cam", esik=-100.0)  # her enerji eşiğin üstünde
+        self.assertEqual(durum["karar"], karar.KARAR_EMIN_DEGIL)
+        self.assertIsNone(durum["kesin_sinif"])
+        self.assertIn("ikincil kontrol", durum["alt_bilgi"])
+        self.assertNotIn("yeşil", durum["alt_bilgi"])
+
+    def test_karar_yokken_alt_bilgi_yok(self):
+        ck, model = yeni_karar(), SayanModel(logit("pet"))
+        self.assertIsNone(ck.isle(BOS, model)["alt_bilgi"])
+        for _ in range(4):  # yalnız 1 çıkarım: çoğunluk yok
+            durum = ck.isle(nesneli(), model)
+        self.assertIsNone(durum["karar"])
+        self.assertIsNone(durum["alt_bilgi"])
+
+
 if __name__ == "__main__":
     unittest.main()

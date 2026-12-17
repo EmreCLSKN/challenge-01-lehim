@@ -154,6 +154,12 @@ class WebSunucusuTesti(unittest.TestCase):
         self.assertIn("ort_ms", canli.SATIR_KIMLIKLERI)
         self.assertIn("d.ort_cikarim_ms", canli.SAYFA)
 
+    def test_sayfada_alt_bilgi_var_ve_baglanti_kopunca_silinir(self):
+        self.assertIn('id="alt"', canli.SAYFA)
+        self.assertIn("d.alt_bilgi", canli.SAYFA)
+        temizle = canli.SAYFA.split("function temizle(){", 1)[1].split("}", 1)[0]
+        self.assertIn("'alt'", temizle)
+
     def test_durum_json_doner(self):
         self.yayin.guncelle(JPEG, {"karar": "DOA'ya uygun", "fps": 12.5})
         with urllib.request.urlopen(self.adres + "/durum", timeout=5) as yanit:
