@@ -84,6 +84,18 @@ python3 training/egit.py veri_seti/trashnet_egitim veri_seti/taco_ek_egitim \
   --cikti-onnx model/model.onnx \
   --val-logit-cikti val_logitler.npz
 
+# Model B v3 (ek TR cam/saha + 90° dik açı döndürme + opsiyonel ayrı OOD Outlier Exposure)
+# Not: --ood-dizinleri değerlendirmede kullanılan OOD kümesinden ayrı (ör. yalnız eğitim OOD) olmalıdır.
+python3 training/egit.py veri_seti/trashnet_egitim veri_seti/taco_ek_egitim veri_seti/saha_cam_egitim \
+  --siniflar test-seti/siniflar.txt \
+  --bolme-raporu docs/bolme_raporu.json \
+  --dik-dondurme 0.5 \
+  --ood-dizinleri veri_seti/trashnet_ood \
+  --ood-agirlik 0.05 \
+  --ood-marj-ic -4.0 --ood-marj-dis -1.5 \
+  --cikti-onnx model/model.onnx \
+  --val-logit-cikti val_logitler.npz
+
 # Sözleşme doğrulaması
 python3 src/model_kontrol.py
 ```
