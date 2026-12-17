@@ -66,6 +66,22 @@ class EgitimAyari:
     tohum: int = 42
     isci: int = 0 if os.name == "nt" else 2
     on_egitimli: bool = True
+    # Model B v3 iyileştirmeleri (varsayılanlar 0.0: eski Model A / B v2 koşularıyla birebir uyumlu)
+    dik_dondurme_olasiligi: float = 0.0
+    ood_agirlik: float = 0.0
+    ood_marj_ic: float = -4.0
+    ood_marj_dis: float = -1.5
+
+
+@dataclass
+class _OodDurum:
+    """Eğitim sırasında OOD yığınlarını döndürmek için hafif durum tutucu."""
+
+    yukleyici: object
+    agirlik: float
+    marj_ic: float
+    marj_dis: float
+    yineleyici: object = None
 
 
 def guvenli_yol_coz(yol: Path | str, kok: Path | None = None) -> Path:
@@ -144,32 +160,66 @@ def ornekleri_ayir(
     return train_liste, val_liste
 
 
+def _kaynak_alani(kaynak: str) -> str:
+    return "studyo" if "trashnet" in kaynak.lower() else "saha"
+
+
 def ornek_agirliklari_hesapla(ornekler: list[Ornek], saha_orani: float) -> list[float]:
-    """Sınıf ve kaynak (TrashNet/TACO) dengeli örnekleme ağırlıkları üretir."""
-    kaynaklar = sorted({o.kaynak for o in ornekler})
-    sayac = Counter((o.kaynak, o.etiket) for o in ornekler)
-    if len(kaynaklar) == 1:
+    """Sınıf ve alan (stüdyo/saha) dengeli örnekleme ağırlıkları üretir.
+
+    Not (G-34 / Model B v3): Önceki sürüm `saha_orani` payını her saha klasörüne eşit
+    bölüyordu; bu nedenle yalnız `cam` içeren ek bir klasör (`saha_cam_egitim/`) eklendiğinde
+    `cam` sınıfı aşırı örnekleniyordu. Yeni sürüm tüm saha kaynaklarını (`trashnet` dışı)
+    tek `saha` alanında birleştirip sınıf bazında eşit pay verir (2 kaynaklı
+    `trashnet_egitim + taco_ek_egitim` düzeninde önceki dağılımla matematiksel olarak özdeştir).
+    """
+    alanlar = [_kaynak_alani(o.kaynak) for o in ornekler]
+    benzersiz_alan = sorted(set(alanlar))
+    if len(benzersiz_alan) == 1:
         sinif_sayac = Counter(o.etiket for o in ornekler)
         return [1.0 / sinif_sayac[o.etiket] for o in ornekler]
 
-    # TACO/saha kaynakları ile stüdyo (TrashNet) kaynaklarını dengeler
-    saha_kaynaklar = {k for k in kaynaklar if "trashnet" not in k.lower()}
-    studyo_kaynaklar = set(kaynaklar) - saha_kaynaklar
-    if not saha_kaynaklar or not studyo_kaynaklar:
-        return [1.0 / sayac[(o.kaynak, o.etiket)] for o in ornekler]
+    alan_payi = {"saha": float(saha_orani), "studyo": 1.0 - float(saha_orani)}
+    alan_sinif_sayac = Counter((alan, o.etiket) for alan, o in zip(alanlar, ornekler))
+    alan_sinif_adedi = {
+        alan: len({o.etiket for a, o in zip(alanlar, ornekler) if a == alan})
+        for alan in benzersiz_alan
+    }
+    return [
+        alan_payi[alan] / (alan_sinif_adedi[alan] * alan_sinif_sayac[(alan, o.etiket)])
+        for alan, o in zip(alanlar, ornekler)
+    ]
 
-    kaynak_payi = {}
-    for k in kaynaklar:
-        if k in saha_kaynaklar:
-            kaynak_payi[k] = saha_orani / len(saha_kaynaklar)
-        else:
-            kaynak_payi[k] = (1.0 - saha_orani) / len(studyo_kaynaklar)
 
-    agirliklar = []
-    for o in ornekler:
-        # Her (kaynak, sınıf) grubu kendi kaynağı içinde eşit sınıf payı alır
-        agirliklar.append(kaynak_payi[o.kaynak] / sayac[(o.kaynak, o.etiket)])
-    return agirliklar
+def ood_ornekleri_topla(ood_dizinleri: list[Path], test_idler: set[str]) -> list[Ornek]:
+    """Outlier Exposure için ayrı OOD eğitim görsellerini toplar; kilitli test kimliğini engeller (K-18)."""
+    ornekler: list[Ornek] = []
+    for dizin in ood_dizinleri:
+        if not dizin.is_dir():
+            raise FileNotFoundError(f"OOD dizini bulunamadı: {dizin}")
+        for yol in sorted(dizin.rglob("*")):
+            if not yol.is_file() or yol.suffix.lower() not in bolme.UZANTILAR:
+                continue
+            nid = bolme.nesne_kimligi(yol)
+            if nid in test_idler:
+                raise ValueError(f"K-18 sızıntı engeli: kilitli test nesnesi OOD dizininde: {nid}")
+            ornekler.append(Ornek(yol=yol, etiket=-1, sinif="ood", kaynak=dizin.name, nesne_id=nid))
+    if not ornekler:
+        raise ValueError("Verilen OOD dizinlerinde uygun görüntü bulunamadı")
+    return ornekler
+
+
+def enerji_marj_kaybi(logit_ic, logit_dis, marj_ic: float = -4.0, marj_dis: float = -1.5):
+    """Liu et al. (2020) enerji marjı kaybı (src/karar.py `E = -logsumexp(logit)` ile uyumlu).
+
+    ID örneklerini `<= marj_ic` (yüksek güven), OOD örneklerini `>= marj_dis` (belirsiz)
+    tarafına iter; yabancı nesnelerin `kagit-karton` sınıfına yüksek güvenle kaymasını azaltır.
+    """
+    import torch
+
+    e_ic = -torch.logsumexp(logit_ic.float(), dim=1)
+    e_dis = -torch.logsumexp(logit_dis.float(), dim=1)
+    return torch.relu(e_ic - marj_ic).pow(2).mean() + torch.relu(marj_dis - e_dis).pow(2).mean()
 
 
 def degerlendirme_tensoru(yol: Path) -> np.ndarray:
@@ -214,10 +264,28 @@ def _tohum_sabitle(tohum: int) -> None:
         torch.cuda.manual_seed_all(tohum)
 
 
+class _RastgeleDikAciDondur:
+    """PIL görüntüsünü verilen olasılıkla 90/180/270 derece döndürür (Windows pickle uyumlu).
+
+    Not (G-34 / canlı test): TrashNet görsellerinin çoğu yatay (landscape) olduğu için
+    yalnız ±25° döndürmede dikey metal kutu/şişeler belirsiz kalabiliyordu.
+    """
+
+    def __init__(self, olasilik: float):
+        if not 0.0 <= olasilik <= 1.0:
+            raise ValueError(f"dik_dondurme_olasiligi [0, 1] aralığında olmalı: {olasilik}")
+        self.olasilik = float(olasilik)
+
+    def __call__(self, img: Image.Image) -> Image.Image:
+        if self.olasilik <= 0.0 or random.random() >= self.olasilik:
+            return img
+        return img.rotate(random.choice((90, 180, 270)), expand=True)
+
+
 class _AtikVeriSeti:
     """Windows spawn ve Linux fork DataLoader'ları ile uyumlu hafif veri seti sarmalayıcısı."""
 
-    def __init__(self, ornekler: list[Ornek], egitim_mi: bool):
+    def __init__(self, ornekler: list[Ornek], egitim_mi: bool, dik_dondurme_olasiligi: float = 0.0):
         self.ornekler = ornekler
         self.egitim_mi = egitim_mi
         self._pil_artirma = None
@@ -226,7 +294,10 @@ class _AtikVeriSeti:
             from torchvision import transforms
             from torchvision.transforms import InterpolationMode
 
-            self._pil_artirma = transforms.Compose([
+            adimlar: list[object] = []
+            if dik_dondurme_olasiligi > 0.0:
+                adimlar.append(_RastgeleDikAciDondur(dik_dondurme_olasiligi))
+            adimlar.extend([
                 transforms.RandomResizedCrop(
                     onisleme.BOYUT,
                     scale=(0.60, 1.0),
@@ -241,6 +312,7 @@ class _AtikVeriSeti:
                 transforms.RandomApply([transforms.GaussianBlur(kernel_size=3, sigma=(0.1, 1.5))], p=0.2),
                 transforms.RandomGrayscale(p=0.05),
             ])
+            self._pil_artirma = transforms.Compose(adimlar)
             self._silme = transforms.RandomErasing(p=0.15, scale=(0.02, 0.12), ratio=(0.3, 3.3), value=0.0)
 
     def __len__(self) -> int:
@@ -258,8 +330,8 @@ class _AtikVeriSeti:
         return torch.from_numpy(degerlendirme_tensoru(o.yol).copy()), o.etiket
 
 
-def _veri_seti_olustur(ornekler: list[Ornek], egitim_mi: bool):
-    return _AtikVeriSeti(ornekler, egitim_mi=egitim_mi)
+def _veri_seti_olustur(ornekler: list[Ornek], egitim_mi: bool, dik_dondurme_olasiligi: float = 0.0):
+    return _AtikVeriSeti(ornekler, egitim_mi=egitim_mi, dik_dondurme_olasiligi=dik_dondurme_olasiligi)
 
 
 def mobilenetv2_olustur(sinif_sayisi: int, dropout: float = 0.25, on_egitimli: bool = True):
@@ -276,7 +348,18 @@ def mobilenetv2_olustur(sinif_sayisi: int, dropout: float = 0.25, on_egitimli: b
     return model
 
 
-def _bir_epoch_egit(model, yukleyici, kayip_fn, optimize, cihaz, scaler) -> float:
+def _sonraki_ood_yigini(ood_durum: _OodDurum):
+    if ood_durum.yineleyici is None:
+        ood_durum.yineleyici = iter(ood_durum.yukleyici)
+    try:
+        x_dis, _ = next(ood_durum.yineleyici)
+    except StopIteration:
+        ood_durum.yineleyici = iter(ood_durum.yukleyici)
+        x_dis, _ = next(ood_durum.yineleyici)
+    return x_dis
+
+
+def _bir_epoch_egit(model, yukleyici, kayip_fn, optimize, cihaz, scaler, ood_durum: _OodDurum | None = None) -> float:
     import torch
 
     model.train()
@@ -290,6 +373,12 @@ def _bir_epoch_egit(model, yukleyici, kayip_fn, optimize, cihaz, scaler) -> floa
         with torch.amp.autocast(device_type=cihaz.type, enabled=amp_etkin):
             logit = model(x)
             kayip = kayip_fn(logit, y)
+            if ood_durum is not None:
+                x_dis = _sonraki_ood_yigini(ood_durum).to(cihaz, non_blocking=True)
+                logit_dis = model(x_dis)
+                kayip = kayip + ood_durum.agirlik * enerji_marj_kaybi(
+                    logit, logit_dis, ood_durum.marj_ic, ood_durum.marj_dis
+                )
         if amp_etkin:
             scaler.scale(kayip).backward()
             scaler.step(optimize)
@@ -365,7 +454,7 @@ def _asama_egit(
     import copy
 
     for ep in range(1, epoch_sayisi + 1):
-        tr_kayip = _bir_epoch_egit(model, train_yukleyici, kayip_fn, optimize, cihaz, scaler)
+        tr_kayip = _bir_epoch_egit(model, train_yukleyici, kayip_fn, optimize, cihaz, scaler, en_iyi.get("_ood_durum"))
         if zamanlayici is not None:
             zamanlayici.step()
         val_sonuc = _degerlendir(model, val_yukleyici, kayip_fn, cihaz, sinif_sayisi)
@@ -450,6 +539,59 @@ def _govde_dondur(model, donuk_blok: int | None) -> None:
             p.requires_grad = acik
 
 
+def _ood_yukleyici_hazirla(ood_ornekler: list[Ornek] | None, ayar: EgitimAyari, pin: bool) -> _OodDurum | None:
+    if not ood_ornekler or ayar.ood_agirlik <= 0.0:
+        return None
+    import torch
+    from torch.utils.data import DataLoader
+
+    yukleyici = DataLoader(
+        _veri_seti_olustur(ood_ornekler, egitim_mi=True, dik_dondurme_olasiligi=ayar.dik_dondurme_olasiligi),
+        batch_size=min(ayar.yigin, len(ood_ornekler)),
+        shuffle=True,
+        num_workers=ayar.isci,
+        pin_memory=pin,
+        generator=torch.Generator().manual_seed(ayar.tohum + 1),
+    )
+    print(
+        f"Outlier Exposure etkin: ood={len(ood_ornekler)} | "
+        f"agirlik={ayar.ood_agirlik} | marj=({ayar.ood_marj_ic}, {ayar.ood_marj_dis})"
+    )
+    return _OodDurum(yukleyici, ayar.ood_agirlik, ayar.ood_marj_ic, ayar.ood_marj_dis)
+
+
+def _hiperparametre_ozeti(ayar: EgitimAyari, ood_durum: _OodDurum | None, ood_sayisi: int) -> dict:
+    etkin = ood_durum is not None
+    return {
+        "isima_epoch": ayar.isima_epoch,
+        "ince_ayar_epoch": ayar.ince_ayar_epoch,
+        "donuk_blok": ayar.donuk_blok,
+        "yigin": ayar.yigin,
+        "lr_baslik": ayar.lr_baslik,
+        "lr_govde": ayar.lr_govde,
+        "agirlik_azaltma": ayar.agirlik_azaltma,
+        "etiket_yumusatma": ayar.etiket_yumusatma,
+        "dropout": ayar.dropout,
+        "saha_orani": ayar.saha_orani,
+        "dik_dondurme_olasiligi": ayar.dik_dondurme_olasiligi,
+        "ood_agirlik": ayar.ood_agirlik if etkin else 0.0,
+        "ood_marj_ic": ayar.ood_marj_ic if etkin else None,
+        "ood_marj_dis": ayar.ood_marj_dis if etkin else None,
+        "ood_ornek_sayisi": ood_sayisi if etkin else 0,
+    }
+
+
+def _en_iyi_val_ozeti(val_sonuc: dict | None, siniflar: list[str], kayit: dict | None) -> dict:
+    if val_sonuc is None:
+        return {"dogruluk": None, "makro_f1": None, "sinif_dogruluk": {}, "secilen_epoch": kayit}
+    return {
+        "dogruluk": round(val_sonuc["dogruluk"], 4),
+        "makro_f1": round(val_sonuc["makro_f1"], 4),
+        "sinif_dogruluk": {siniflar[k]: round(v, 4) for k, v in val_sonuc["sinif_dogruluk"].items()},
+        "secilen_epoch": kayit,
+    }
+
+
 def egit_ve_ihrac_et(
     train_ornekler: list[Ornek],
     val_ornekler: list[Ornek],
@@ -457,6 +599,7 @@ def egit_ve_ihrac_et(
     onnx_cikti: Path,
     ayar: EgitimAyari,
     val_logit_cikti: Path | None = None,
+    ood_ornekler: list[Ornek] | None = None,
 ) -> dict:
     """2 aşamalı MobileNetV2 eğitimi yürütür, en iyi val ağırlığını ONNX'e aktarır."""
     import torch
@@ -479,7 +622,7 @@ def egit_ve_ihrac_et(
     )
     pin = cihaz.type == "cuda"
     train_yukleyici = DataLoader(
-        _veri_seti_olustur(train_ornekler, egitim_mi=True),
+        _veri_seti_olustur(train_ornekler, egitim_mi=True, dik_dondurme_olasiligi=ayar.dik_dondurme_olasiligi),
         batch_size=ayar.yigin,
         sampler=ornekleme,
         num_workers=ayar.isci,
@@ -493,10 +636,12 @@ def egit_ve_ihrac_et(
         pin_memory=pin,
     )
 
+    ood_durum = _ood_yukleyici_hazirla(ood_ornekler, ayar, pin)
+
     model = mobilenetv2_olustur(len(siniflar), dropout=ayar.dropout, on_egitimli=ayar.on_egitimli).to(cihaz)
     kayip_fn = nn.CrossEntropyLoss(label_smoothing=ayar.etiket_yumusatma)
     scaler = torch.amp.GradScaler("cuda", enabled=cihaz.type == "cuda")
-    en_iyi: dict = {"skor": -1.0, "durum": None, "val_sonuc": None, "kayit": None}
+    en_iyi: dict = {"skor": -1.0, "durum": None, "val_sonuc": None, "kayit": None, "_ood_durum": ood_durum}
     gecmis: list[dict] = []
 
     # Aşama 1: gövde dondurulur, yalnızca sınıflandırıcı başlık ısıtılır
@@ -550,27 +695,9 @@ def egit_ve_ihrac_et(
         "train_ornek": len(train_ornekler),
         "val_ornek": len(val_ornekler),
         "k26_onisleme_max_fark": onisleme_farki,
-        "en_iyi_val": {
-            "dogruluk": round(val_sonuc["dogruluk"], 4) if val_sonuc else None,
-            "makro_f1": round(val_sonuc["makro_f1"], 4) if val_sonuc else None,
-            "sinif_dogruluk": {
-                siniflar[k]: round(v, 4) for k, v in (val_sonuc["sinif_dogruluk"].items() if val_sonuc else ())
-            },
-            "secilen_epoch": en_iyi["kayit"],
-        },
+        "en_iyi_val": _en_iyi_val_ozeti(val_sonuc, siniflar, en_iyi["kayit"]),
         "onnx": onnx_bilgi,
-        "hiperparametreler": {
-            "isima_epoch": ayar.isima_epoch,
-            "ince_ayar_epoch": ayar.ince_ayar_epoch,
-            "donuk_blok": ayar.donuk_blok,
-            "yigin": ayar.yigin,
-            "lr_baslik": ayar.lr_baslik,
-            "lr_govde": ayar.lr_govde,
-            "agirlik_azaltma": ayar.agirlik_azaltma,
-            "etiket_yumusatma": ayar.etiket_yumusatma,
-            "dropout": ayar.dropout,
-            "saha_orani": ayar.saha_orani,
-        },
+        "hiperparametreler": _hiperparametre_ozeti(ayar, ood_durum, len(ood_ornekler or ())),
     }
 
 
@@ -589,6 +716,11 @@ def argumanlari_al() -> argparse.Namespace:
     ap.add_argument("--lr-baslik", type=float, default=1.5e-3)
     ap.add_argument("--lr-govde", type=float, default=6e-5)
     ap.add_argument("--saha-orani", type=float, default=0.45, help="TACO/saha örnekleme oranı (0-1)")
+    ap.add_argument("--dik-dondurme", type=float, default=0.0, help="90/180/270 derece döndürme olasılığı (0-1)")
+    ap.add_argument("--ood-dizinleri", type=Path, nargs="*", default=[], help="Outlier Exposure için ayrı OOD eğitim klasörleri")
+    ap.add_argument("--ood-agirlik", type=float, default=0.0, help="Enerji marjı Outlier Exposure kayıp katsayısı (0=kapalı)")
+    ap.add_argument("--ood-marj-ic", type=float, default=-4.0, help="ID hedef üst enerji marjı (düşük = daha yüksek güven)")
+    ap.add_argument("--ood-marj-dis", type=float, default=-1.5, help="OOD hedef alt enerji marjı (yüksek = belirsiz)")
     ap.add_argument("--tohum", type=int, default=42)
     ap.add_argument("--isci", type=int, default=0 if os.name == "nt" else 2, help="DataLoader num_workers")
     ap.add_argument("--on-egitimsiz", action="store_true", help="ImageNet ağırlığı indirmeden başlat (testler için)")
@@ -605,6 +737,7 @@ def main() -> int:
         onnx_cikti = guvenli_yol_coz(a.cikti_onnx, kok=kok)
         rapor_cikti = guvenli_yol_coz(a.rapor_cikti, kok=kok) if a.rapor_cikti else None
         val_logit_cikti = guvenli_yol_coz(a.val_logit_cikti, kok=kok) if a.val_logit_cikti else None
+        ood_dizinleri = [guvenli_yol_coz(d, kok=kok) for d in a.ood_dizinleri]
     except ValueError as hata:
         print(f"HATA: {hata}", file=sys.stderr)
         return 2
@@ -612,6 +745,7 @@ def main() -> int:
     siniflar, _ = sinif_eslemesi_oku(siniflar_yolu)
     val_idler, test_idler = k2_kimlikleri_oku(rapor_yolu)
     train_ornekler, val_ornekler = ornekleri_ayir(girdiler, siniflar, val_idler, test_idler)
+    ood_ornekler = ood_ornekleri_topla(ood_dizinleri, test_idler) if ood_dizinleri else []
     ayar = EgitimAyari(
         isima_epoch=a.isima_epoch,
         ince_ayar_epoch=a.ince_ayar_epoch,
@@ -623,8 +757,12 @@ def main() -> int:
         tohum=a.tohum,
         isci=a.isci,
         on_egitimli=not a.on_egitimsiz,
+        dik_dondurme_olasiligi=a.dik_dondurme,
+        ood_agirlik=a.ood_agirlik,
+        ood_marj_ic=a.ood_marj_ic,
+        ood_marj_dis=a.ood_marj_dis,
     )
-    ozet = egit_ve_ihrac_et(train_ornekler, val_ornekler, siniflar, onnx_cikti, ayar, val_logit_cikti)
+    ozet = egit_ve_ihrac_et(train_ornekler, val_ornekler, siniflar, onnx_cikti, ayar, val_logit_cikti, ood_ornekler)
     if rapor_cikti is not None:
         rapor_cikti.parent.mkdir(parents=True, exist_ok=True)
         rapor_cikti.write_text(json.dumps(ozet, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

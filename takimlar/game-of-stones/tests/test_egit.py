@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import pickle
+import random
 import sys
 import tempfile
 import unittest
@@ -89,6 +91,46 @@ class EgitCekirdekTesti(unittest.TestCase):
         # Saha (TACO) örnekleri tekil olarak daha yüksek ağırlık almalı
         self.assertGreater(agirlik[-1], agirlik[0])
 
+    def test_ornek_agirliklari_tek_sinifli_ucuncu_saha_klasorunu_sismaz(self) -> None:
+        # TrashNet (2 sinif) + TACO (2 sinif) + yalniz cam iceren ek saha klasoru
+        ornekler = [
+            egit.Ornek(Path(f"tn_p{i}.jpg"), 0, "pet", "trashnet_egitim", f"pet-tn{i}") for i in range(20)
+        ] + [
+            egit.Ornek(Path(f"tn_c{i}.jpg"), 1, "cam", "trashnet_egitim", f"cam-tn{i}") for i in range(20)
+        ] + [
+            egit.Ornek(Path(f"tc_p{i}.jpg"), 0, "pet", "taco_ek_egitim", f"pet-tc{i}") for i in range(10)
+        ] + [
+            egit.Ornek(Path(f"tc_c{i}.jpg"), 1, "cam", "taco_ek_egitim", f"cam-tc{i}") for i in range(5)
+        ] + [
+            egit.Ornek(Path(f"sh_c{i}.jpg"), 1, "cam", "saha_cam_egitim", f"cam-sh{i}") for i in range(15)
+        ]
+        agirlik = egit.ornek_agirliklari_hesapla(ornekler, saha_orani=0.40)
+        saha_pet = sum(w for o, w in zip(ornekler, agirlik) if o.kaynak != "trashnet_egitim" and o.etiket == 0)
+        saha_cam = sum(w for o, w in zip(ornekler, agirlik) if o.kaynak != "trashnet_egitim" and o.etiket == 1)
+        self.assertAlmostEqual(saha_pet, 0.20, places=6)
+        self.assertAlmostEqual(saha_cam, 0.20, places=6)
+
+    def test_dik_aci_dondurme_ve_pickle(self) -> None:
+        dondur = pickle.loads(pickle.dumps(egit._RastgeleDikAciDondur(1.0)))
+        img = Image.new("RGB", (40, 20), color=(10, 20, 30))
+        random.seed(0)
+        boyutlar = {dondur(img).size for _ in range(12)}
+        self.assertIn((20, 40), boyutlar)
+        with self.assertRaises(ValueError):
+            egit._RastgeleDikAciDondur(1.5)
+
+    def test_ood_ornekleri_topla_test_sizintisini_engeller(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            kok = Path(tmp).resolve()
+            ood = kok / "ood_train"
+            _kaydet(ood / "ood-001_1.jpg", 7)
+            _kaydet(ood / "alt" / "ood-002_1.jpg", 8)
+            liste = egit.ood_ornekleri_topla([ood], test_idler={"pet-tc9999"})
+            self.assertEqual(len(liste), 2)
+            self.assertTrue(all(o.etiket == -1 and o.sinif == "ood" for o in liste))
+            with self.assertRaises(ValueError):
+                egit.ood_ornekleri_topla([ood], test_idler={"ood-002"})
+
     def test_makro_f1_ve_dogruluk(self) -> None:
         gercek = np.array([0, 0, 1, 1, 2, 2, 3, 3])
         tahmin = np.array([0, 0, 1, 1, 2, 2, 3, 3])
@@ -141,6 +183,18 @@ class EgitOnnxIhracTesti(unittest.TestCase):
         )
         hatalar = [b for b in bulgular if b.seviye == mk.HATA]
         self.assertEqual(hatalar, [], f"model_kontrol hataları: {hatalar}")
+
+    def test_enerji_marj_kaybi_ayrimi_odullendirir(self) -> None:
+        import torch
+
+        # İyi ayrılmış: ID yüksek güven (düşük enerji <= -4), OOD belirsiz (yüksek enerji >= -1.5)
+        id_iyi = torch.tensor([[6.0, -2.0, -2.0, -2.0]])
+        ood_iyi = torch.tensor([[0.0, 0.0, 0.0, 0.0]])  # E = -ln(4) ≈ -1.386 >= -1.5
+        self.assertAlmostEqual(float(egit.enerji_marj_kaybi(id_iyi, ood_iyi, -4.0, -1.5)), 0.0, places=5)
+
+        # Kötü ayrılmış: OOD yüksek güvenle (düşük enerji) tahmin ediliyor -> pozitif ceza
+        ood_kotu = torch.tensor([[0.0, 0.0, 0.0, 6.0]])
+        self.assertGreater(float(egit.enerji_marj_kaybi(id_iyi, ood_kotu, -4.0, -1.5)), 10.0)
 
 
 if __name__ == "__main__":
