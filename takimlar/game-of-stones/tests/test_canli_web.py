@@ -112,6 +112,25 @@ class WebSunucusuTesti(unittest.TestCase):
             self.assertIn(f'id="{kimlik}"', canli.SAYFA)
         self.assertIn("SATIRLAR", temizle)
 
+    def test_goruntu_akisi_kopunca_yeniden_baglanir(self):
+        # Sunucu yeniden başlarsa ya da ağ kısa süre koparsa <img> son karede donmamalı.
+        self.assertIn("onerror", canli.SAYFA)
+        self.assertIn('"/akis.mjpg?t="', canli.SAYFA)
+        catch = canli.SAYFA.split("catch(e){", 1)[1].split("}", 1)[0]
+        self.assertIn("kopuk=true", catch)
+
+    def test_durum_istegi_zaman_asimina_ugrar(self):
+        self.assertIn("AbortController", canli.SAYFA)
+
+    def test_durum_kare_sayacini_icerir_ve_artar(self):
+        # Sayfa donmuş işleme döngüsünü kart saatine bakmadan, bu sayacın artmamasından anlar.
+        self.yayin.guncelle(JPEG, {"karar": None})
+        self.yayin.guncelle(JPEG, {"karar": None})
+        with urllib.request.urlopen(self.adres + "/durum", timeout=5) as yanit:
+            self.assertEqual(json.loads(yanit.read())["sira"], 2)
+        self.assertIn("akış durdu", canli.SAYFA)
+        self.assertIn("d.sira", canli.SAYFA)
+
     def test_durum_json_doner(self):
         self.yayin.guncelle(JPEG, {"karar": "DOA'ya uygun", "fps": 12.5})
         with urllib.request.urlopen(self.adres + "/durum", timeout=5) as yanit:

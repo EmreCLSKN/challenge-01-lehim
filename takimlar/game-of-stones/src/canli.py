@@ -98,8 +98,9 @@ class Yayin:
             self._kosul.notify_all()
 
     def durum(self) -> dict:
+        """Son durum; `sira` her yeni karede artar (sayfa donmuş akışı buradan anlar)."""
         with self._kosul:
-            return dict(self._durum)
+            return {**self._durum, "sira": self._sira}
 
     def sonraki_kare(self, son_sira: int, zaman_asimi: float = 5.0) -> tuple[int, bytes] | None:
         """`son_sira`'dan yeni bir kare gelince (sira, jpeg) döndürür; zaman aşımında ya da
@@ -139,7 +140,7 @@ SAYFA = """<!DOCTYPE html>
  table{margin-top:14px;border-collapse:collapse;width:100%}td{padding:4px 6px;border-bottom:1px solid #333}
  td:first-child{color:#999}button{margin-top:14px;padding:10px 14px;font-size:15px;border-radius:8px}
 </style></head><body><div class="kap">
-<img src="/akis.mjpg" alt="Kamera görüntüsü">
+<img id="akis" src="/akis.mjpg" alt="Kamera görüntüsü">
 <div class="panel"><div id="karar">bağlanıyor</div>
 <table>
  <tr><td>Kutu</td><td id="durum">-</td></tr>
@@ -157,10 +158,21 @@ const KUTU={bos:"boş",hareketli:"nesne oynuyor",sabit:"nesne sabit",bitti:"vide
 const SINIF={"DOA'ya uygun":"doa","mavi kutuya":"mavi","emin değilim":"emin"};
 const y=(v,b)=>v==null?"-":v.toFixed(b);
 const SATIRLAR=__SATIRLAR__;
+const DURGUN_MS=2000;  // bu süre yeni kare gelmezse işleme döngüsü donmuş sayılır
+const img=document.getElementById('akis');
+let kopuk=false,sonSira=null,sonDegisim=Date.now();
 function temizle(){for(const i of SATIRLAR)document.getElementById(i).textContent="-";}
+// Sunucu yeniden başlar ya da ağ kısa süre koparsa görüntü akışı kendini yeniden açar.
+function akisiAc(){img.src="/akis.mjpg?t="+Date.now();}
+img.onerror=()=>setTimeout(akisiAc,1000);
 async function yenile(){
- try{const d=await (await fetch('/durum')).json();
+ const ac=new AbortController();const z=setTimeout(()=>ac.abort(),1000);
+ try{const d=await (await fetch('/durum',{signal:ac.signal,cache:'no-store'})).json();
+  if(kopuk){kopuk=false;akisiAc();}
+  if(d.sira!==sonSira){sonSira=d.sira;sonDegisim=Date.now();}
   const k=document.getElementById('karar');
+  if(d.sira&&d.durum!=="bitti"&&Date.now()-sonDegisim>DURGUN_MS){
+   k.textContent="akış durdu";k.className="";temizle();return;}
   k.textContent=d.karar||({bos:"kutu boş",bitti:"video bitti",yeniden_baglaniyor:"kamera bağlanıyor"}[d.durum]||"bekleniyor");k.className=SINIF[d.karar]||"";
   document.getElementById('durum').textContent=KUTU[d.durum]||"-";
   document.getElementById('anlik').textContent=d.anlik_sinif?d.anlik_sinif+" → "+d.anlik_karar:"-";
@@ -169,7 +181,8 @@ async function yenile(){
   document.getElementById('ms').textContent=d.cikarim_ms==null?"-":y(d.cikarim_ms,1)+" ms";
   document.getElementById('fps').textContent=y(d.fps,1)+" FPS";
   document.getElementById('saglayici').textContent=d.saglayici||"-";
- }catch(e){const k=document.getElementById('karar');k.textContent="bağlantı yok";k.className="";temizle();}
+ }catch(e){kopuk=true;const k=document.getElementById('karar');k.textContent="bağlantı yok";k.className="";temizle();}
+ finally{clearTimeout(z);}
 }
 setInterval(yenile,250);yenile();
 </script></body></html>
