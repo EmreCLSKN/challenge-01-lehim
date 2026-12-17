@@ -7,6 +7,7 @@ logit döndüren bir fonksiyon verilir.
 from __future__ import annotations
 
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -492,6 +493,28 @@ class GurultuluKutuTesti(unittest.TestCase):
         self.assertGreaterEqual(y1, 101 / 120)
         self.assertLessEqual(x0, 25 / 160)
         self.assertGreaterEqual(x1, 136 / 160)
+
+    def test_nesneye_degmeyen_damla_kutuyu_yaymaz(self):
+        # Islak şişeden damlayan su ya da kırıntı: kalın ama nesneye değmeyen leke kutuya girmemeli.
+        kare = nesneli()
+        kare[2:7, 150:155] = 200.0  # köşede 5x5 damla
+        self.assertEqual(tuple(round(v, 4) for v in self.kutu(kare)),
+                         (round(44 / 160, 4), round(24 / 120, 4), round(116 / 160, 4), round(96 / 120, 4)))
+
+    def test_ince_uzun_kablo_kareyi_bekletmez(self):
+        # Geri çatma her yinelemede 1 piksel ilerler; tüm kareyi dolaşan 1 piksellik kablo sınırsız
+        # döngüde O1'de saniyeye yaklaşıyordu (kablo, şarj aleti demo nesnesi).
+        kare = BOS.copy()
+        kare[0:8, 0:8] = 200.0
+        for y in range(0, 120, 2):
+            kare[y, :] = 200.0
+            kare[y:y + 2, 159 if (y // 2) % 2 == 0 else 0] = 200.0
+        kapi = KareKapisi(sabit_kare=1)
+        kapi.referans_al(BOS)
+        kapi.guncelle(kare)
+        t0 = time.perf_counter()
+        self.assertIsNotNone(kapi.kutu_ve_alan())
+        self.assertLess(time.perf_counter() - t0, 0.03)
 
     def test_gurultuden_baska_bir_sey_yoksa_kutu_tum_kare(self):
         # Karanlık, boş kutu, dağınık gürültü: aşındırma hepsini siler, ham maskeyle kutu kareyi kaplar.

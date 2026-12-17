@@ -56,12 +56,15 @@ oylamasıyla karar titremez.
    göre değişen piksellerden nesnenin kutusunu çıkarır (her eksende en dıştaki %0,5'lik gürültü
    atılır, her yana kutu boyunun %10'u pay eklenir), tam çözünürlüklü kareden bu bölge kesilip
    modele verilir. Karanlıkta tek tük gürültü pikselleri kutuyu tüm kareye yaymasın diye maske
-   3×3 artı biçimli aşındırılır; aşındırmadan sağ çıkan çekirdeğe bağlı (8 komşulu) değişen
-   pikseller geri çatılır ve kutu bunlardan çıkarılır. Nesneye değmeyen gürültü dışarıda kalır;
-   nesnenin kalın parçasına bağlı ince kısımlar (saydam şişenin 1 piksellik kenarları) kutuda
-   kalır. Aşındırma her şeyi silerse (yalnız gürültü ya da yalnız ince çubuklar) ham maske
-   kullanılır. Kalın parçaya değmeyen ince bir parça kutunun dışında kalabilir. Geri çatma PC'de
-   en çok ~1 ms sürer. Kutu yayında turuncu çerçeveyle çizilir; jüri modelin neye baktığını görür.
+   3×3 artı biçimli aşındırılır. Aşındırmadan sağ çıkan çekirdeğin kırpılmış kutusu içindeki
+   kısmı (ana nesne) tohum olur; ona bağlı (8 komşulu) değişen pikseller geri çatılır ve kutu
+   bunlardan çıkarılır. Nesneye değmeyen gürültü, damla ya da kırıntı dışarıda kalır; nesnenin
+   kalın parçasına bağlı ince kısımlar (saydam şişenin 1 piksellik kenarları) kutuda kalır.
+   Aşındırma her şeyi silerse (yalnız gürültü ya da yalnız ince çubuklar) ham maske kullanılır.
+   Kalın parçaya değmeyen ince parça ve kalın parçadan 64 pikselden (160×120 ızgarada) uzak ince
+   kuyruk kutu dışında kalabilir: geri çatma en çok 64 yineleme yapar, böylece kareyi dolaşan
+   ince bir kablo kareyi bekletmez. Süre PC'de (Apple M3) dolu nesnede ~0,15 ms, 1 piksel
+   kenarlı şişede ~0,8 ms, kareyi dolaşan kabloda ~0,7 ms; O1'de ölçülmedi. Kutu yayında turuncu çerçeveyle çizilir; jüri modelin neye baktığını görür.
    `--tam-kare` eski davranışa (tüm kare) döner; yalnızca karşılaştırma içindir.
    **Kutu alanı sınırı:** Paysız kutu karenin `--kutu-alan-siniri`'ndan (%85) büyükse model
    çağrılmaz, durum `buyuk_degisim` olur ve sayfa "kadrajda büyük değişim" yazar. Kareyi
@@ -175,7 +178,8 @@ Kapı, boş sahneye göre değişen her şeyi nesne sayar; kadrajdaki kişi de b
   uygulamaya (Terminal/Python) aittir. Portre nesneyi bulanıklaştırabilir, Center Stage kadrajı
   kişiye göre kaydırır (tüm kare değişir). Kamera izni: Sistem Ayarları → Gizlilik ve Güvenlik
   → Kamera → Terminal. OpenCV macOS'ta pozlamayı kilitleyemez.
-- **Windows:** `py src\canli.py --kamera 0` (ya da `python`), tarayıcıda `http://localhost:8080`.
+- **Windows:** `.venv\Scripts\python src\canli.py --kamera 0` (kurulum aşağıda), tarayıcıda
+  `http://localhost:8080`.
   Ayarlar → Gizlilik ve güvenlik → Kamera'da masaüstü uygulamalarının erişimi açık olmalı.
   Windows Studio Effects (arka plan bulanıklığı, otomatik çerçeveleme, göz teması) Ayarlar →
   Bluetooth ve cihazlar → Kameralar'da kapalı olsun. Kamera çoğunlukla aynı anda tek uygulamaya
@@ -183,10 +187,13 @@ Kapı, boş sahneye göre değişen her şeyi nesne sayar; kadrajdaki kişi de b
   ağa izin verin ya da `--host 127.0.0.1` kullanın. Çıktı dosyaya yönlendirilirse Türkçe harfler
   `?` olabilir; demo çökmez. Önceki `canli.py` açık kalmışsa ikincisi "port dolu" der (Windows'ta
   port paylaşımı kapatıldı). Windows'ta henüz çalıştırılmadı, kod düzeyinde denetlendi.
-- PC kurulumu, proje klasöründe sanal ortamla (O1'de değil; O1 kurulumu aşağıda):
-  `python -m venv .venv` (Windows'ta `py -m venv .venv`), etkinleştirme macOS'ta
-  `source .venv/bin/activate`, Windows'ta `.venv\Scripts\activate`; sonra
-  `pip install numpy pillow onnxruntime opencv-python`.
+- PC kurulumu, proje klasöründe sanal ortamla (O1'de değil; O1 kurulumu aşağıda). Python
+  3.11-3.14 gerekir: onnxruntime'ın Python 3.15 paketi Aralık 2026'da henüz yoktu (biz 3.13 ile denedik).
+  - macOS: `python3 -m venv .venv`, `source .venv/bin/activate`,
+    `pip install numpy pillow onnxruntime opencv-python`, `python src/canli.py --kamera 0`.
+  - Windows: `py -3.13 -m venv .venv`, sonra etkinleştirmeden (PowerShell'in yürütme ilkesi
+    `activate` betiğini engelleyebilir) `.venv\Scripts\python -m pip install numpy pillow onnxruntime opencv-python`.
+  - `.venv` klasörü commit'lenmez.
 
 ## Sahada ayarlanacaklar
 

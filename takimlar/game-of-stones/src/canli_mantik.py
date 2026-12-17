@@ -96,12 +96,14 @@ class KareKapisi:
         return sonuc
 
     @staticmethod
-    def _geri_cat(cekirdek: np.ndarray, maske: np.ndarray) -> np.ndarray:
+    def _geri_cat(cekirdek: np.ndarray, maske: np.ndarray, en_cok: int = 64) -> np.ndarray:
         """Morfolojik geri çatma: çekirdeğe 8-komşulukla bağlı ham maske pikselleri geri gelir.
         Kalın parçası aşındırmadan sağ çıkan nesnenin ince kısımları (saydam şişenin 1 piksellik
-        kenarları, pipet) kutuda kalır; nesneye değmeyen gürültü pikselleri dışarıda kalır."""
+        kenarları, pipet) kutuda kalır; nesneye değmeyen gürültü pikselleri dışarıda kalır.
+        Her yineleme 1 piksel ilerler; `en_cok` yineleme sınırı kareyi dolaşan ince kablonun kareyi
+        bekletmesini önler (çekirdekten 64 pikselden uzak ince kuyruk kutu dışında kalabilir)."""
         sonuc = cekirdek
-        while True:
+        for _ in range(en_cok):
             genis = sonuc.copy()
             genis[1:] |= sonuc[:-1]
             genis[:-1] |= sonuc[1:]
@@ -110,8 +112,18 @@ class KareKapisi:
             genis[:, :-1] |= yatay[:, 1:]
             genis &= maske
             if np.array_equal(genis, sonuc):
-                return sonuc
+                break
             sonuc = genis
+        return sonuc
+
+    @staticmethod
+    def _kirpik_aralik(koord: np.ndarray, kirpma_yuzdesi: float) -> tuple[int, int]:
+        """Koordinatların en dıştaki `kirpma_yuzdesi`'lik dilimleri atılmış [alt, ust] aralığı."""
+        # np.percentile(method=...) numpy>=1.22 ister; kartın numpy'si eski olabilir.
+        sirali = np.sort(koord)
+        son = len(sirali) - 1
+        return (int(sirali[math.floor(son * kirpma_yuzdesi / 100)]),
+                int(sirali[math.ceil(son * (100 - kirpma_yuzdesi) / 100)]))
 
     def nesne_kutusu(self, pay: float = 0.1, kirpma_yuzdesi: float = 0.5):
         """Son karede referansa göre değişen piksellerin kutusu: (x0, y0, x1, y1), 0-1 aralığında.
@@ -136,16 +148,20 @@ class KareKapisi:
         # (yalnız gürültü ya da çok ince nesne) ham maske kullanılır. Nesne var/yok kararı ham maskeden.
         cekirdek = self._asindir(maske)
         if cekirdek.any():
-            maske = self._geri_cat(cekirdek, maske)
+            # Tohum yalnız ana nesneden: çekirdeğin kırpılmış kutusu dışındaki çekirdekler (nesneye
+            # değmeyen damla, kırıntı) geri çatılmaz, böylece %0,5 kırpmayla düşmeye devam eder.
+            cy, cx = np.nonzero(cekirdek)
+            (x_alt, x_ust), (y_alt, y_ust) = (self._kirpik_aralik(cx, kirpma_yuzdesi),
+                                              self._kirpik_aralik(cy, kirpma_yuzdesi))
+            tohum = np.zeros_like(cekirdek)
+            tohum[y_alt:y_ust + 1, x_alt:x_ust + 1] = cekirdek[y_alt:y_ust + 1, x_alt:x_ust + 1]
+            maske = self._geri_cat(tohum, maske)
         ys, xs = np.nonzero(maske)
         h, w = maske.shape
         sonuc, alan = [], 1.0
         for koord, boy in ((xs, w), (ys, h)):
-            # np.percentile(method=...) numpy>=1.22 ister; kartın numpy'si eski olabilir.
-            sirali = np.sort(koord)
-            son = len(sirali) - 1
-            alt = float(sirali[math.floor(son * kirpma_yuzdesi / 100)])
-            ust = float(sirali[math.ceil(son * (100 - kirpma_yuzdesi) / 100)]) + 1.0
+            alt, ust = self._kirpik_aralik(koord, kirpma_yuzdesi)
+            ust += 1
             alan *= (ust - alt) / boy
             ek = (ust - alt) * pay
             sonuc.append((max(0.0, (alt - ek) / boy), min(1.0, (ust + ek) / boy)))
