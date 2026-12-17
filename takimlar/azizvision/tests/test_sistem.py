@@ -13,6 +13,8 @@ AZV_KOK = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(AZV_KOK / "src"))
 sys.path.insert(0, str(AZV_KOK / "training"))
 
+pytest.importorskip("torch", reason="egitim testleri torch gerektirir; kartta kurulu degil")
+
 from anonimlestir import anonimlestir_kare
 from guvenlik import GuvenlikMotoru, nokta_poligon_icinde
 from model_simlpe import SiMLPe2D, parametre_sayisi
