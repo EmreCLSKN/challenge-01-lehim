@@ -107,7 +107,7 @@ Takım aynı dönemde (Kasım–Aralık 2026) MEB otonom araç yarışmasına da
 ## Takım ve lisans
 
 - **Takım:** gemcore-o1
-- **Takım Kaptanı:** Selim419
+- **Takım Kaptanı:** arda2710
 - **Üyeler:** Selim419, arda2710, ayaz1071
 - **Danışman:** var (ozgur79)
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
