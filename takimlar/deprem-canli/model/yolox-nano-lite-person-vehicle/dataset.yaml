@@ -1,0 +1,39 @@
+info:
+  year: '2026'
+  version: '4'
+  description: Exported from roboflow.com
+  contributor: ''
+  url: https://public.roboflow.com/object-detection/undefined
+  date_created: '2026-12-13T10:56:09+00:00'
+categories:
+- id: 1
+  name: person
+  supercategory: person
+- id: 2
+  name: vehicle
+  supercategory: vehicle
+color_map:
+- - 0
+  - 0
+  - 0
+- - 0
+  - 0
+  - 255
+- - 0
+  - 255
+  - 0
+- - 0
+  - 255
+  - 255
+- - 255
+  - 0
+  - 0
+- - 255
+  - 0
+  - 255
+- - 255
+  - 255
+  - 0
+- - 255
+  - 255
+  - 255

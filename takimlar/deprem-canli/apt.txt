@@ -1,0 +1,4 @@
+# Değerlendirme (degerlendir.sh) için sistem paketi gerekmez.
+# Canlı demo; v4l-utils (v4l2-ctl), media-ctl ve TI GStreamer eklentilerini (tiovxisp, tiovxmultiscaler,
+# v4l2h264enc) kullanır. Bunlar t3-gem-o1-edgeai paketiyle ve Gemstone OS imajıyla gelir.
+# SOS erişim noktası için network-manager (nmcli) ve bir Wi-Fi arayüzü (wlan0) gerekir; yoksa simüle edilir.
