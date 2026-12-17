@@ -7,6 +7,7 @@ logit döndüren bir fonksiyon verilir.
 from __future__ import annotations
 
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -14,8 +15,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import karar  # noqa: E402
-from canli_mantik import (CanliKarar, CikarimIstatistigi, KareHizi, KareKapisi, OkumaDenetimi,  # noqa: E402
-                          OynatmaSaati, Oylama, dosya_fps, kirp)
+from canli_mantik import (BUYUK_DEGISIM, CanliKarar, CikarimIstatistigi, KareHizi, KareKapisi,  # noqa: E402
+                          OkumaDenetimi, OynatmaSaati, Oylama, dosya_fps, kirp)
 
 SINIFLAR = ["pet", "cam", "metal", "kagit-karton"]
 BOS = np.full((120, 160), 40.0, dtype=np.float32)  # boş ışık kutusu: koyu, düz zemin
@@ -49,10 +50,10 @@ class SayanModel:
         return cikis
 
 
-def yeni_karar(esik=None, sabit_kare=3, pencere=5, T=1.0) -> CanliKarar:
+def yeni_karar(esik=None, sabit_kare=3, pencere=5, T=1.0, **ek) -> CanliKarar:
     kapi = KareKapisi(sabit_kare=sabit_kare)
     kapi.referans_al(BOS)
-    return CanliKarar(SINIFLAR, {"T": T, "esik": esik}, kapi, Oylama(pencere))
+    return CanliKarar(SINIFLAR, {"T": T, "esik": esik}, kapi, Oylama(pencere), **ek)
 
 
 class NesneKutusuTesti(unittest.TestCase):
@@ -438,6 +439,139 @@ class SonCikarimlarTesti(unittest.TestCase):
         for ms in range(50):
             ist.ekle(float(ms))
         self.assertEqual(ist.son(3), [47.0, 48.0, 49.0])
+
+
+class GurultuluKutuTesti(unittest.TestCase):
+    """Karanlıkta kamera kazancı artınca tek tük gürültü pikselleri kutuyu tüm kareye yaymamalı."""
+
+    def kutu(self, kare):
+        kapi = KareKapisi(sabit_kare=1)
+        kapi.referans_al(BOS)
+        kapi.guncelle(kare)
+        kapi.guncelle(kare)
+        return kapi.nesne_kutusu()
+
+    def test_tek_tuk_gurultu_kutuyu_kareye_yaymaz(self):
+        kare = nesneli()  # nesne: x 50-110, y 30-90 (160x120)
+        gurultu = (np.random.default_rng(0).random(BOS.shape) < 0.03) & (kare == BOS)
+        kare[gurultu] = 120.0
+        x0, y0, x1, y1 = self.kutu(kare)
+        self.assertGreater(x0, 0.25)
+        self.assertLess(x1, 0.75)
+        self.assertGreater(y0, 0.15)
+        self.assertLess(y1, 0.85)
+
+    def test_gurultusuz_kutu_degismez(self):
+        # 60x60 nesne, her yana %10 pay: x 44-116, y 24-96
+        self.assertEqual(tuple(round(v, 4) for v in self.kutu(nesneli())),
+                         (round(44 / 160, 4), round(24 / 120, 4), round(116 / 160, 4), round(96 / 120, 4)))
+
+    def test_ince_nesne_kaybolmaz(self):
+        kare = BOS.copy()
+        kare[10:110, 78:83] = 200.0  # 5 piksel genişliğinde pipet
+        x0, _, x1, _ = self.kutu(kare)
+        self.assertLessEqual(x0, 78 / 160)
+        self.assertGreaterEqual(x1, 83 / 160)
+
+    def test_asindirmanin_sildigi_ince_nesnede_ham_maske(self):
+        kare = BOS.copy()
+        for x in (40, 78, 118):
+            kare[10:110, x:x + 2] = 200.0  # 2 piksellik çubuklar: aşındırma hepsini siler
+        x0, _, x1, _ = self.kutu(kare)
+        self.assertLessEqual(x0, 40 / 160)
+        self.assertGreaterEqual(x1, 120 / 160)
+
+    def test_saydam_sisenin_ince_kenarlari_kutuda_kalir(self):
+        # Saydam PET: gövdenin yalnız 1 piksellik kenar çizgileri değişir, ortada kalın bir etiket var.
+        # Aşındırma kenarları siler; kutu yalnız etiketi sarmamalı, kalın parçaya bağlı kenarlar geri gelmeli.
+        kare = BOS.copy()
+        kare[20:101, 25] = kare[20:101, 135] = 200.0   # yan kenarlar
+        kare[20, 25:136] = kare[100, 25:136] = 200.0   # alt ve üst kenar
+        kare[50:71, 25:136] = 200.0                     # etiket
+        x0, y0, x1, y1 = self.kutu(kare)
+        self.assertLessEqual(y0, 20 / 120)
+        self.assertGreaterEqual(y1, 101 / 120)
+        self.assertLessEqual(x0, 25 / 160)
+        self.assertGreaterEqual(x1, 136 / 160)
+
+    def test_nesneye_degmeyen_damla_kutuyu_yaymaz(self):
+        # Islak şişeden damlayan su ya da kırıntı: kalın ama nesneye değmeyen leke kutuya girmemeli.
+        kare = nesneli()
+        kare[2:7, 150:155] = 200.0  # köşede 5x5 damla
+        self.assertEqual(tuple(round(v, 4) for v in self.kutu(kare)),
+                         (round(44 / 160, 4), round(24 / 120, 4), round(116 / 160, 4), round(96 / 120, 4)))
+
+    def test_ince_uzun_kablo_kareyi_bekletmez(self):
+        # Geri çatma her yinelemede 1 piksel ilerler; tüm kareyi dolaşan 1 piksellik kablo sınırsız
+        # döngüde O1'de saniyeye yaklaşıyordu (kablo, şarj aleti demo nesnesi).
+        kare = BOS.copy()
+        kare[0:8, 0:8] = 200.0
+        for y in range(0, 120, 2):
+            kare[y, :] = 200.0
+            kare[y:y + 2, 159 if (y // 2) % 2 == 0 else 0] = 200.0
+        kapi = KareKapisi(sabit_kare=1)
+        kapi.referans_al(BOS)
+        kapi.guncelle(kare)
+        t0 = time.perf_counter()
+        self.assertIsNotNone(kapi.kutu_ve_alan())
+        self.assertLess(time.perf_counter() - t0, 0.03)
+
+    def test_gurultuden_baska_bir_sey_yoksa_kutu_tum_kare(self):
+        # Karanlık, boş kutu, dağınık gürültü: aşındırma hepsini siler, ham maskeyle kutu kareyi kaplar.
+        kare = BOS.copy()
+        kare[np.random.default_rng(1).random(BOS.shape) < 0.05] = 120.0
+        x0, y0, x1, y1 = self.kutu(kare)
+        self.assertGreater((x1 - x0) * (y1 - y0), 0.9)
+
+
+class KutuAlaniSiniriTesti(unittest.TestCase):
+    """Kareyi kaplayan değişim (kadrajda kişi, ışık değişimi, gürültü) modele verilmez:
+    model insanı reddedemiyor, emin bir 'mavi kutuya' diyordu."""
+
+    def test_kareyi_kaplayan_degisimde_model_cagrilmaz(self):
+        ck, model = yeni_karar(sabit_kare=1), SayanModel(logit("pet"))
+        for _ in range(4):
+            durum = ck.isle(np.full_like(BOS, 120.0), model)
+        self.assertEqual(durum["durum"], BUYUK_DEGISIM)
+        self.assertEqual(model.cagri, 0)
+        self.assertIsNone(durum["karar"])
+        self.assertIn("R", durum["alt_bilgi"])
+
+    def test_normal_nesne_engellenmez(self):
+        ck, model = yeni_karar(sabit_kare=1), SayanModel(logit("pet"))
+        for _ in range(4):
+            durum = ck.isle(nesneli(), model)
+        self.assertEqual(durum["karar"], "DOA'ya uygun")
+
+    def test_kadrajin_yuzde_altmisini_kaplayan_nesne_modele_gider(self):
+        # Işık kutusu belgesi: nesne kadrajın ~%40-75'ini kaplamalı. Pay alanı büyütüyordu (x1,44).
+        kare = BOS.copy()
+        kare[14:107, 18:143] = 200.0  # 125x93 piksel: karenin ~%60'ı
+        ck, model = yeni_karar(sabit_kare=1), SayanModel(logit("pet"))
+        for _ in range(4):
+            durum = ck.isle(kare, model)
+        self.assertEqual(durum["durum"], "sabit")
+        self.assertGreater(model.cagri, 0)
+
+    def test_sinir_1_denetimi_kapatir(self):
+        ck, model = yeni_karar(sabit_kare=1, kutu_alan_siniri=1.0), SayanModel(logit("pet"))
+        for _ in range(4):
+            ck.isle(np.full_like(BOS, 120.0), model)
+        self.assertGreater(model.cagri, 0)
+
+    def test_buyuk_degisimden_sonra_oylama_sifirdan_baslar(self):
+        # Işık yavaşça artar: kareden kareye fark küçük (kapı "sabit" kalır), referansa göre tüm kare değişir.
+        ck, model = yeni_karar(sabit_kare=1), SayanModel(logit("pet"))
+        for _ in range(3):
+            ck.isle(nesneli(), model)
+        self.assertGreater(len(ck.oylama.oylar), 0)
+        for adim in range(1, 20):
+            durum = ck.isle(nesneli() + 2.0 * adim, model)
+            if durum["durum"] == BUYUK_DEGISIM:
+                break
+        self.assertEqual(durum["durum"], BUYUK_DEGISIM)
+        self.assertEqual(len(ck.oylama.oylar), 0)
+        self.assertIsNone(ck.kesin)
 
 
 class KareHiziTesti(unittest.TestCase):

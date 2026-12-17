@@ -25,6 +25,8 @@ import numpy as np
 import karar
 
 BOS, HAREKETLI, SABIT = "bos", "hareketli", "sabit"
+# Nesne kutusu karenin büyük kısmını kaplıyor: nesne değil, kadrajda kişi, ışık değişimi ya da gürültü.
+BUYUK_DEGISIM = "buyuk_degisim"
 
 # Büyük karar kutusunun altındaki kısa yönlendirme (yalnızca arayüz; karar.py'nin 3'lü kararı
 # değişmez). Renkler sıfır atık biriktirme ekipmanı renkleridir; DOA kararıyla çelişmesin diye
@@ -37,6 +39,8 @@ YONLENDIRME = {
 }
 # "Emin değilim" sınıf içi nesnelerde de çıkar (ör. zor açıdan cam); nesneyi pil sanmayan metin.
 EMIN_DEGIL_UYARISI = "DOA'ya atmayın, ikincil kontrole bırakın. Pil ya da elektronikse özel toplama noktasına."
+BUYUK_DEGISIM_UYARISI = ("Kadrajda kişi ya da ışık değişimi olabilir: nesneyi tek başına bırakın, "
+                         "sahne boşken R ile referans alın.")
 
 
 def alt_bilgi(kesin: str | None, kesin_sinif: str | None) -> str | None:
@@ -82,6 +86,45 @@ class KareKapisi:
     def degisen_oran(self, a: np.ndarray, b: np.ndarray) -> float:
         return float(np.mean(self.degisim_maskesi(a, b)))
 
+    @staticmethod
+    def _asindir(maske: np.ndarray) -> np.ndarray:
+        """3x3 artı biçimli aşındırma: dört komşusundan biri değişmemiş piksel silinir. Tek tük
+        gürültü pikselleri gider, nesne her yandan 1 piksel incelir (numpy, kartın eski sürümünde de)."""
+        sonuc = np.zeros_like(maske)
+        sonuc[1:-1, 1:-1] = (maske[1:-1, 1:-1] & maske[:-2, 1:-1] & maske[2:, 1:-1]
+                             & maske[1:-1, :-2] & maske[1:-1, 2:])
+        return sonuc
+
+    @staticmethod
+    def _geri_cat(cekirdek: np.ndarray, maske: np.ndarray, en_cok: int = 64) -> np.ndarray:
+        """Morfolojik geri çatma: çekirdeğe 8-komşulukla bağlı ham maske pikselleri geri gelir.
+        Kalın parçası aşındırmadan sağ çıkan nesnenin ince kısımları (saydam şişenin 1 piksellik
+        kenarları, pipet) kutuda kalır; nesneye değmeyen gürültü pikselleri dışarıda kalır.
+        Her yineleme 1 piksel ilerler; `en_cok` yineleme sınırı kareyi dolaşan ince kablonun kareyi
+        bekletmesini önler (çekirdekten 64 pikselden uzak ince kuyruk kutu dışında kalabilir)."""
+        sonuc = cekirdek
+        for _ in range(en_cok):
+            genis = sonuc.copy()
+            genis[1:] |= sonuc[:-1]
+            genis[:-1] |= sonuc[1:]
+            yatay = genis.copy()
+            genis[:, 1:] |= yatay[:, :-1]
+            genis[:, :-1] |= yatay[:, 1:]
+            genis &= maske
+            if np.array_equal(genis, sonuc):
+                break
+            sonuc = genis
+        return sonuc
+
+    @staticmethod
+    def _kirpik_aralik(koord: np.ndarray, kirpma_yuzdesi: float) -> tuple[int, int]:
+        """Koordinatların en dıştaki `kirpma_yuzdesi`'lik dilimleri atılmış [alt, ust] aralığı."""
+        # np.percentile(method=...) numpy>=1.22 ister; kartın numpy'si eski olabilir.
+        sirali = np.sort(koord)
+        son = len(sirali) - 1
+        return (int(sirali[math.floor(son * kirpma_yuzdesi / 100)]),
+                int(sirali[math.ceil(son * (100 - kirpma_yuzdesi) / 100)]))
+
     def nesne_kutusu(self, pay: float = 0.1, kirpma_yuzdesi: float = 0.5):
         """Son karede referansa göre değişen piksellerin kutusu: (x0, y0, x1, y1), 0-1 aralığında.
 
@@ -89,24 +132,41 @@ class KareKapisi:
         parlayan gürültü pikseli kutuyu büyütmesin), sonra her yana kutu boyunun `pay` katı eklenir.
         Kutu boşsa ya da referans yoksa None döner.
         """
+        sonuc = self.kutu_ve_alan(pay, kirpma_yuzdesi)
+        return None if sonuc is None else sonuc[0]
+
+    def kutu_ve_alan(self, pay: float = 0.1, kirpma_yuzdesi: float = 0.5):
+        """(nesne_kutusu, paysız kutunun karedeki alan oranı) ya da None. Alan, kutu alanı sınırı içindir:
+        pay her eksende kutuyu %20 büyütür (alanı x1,44), sınır payla ölçülürse büyük nesne engellenir."""
         if self.referans is None or self.onceki is None:
             return None
         maske = self.degisim_maskesi(self.onceki, self.referans)
         if maske.mean() <= self.nesne_orani:
             return None
+        # Kutu, aşındırmadan sağ çıkan çekirdekten geri çatılan maskeden çıkarılır: karanlıkta kamera
+        # kazancının tek tük gürültü pikselleri kutuyu tüm kareye yaymaz. Aşındırma her şeyi silerse
+        # (yalnız gürültü ya da çok ince nesne) ham maske kullanılır. Nesne var/yok kararı ham maskeden.
+        cekirdek = self._asindir(maske)
+        if cekirdek.any():
+            # Tohum yalnız ana nesneden: çekirdeğin kırpılmış kutusu dışındaki çekirdekler (nesneye
+            # değmeyen damla, kırıntı) geri çatılmaz, böylece %0,5 kırpmayla düşmeye devam eder.
+            cy, cx = np.nonzero(cekirdek)
+            (x_alt, x_ust), (y_alt, y_ust) = (self._kirpik_aralik(cx, kirpma_yuzdesi),
+                                              self._kirpik_aralik(cy, kirpma_yuzdesi))
+            tohum = np.zeros_like(cekirdek)
+            tohum[y_alt:y_ust + 1, x_alt:x_ust + 1] = cekirdek[y_alt:y_ust + 1, x_alt:x_ust + 1]
+            maske = self._geri_cat(tohum, maske)
         ys, xs = np.nonzero(maske)
         h, w = maske.shape
-        sonuc = []
+        sonuc, alan = [], 1.0
         for koord, boy in ((xs, w), (ys, h)):
-            # np.percentile(method=...) numpy>=1.22 ister; kartın numpy'si eski olabilir.
-            sirali = np.sort(koord)
-            son = len(sirali) - 1
-            alt = float(sirali[math.floor(son * kirpma_yuzdesi / 100)])
-            ust = float(sirali[math.ceil(son * (100 - kirpma_yuzdesi) / 100)]) + 1.0
+            alt, ust = self._kirpik_aralik(koord, kirpma_yuzdesi)
+            ust += 1
+            alan *= (ust - alt) / boy
             ek = (ust - alt) * pay
             sonuc.append((max(0.0, (alt - ek) / boy), min(1.0, (ust + ek) / boy)))
         (x0, x1), (y0, y1) = sonuc
-        return (x0, y0, x1, y1)
+        return (x0, y0, x1, y1), alan
 
     def referans_al(self, kare: np.ndarray) -> None:
         self.referans = np.asarray(kare, dtype=np.float32).copy()
@@ -294,8 +354,11 @@ class Oylama:
 class CanliKarar:
     """Kapı + model + oylama. `isle` her kare için ekranda gösterilecek durumu döndürür."""
 
-    def __init__(self, siniflar: list[str], ayar: dict, kapi: KareKapisi, oylama: Oylama):
+    def __init__(self, siniflar: list[str], ayar: dict, kapi: KareKapisi, oylama: Oylama,
+                 kutu_alan_siniri: float = 0.85):
         self.siniflar = siniflar
+        # Nesne kutusu (paysız) karenin bu oranından büyükse modele verilmez (1 = denetim kapalı).
+        self.kutu_alan_siniri = kutu_alan_siniri
         self.T = float(ayar["T"])
         self.esik = ayar["esik"]
         self.kapi = kapi
@@ -306,6 +369,11 @@ class CanliKarar:
         # Kutu boşken nesne gelince artar; sayfa "Son kararlar"da her nesneye tek kayıt açar.
         self.nesne_no = 0
         self._onceki_kapi = BOS
+
+    def _oylamayi_sifirla(self) -> None:
+        self.oylama.sifirla()
+        self.sinif_oylari.clear()
+        self.kesin = None
 
     def son_sureler(self, n: int = 30) -> list[float]:
         """Son `n` çıkarım süresi, 2 ondalık (JSON küçük kalsın)."""
@@ -330,13 +398,18 @@ class CanliKarar:
                  "oy_sayisi": 0, "oy_gerekli": self.oylama.cogunluk,
                  "nesne_no": self.nesne_no, "son_cikarim_ms": self.son_sureler()}
         if durum["durum"] != SABIT:
-            self.oylama.sifirla()
-            self.sinif_oylari.clear()
-            self.kesin = None
+            self._oylamayi_sifirla()
             return durum
 
-        kutu = self.kapi.nesne_kutusu()
+        kutu, alan = self.kapi.kutu_ve_alan() or (None, 0.0)
         durum["kutu"] = kutu
+        if alan > self.kutu_alan_siniri:
+            # Kareyi kaplayan değişim nesne değildir: ışık değişimi, gürültü, kameraya çok yakın kişi.
+            # Model insanı reddedemiyor (sentetik denemede nesnesiz insan kırpımlarının çoğunda emin bir
+            # "mavi kutuya" dedi); bu yüzden çağrılmaz.
+            self._oylamayi_sifirla()
+            durum.update(durum=BUYUK_DEGISIM, alt_bilgi=BUYUK_DEGISIM_UYARISI)
+            return durum
         t0 = time.perf_counter()
         logit = np.asarray(model_cagir(kutu), dtype=np.float64).reshape(-1)
         durum["cikarim_ms"] = (time.perf_counter() - t0) * 1000.0

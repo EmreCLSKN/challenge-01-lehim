@@ -14,6 +14,7 @@ import threading
 import unittest
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -82,13 +83,45 @@ class KareYardimcilariTesti(unittest.TestCase):
 
         for hatali in (["--pencere", "0"], ["--sabit-kare", "0"], ["--jpeg-kalite", "0"],
                        ["--jpeg-kalite", "101"], ["--nesne-orani", "0"], ["--hareket-orani", "1"],
-                       ["--piksel-esigi", "-1"], ["--isinma-kare", "-1"], ["--port", "70000"]):
+                       ["--piksel-esigi", "-1"], ["--isinma-kare", "-1"], ["--port", "70000"],
+                       ["--kutu-alan-siniri", "0"], ["--kutu-alan-siniri", "1.5"]):
             with self.subTest(hatali=hatali), contextlib.redirect_stderr(io.StringIO()) as hata, \
                     self.assertRaises(SystemExit) as cikis:
                 canli.argumanlar(hatali)
             self.assertEqual(cikis.exception.code, 2)
             self.assertIn(hatali[0], hata.getvalue())
         self.assertEqual(canli.argumanlar([]).pencere, 5)  # varsayılanlar geçerli
+        self.assertEqual(canli.argumanlar([]).kutu_alan_siniri, 0.85)
+        self.assertEqual(canli.argumanlar(["--kutu-alan-siniri", "1"]).kutu_alan_siniri, 1.0)  # 1 = kapalı
+
+    def test_windows_ta_ikinci_ornek_ayni_portu_alamaz(self):
+        # Windows'ta SO_REUSEADDR, ikinci bir canli.py'nin dolu 8080'e sessizce bağlanmasına izin verir;
+        # o zaman "port dolu" yerine yanıltıcı "kamera açılamadı" görülür.
+        import socket
+
+        for windows, beklenen in ((False, True), (True, False)):
+            with self.subTest(windows=windows), mock.patch.object(canli, "_windows", return_value=windows):
+                sunucu = sunucu_olustur("127.0.0.1", 0, Yayin(), lambda: None)
+                try:
+                    acik = bool(sunucu.socket.getsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR))
+                finally:
+                    sunucu.server_close()
+                self.assertEqual(acik, beklenen)
+
+    def test_turkce_cikti_cp1252_akista_cokmez(self):
+        # Windows'ta çıktı dosyaya yönlendirilince akış cp1252 olabilir; "çık"taki ı çökertiyordu.
+        import io
+
+        akis = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+        canli.konsolu_guvenli_yap(akis)
+        print("web: http://<kart-ip>:8080/ (Ctrl+C ile çık)", file=akis)
+        akis.flush()
+        self.assertIn(b"ile \xe7?k", akis.buffer.getvalue())
+
+    def test_sayfa_buyuk_degisimi_gosterir(self):
+        for ad in ("const KUTU=", "const BEKLEME="):
+            satir = canli.SAYFA.split(ad, 1)[1].split(";", 1)[0]
+            self.assertIn("buyuk_degisim:", satir)
 
     def test_gstreamer_destegi_derleme_bilgisinden_okunur(self):
         self.assertTrue(canli.gstreamer_destekli("Video I/O:\n    GStreamer:   YES (1.20.3)\n"))
@@ -120,6 +153,22 @@ class WebSunucusuTesti(unittest.TestCase):
             self.assertIn("text/html", yanit.headers["Content-Type"])
         self.assertIn("/akis.mjpg", govde)
         self.assertIn("/durum", govde)
+
+    def isleyici(self, yazma_hatasi):
+        """Yazınca hata veren sahte bağlantılı istek işleyici (gerçek soket açılmaz)."""
+        isleyici = self.sunucu.RequestHandlerClass.__new__(self.sunucu.RequestHandlerClass)
+        isleyici.send_response = isleyici.send_header = isleyici.end_headers = mock.Mock()
+        isleyici.wfile = mock.Mock(write=mock.Mock(side_effect=yazma_hatasi))
+        return isleyici
+
+    def test_tarayici_kopunca_windows_hatasi_da_sessiz_gecer(self):
+        # Windows'ta sekme kapanınca/akış yenilenince ConnectionAbortedError (WinError 10053) gelir;
+        # yakalanmazsa her yenilemede konsola ~20 satır traceback düşer.
+        self.yayin.guncelle(b"jpeg", {"durum": "bos"})
+        for hata in (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            with self.subTest(hata=hata.__name__):
+                self.isleyici(hata)._akis()
+                self.isleyici(hata)._gonder(200, "text/plain", b"x")
 
     def test_sayfada_guven_satiri_var(self):
         self.assertIn('id="guven"', canli.SAYFA)
@@ -197,6 +246,33 @@ class WebSunucusuTesti(unittest.TestCase):
         govde = canli.SAYFA.split("async function referansAl(){", 1)[1].split("\nfunction ", 1)[0]
         sunum_kontrolu = govde.index("classList.contains('sunum')")
         self.assertLess(sunum_kontrolu, govde.index("confirm("))
+
+    @unittest.skipUnless(shutil.which("node"), "node yok")
+    def test_referans_dugmesi_duruma_gore(self):
+        govde = canli.SAYFA.split("async function referansAl(){", 1)[1].split("\nfunction ", 1)[0]
+        betik = """
+let kayit=[];const SUNUM=JSON.parse(process.argv[1]),son=JSON.parse(process.argv[2]),CEVAP=JSON.parse(process.argv[3]);
+const document={body:{classList:{contains:c=>c==='sunum'&&SUNUM}}};
+function confirm(m){kayit.push("sor");return CEVAP;}
+async function fetch(u,o){kayit.push(o.method+" "+u);return {ok:true,status:200};}
+function bildir(m,t){kayit.push(t);}
+async function referansAl(){""" + govde + """
+referansAl().then(()=>process.stdout.write(JSON.stringify(kayit)));"""
+
+        def dene(durum, sunum=False, cevap=False):
+            cikti = subprocess.run(["node", "-e", betik, json.dumps(sunum), json.dumps({"durum": durum}),
+                                    json.dumps(cevap)], capture_output=True, text=True, timeout=20, check=True)
+            return json.loads(cikti.stdout)
+
+        alindi = ["POST /referans", "iyi"]
+        self.assertEqual(dene("bos"), alindi)
+        self.assertEqual(dene("sabit"), ["sor"])
+        self.assertEqual(dene("sabit", sunum=True), ["kotu"])
+        # Kadrajda büyük değişim: kişi de olabilir, ışık da. Sorulur; sunumda ise ışık değişimini
+        # düzeltmenin tek yolu olduğu için soru penceresi açmadan alınır.
+        self.assertEqual(dene("buyuk_degisim"), ["sor"])
+        self.assertEqual(dene("buyuk_degisim", cevap=True), ["sor", *alindi])
+        self.assertEqual(dene("buyuk_degisim", sunum=True), alindi)
 
     def test_sunum_modunda_olcumler_gorunur(self):
         # K-34 / video senaryosu: kayıtta FPS, gecikme ve sağlayıcı görünmeli.
