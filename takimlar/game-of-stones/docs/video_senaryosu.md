@@ -41,7 +41,7 @@ Fiziksel O1 kartı elde olduğunda uygulanacak tek plan çekim akışı (`K-34`�
 - **Sol pencere (terminal — uzaktan O1):** `source /opt/t3-edgeai-env` sonrası `TIDLExecutionProvider` etkinliğini gösteren `src/canli.py` (veya `degerlendir.sh` / `o1_dogrula.py`) çıktısı. *IP, kullanıcı adı, parola veya SSH anahtarı kadrajda/ekranda görünmez (`K-43`).*
 - **Sağ pencere (canlı web ekranı):** `http://<yerel-tunel>:8080` üzerinde turuncu nesne kutusu, sınıf, 3'lü DOA kararı, güven ve gecikme/FPS göstergesi.
 - **Girdi kaynağı *(forum yanıtına göre 1 tanesi)*:**
-  - *B1 (video dosyası):* Işık kutusunda önceden tek plan ve kurgusuz çekilmiş `~45–50 sn` video dosyasının (`4` yeni sınıf + `1` `ood`) uzaktan O1 üzerinde `python3 src/canli.py --kamera demo_ham.mp4` ile gerçek zamanlı TIDL işlenmesi.
+  - *B1 (video dosyası):* Işık kutusunda önceden tek plan ve kurgusuz çekilmiş `~45–50 sn` video dosyasının (`4` yeni sınıf + `1` `ood`) uzaktan O1 üzerinde `sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py --kamera demo_ham.mp4 --tidl-zorunlu'` ile gerçek zamanlı TIDL işlenmesi. Video kendi FPS'inde oynar ve bitince sayfa son kareyle "video bitti" gösterir; önce `ffmpeg -i ham.mp4 -vf scale=640:-2 -r 30 -an demo_ham.mp4` ile küçültülüp sesi atılır ve video en az 1 sn boş kutuyla başlar (ilk kare boş kutu referansı; ayrıntı: [canli_tasarim.md](canli_tasarim.md) "O1'de çalıştırma").
   - *B2 (eş zamanlı canlı akış / yan yana):* Yerel kameradan ışık kutusu görüntüsünün eş zamanlı olarak sağ/yan pencerede gösterilmesi (`#1073` yan yana doğrulama ilkesi).
 
 ### Saniye Bazlı Akış (~60 sn)

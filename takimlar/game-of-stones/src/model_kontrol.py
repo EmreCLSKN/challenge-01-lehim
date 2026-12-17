@@ -12,16 +12,21 @@ tek komutla denetler:
   softmaxsiz_cikti  çıktılar olasılık gibi görünmüyor (satır toplamı 1 değil)
   sinif_sirasi      örnek görüntülerde model çıkış sırası siniflar.txt ile uyumlu
   sicaklik, esik    model/esik.json geçerli
+  artifacts_uyumu   model/artifacts (TIDL) bu model.onnx'ten derlenmiş: docs/tidl_derleme_raporu.json'daki
+                    model_sha256 ile model.onnx'in özeti aynı (alan yoksa ATLANDI). Model yeniden
+                    eğitilip artifacts yeniden derlenmezse O1'de eski ağırlıklar çalışır; CPU'da görünmez.
 
 Çalıştırma (takım klasöründen):
   python3 src/model_kontrol.py                 # model/model.onnx, test-seti/, model/esik.json
   python3 src/model_kontrol.py --model yeni.onnx --ornek 10
 
-Herhangi bir HATA varsa çıkış kodu 1'dir. Komut satırı yolları çalışma dizini içinde olmalıdır.
+Herhangi bir HATA varsa çıkış kodu 1'dir. Komut satırında verilen yollar çalışma dizini içinde
+olmalıdır; varsayılan yollar takım klasöründen hesaplanır (her dizinden çalışır).
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import itertools
 import json
@@ -43,6 +48,7 @@ BEKLENEN_OPSET = 13
 OLASILIK_DUGUMLERI = {"Softmax", "LogSoftmax", "Sigmoid"}
 GECIRGEN_DUGUMLER = {"Identity", "Reshape", "Flatten", "Squeeze", "Unsqueeze"}
 EN_FAZLA_SIRA_SINIFI = 8  # sınıf sırası denetimi tüm permütasyonları dener (8! = 40320)
+TAKIM = Path(__file__).resolve().parent.parent
 
 
 class Bulgu(NamedTuple):
@@ -195,6 +201,34 @@ def _ornekleri_sec(test_seti: Path, siniflar: list[str], ornek: int) -> list[tup
     return secilen
 
 
+def dosya_ozeti(yol: Path) -> str:
+    h = hashlib.sha256()
+    with open(yol, "rb") as f:
+        for parca in iter(lambda: f.read(1 << 20), b""):
+            h.update(parca)
+    return h.hexdigest()
+
+
+def artifacts_denetle(model_yolu: Path, rapor_yolu: Path) -> Bulgu:
+    """TIDL derleme raporundaki model_sha256 ile model.onnx'in SHA256 özeti aynı mı?"""
+    ad = "artifacts_uyumu"
+    if not Path(rapor_yolu).is_file():
+        return Bulgu(ATLANDI, ad, f"{rapor_yolu} yok")
+    try:
+        rapor = json.loads(Path(rapor_yolu).read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as hata:
+        return Bulgu(HATA, ad, f"{rapor_yolu} okunamadı: {hata}")
+    beklenen = rapor.get("model_sha256") if isinstance(rapor, dict) else None
+    if not beklenen:
+        return Bulgu(ATLANDI, ad, "derleme raporunda model_sha256 yok (training/tidl_derle.py yazmalı)")
+    gercek = dosya_ozeti(Path(model_yolu))
+    if gercek != beklenen:
+        return Bulgu(HATA, ad, f"model.onnx değişmiş ({gercek[:12]}…, raporda {str(beklenen)[:12]}…): "
+                               "model/artifacts yeniden derlenmeli (training/tidl_derle.py); yoksa O1'de "
+                               "eski ağırlıklar çalışır")
+    return Bulgu(TAMAM, ad, f"artifacts bu modelden derlenmiş ({gercek[:12]}…)")
+
+
 def _esik_oku(esik_yolu: Path) -> tuple[dict, list[Bulgu]]:
     if not esik_yolu.is_file():
         return dict(karar.VARSAYILAN), [Bulgu(UYARI, "esik_dosyasi", f"{esik_yolu} yok; varsayılan kullanılır")]
@@ -205,7 +239,7 @@ def _esik_oku(esik_yolu: Path) -> tuple[dict, list[Bulgu]]:
 
 
 def denetle(model_yolu: Path, siniflar_yolu: Path, esik_yolu: Path, test_seti: Path,
-            artifacts: Path, ornek: int = 5) -> list[Bulgu]:
+            artifacts: Path, ornek: int = 5, tidl_raporu: Path | None = None) -> list[Bulgu]:
     if not Path(model_yolu).is_file():
         return [Bulgu(HATA, "model_dosyasi", f"{model_yolu} bulunamadı (G-26 çıktısı)")]
     from degerlendir import oturum_ac
@@ -225,7 +259,10 @@ def denetle(model_yolu: Path, siniflar_yolu: Path, esik_yolu: Path, test_seti: P
         bulgular.append(Bulgu(ATLANDI, "cikarim", "giriş uyumsuz olduğu için çıkarım yapılmadı"))
     else:
         bulgular += _cikarim_denetle(oturum, siniflar, Path(test_seti), ornek)
-    return bulgular + esik_bulgulari + esik_denetle(ayar)
+    bulgular += esik_bulgulari + esik_denetle(ayar)
+    if tidl_raporu is not None:
+        bulgular.append(artifacts_denetle(Path(model_yolu), Path(tidl_raporu)))
+    return bulgular
 
 
 def _cikarim_denetle(oturum, siniflar: list[str], test_seti: Path, ornek: int) -> list[Bulgu]:
@@ -252,26 +289,44 @@ def _cikarim_denetle(oturum, siniflar: list[str], test_seti: Path, ornek: int) -
     return bulgular
 
 
-def main() -> int:
-    takim = Path(__file__).resolve().parent.parent
-    ap = argparse.ArgumentParser(description="model/model.onnx sözleşme kontrolü")
-    ap.add_argument("--model", type=Path, default=takim / "model" / "model.onnx")
-    ap.add_argument("--siniflar", type=Path, default=takim / "test-seti" / "siniflar.txt")
-    ap.add_argument("--esik", type=Path, default=takim / "model" / "esik.json")
-    ap.add_argument("--test-seti", type=Path, default=takim / "test-seti",
-                    help="içinde goruntuler/<sinif>/ olan klasör")
-    ap.add_argument("--artifacts", type=Path, default=takim / "model" / "artifacts")
-    ap.add_argument("--ornek", type=int, default=5, help="sınıf başına denenecek görüntü sayısı")
-    a = ap.parse_args()
+# (argüman adı, denetle() parametresi, takım klasörüne göre varsayılan yol)
+YOLLAR = (
+    ("model", "model_yolu", "model/model.onnx"),
+    ("siniflar", "siniflar_yolu", "test-seti/siniflar.txt"),
+    ("esik", "esik_yolu", "model/esik.json"),
+    ("test_seti", "test_seti", "test-seti"),
+    ("artifacts", "artifacts", "model/artifacts"),
+    ("tidl_raporu", "tidl_raporu", "docs/tidl_derleme_raporu.json"),
+)
 
-    # Yollar çalışma dizini içinde olmalı (takım klasöründen ya da repo kökünden çalıştırın).
-    kok = Path.cwd()
+
+def argumanlar(argv: list[str] | None = None) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description="model/model.onnx sözleşme kontrolü")
+    ap.add_argument("--model", type=Path, help="varsayılan: model/model.onnx")
+    ap.add_argument("--siniflar", type=Path, help="varsayılan: test-seti/siniflar.txt")
+    ap.add_argument("--esik", type=Path, help="varsayılan: model/esik.json")
+    ap.add_argument("--test-seti", type=Path, help="içinde goruntuler/<sinif>/ olan klasör (varsayılan: test-seti)")
+    ap.add_argument("--artifacts", type=Path, help="varsayılan: model/artifacts")
+    ap.add_argument("--tidl-raporu", type=Path, help="varsayılan: docs/tidl_derleme_raporu.json")
+    ap.add_argument("--ornek", type=int, default=5, help="sınıf başına denenecek görüntü sayısı")
+    return ap.parse_args(argv)
+
+
+def yollari_coz(a: argparse.Namespace, kok: Path) -> dict[str, Path]:
+    """Verilen yollar `kok` içinde olmalı (yoksa ValueError); verilmeyenler takım klasöründen."""
+    return {param: guvenli_yol(getattr(a, arg), kok) if getattr(a, arg) is not None else TAKIM / varsayilan
+            for arg, param, varsayilan in YOLLAR}
+
+
+def main(argv: list[str] | None = None) -> int:
+    a = argumanlar(argv)
     try:
-        yollar = [guvenli_yol(y, kok) for y in (a.model, a.siniflar, a.esik, a.test_seti, a.artifacts)]
+        yollar = yollari_coz(a, Path.cwd())
     except ValueError as hata:
         print(f"[{HATA:7}] {'yol':17} {hata}")
+        print("İpucu: takım klasöründen çalıştırın: cd takimlar/game-of-stones && python3 src/model_kontrol.py")
         return 1
-    bulgular = denetle(*yollar, ornek=a.ornek)
+    bulgular = denetle(**yollar, ornek=a.ornek)
     for b in bulgular:
         print(f"[{b.seviye:7}] {b.kontrol:17} {b.mesaj}")
     hata = sum(b.seviye == HATA for b in bulgular)

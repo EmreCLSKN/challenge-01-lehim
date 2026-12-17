@@ -32,8 +32,10 @@ pip install -r requirements.txt   # ek paket yok
 # Yerel deneme (kök dizinden değil, takım klasöründen)
 bash degerlendir.sh
 
-# Canlı demo: boş ışık kutusuyla başlatın, tarayıcıda http://<kart-ip>:8080 açın (docs/canli_tasarim.md)
+# Canlı demo, PC: boş ışık kutusuyla başlatın, tarayıcıda http://localhost:8080 açın (docs/canli_tasarim.md)
 python3 src/canli.py --kamera 0
+# Canlı demo, O1 (TIDL; açılmazsa hata verir): tarayıcıda http://<kart-ip>:8080. cv2 kurulumu: docs/canli_tasarim.md
+sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py --kamera /dev/video2 --tidl-zorunlu'
 
 # test-seti/ ile değerlendirme (repo kök dizininden; degerlendir.sh'ı çalıştırır)
 sudo python3 olcum/calistir.py --takim game-of-stones

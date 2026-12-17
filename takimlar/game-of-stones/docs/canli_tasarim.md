@@ -14,10 +14,23 @@ bir web sayfasında gösterir. Kod: `src/canli.py` (kamera ve web), `src/canli_m
 
 | Uç nokta | İçerik |
 |---|---|
-| `/` | Sayfa: kamera görüntüsü, büyük karar kutusu, ayrıntı tablosu |
+| `/` | Sayfa (teknik pano): kamera görüntüsü, karar, karar adımları, enerji ölçeği, güven çubuğu, çıkarım süresi çizgisi, son kararlar |
 | `/akis.mjpg` | MJPEG görüntü akışı (`multipart/x-mixed-replace`) |
-| `/durum` | Son durum, JSON: `durum`, `karar`, `anlik_sinif`, `anlik_karar`, `enerji`, `esik`, `cikarim_ms`, `fps`, `saglayici` |
+| `/durum` | Son durum, JSON: `durum`, `karar`, `alt_bilgi`, `kesin_sinif`, `anlik_sinif`, `anlik_karar`, `enerji`, `esik`, `guven`, `kutu`, `cikarim_yapildi`, `cikarim_ms`, `ort_cikarim_ms`, `p95_cikarim_ms`, `cikarim_sayisi`, `fps`, `saglayici`, `zaman`, `sira`, `sabit_sayac`, `sabit_gerekli`, `oy_sayisi`, `oy_gerekli`, `nesne_no`, `son_cikarim_ms` (son 30 süre), `oturum` (sunucu her açılışta yeni) |
 | `POST /referans` | Boş kutunun referans karesini yeniden alır |
+
+### Sayfanın kullanımı
+
+| Öğe | Ne işe yarar |
+|---|---|
+| Sunum modu (`F` ya da düğme; çıkış `F`/`Esc`) | Tam ekran: görüntü, büyük karar, sınıf, adımlar, enerji ölçeği; altında güven, çıkarım süresi (ort/p95), FPS ve sağlayıcı (K-34: kayıtta ölçümler görünmeli). Video çekimi (G-40) ve jüri için |
+| Enerji ölçeği | Enerji skorunun eşiğe göre yeri: eşiğin solu (mavi bölge) "emin", sağı "sınıf dışı olabilir". Nokta eşiği geçince turuncu olur ve o karenin anlık kararı "emin değilim" olur (ekrandaki karar oylamayla değişir). Ölçek eşiğin 2 birim solundan 1 birim sağına uzanır, uçlarda kırpılır |
+| Güven çubuğu, çıkarım çizgisi | En yüksek sınıf olasılığı; son 30 çıkarımın süresi (sunucu gönderir, yoklama aralığındaki tepeler de görünür), altında son 100 çıkarımın ortalaması ve p95'i |
+| Karar adımları | nesne algılandı → sabitleniyor `2/3` → karar veriliyor `2/3 oy`. "Neden karar gelmedi?" sorusunu yanıtlar |
+| Sınıf satırı | Karar varsa sınıf ve güven ("pet · güven %88"); "emin değilim"de en yakın sınıf |
+| Referans (`R` ya da düğme) | Kutu boşken basılır; nesne varken basılırsa onay ister (sunum modunda onay penceresi tam ekranı kapatacağı için istek reddedilir). Sonuç 3 sn yazılır |
+| Son kararlar (en çok 10) | Her nesneye tek kayıt (sunucunun `nesne_no`'su: kutu boşken nesne gelince artar); nesne kıpırdasa, oy titrese ya da kamera aksasa yeni kayıt açılmaz, aynı nesnenin kararı değişirse kaydı güncellenir. Karar rengiyle çipler: saat, sınıf, kısa karar (güven üzerine gelince). "Kopyala" sekmeyle ayrılmış (TSV) metin verir: saha tablosuna yapıştırılır. `http://<kart-ip>` güvenli bağlam olmadığı için eski kopyalama yöntemine düşer. Liste yalnızca tarayıcıdadır; sayfa yenilenince sıfırlanır |
+| Bağlantı noktası (sağ üst) | yeşil canlı · turuncu akış durdu · kırmızı bağlantı yok |
 
 ## Karar akışı
 
@@ -35,7 +48,7 @@ oylamasıyla karar titremez.
    kıpırdamazsa başlar. Bulanık, elli kareler modele girmez.
 3. **Çıkarım ve oylama:** Nesne sabitken her karede model çalışır; `karar.karar_ver` (enerji
    eşiği dahil) anlık kararı verir. Son `--pencere` (5) anlık kararın çoğunluğu (en az 3 oy)
-   ekranda gösterilir; çoğunluk yoksa "bekleniyor" yazar.
+   ekranda gösterilir; çoğunluk yoksa "inceleniyor" yazar (nesne oynuyorsa "nesne oynuyor").
 4. **Sıfırlama:** Kutu boşalınca ya da nesne oynayınca oylama ve karar sıfırlanır; böylece
    önceki nesnenin oyları yenisine karışmaz.
 5. **Nesne kutusu (G-32):** Model tüm kareyi değil, nesnenin bölgesini görür. Kapı, boş kutuya
@@ -43,6 +56,15 @@ oylamasıyla karar titremez.
    atılır, her yana kutu boyunun %10'u pay eklenir), tam çözünürlüklü kareden bu bölge kesilip
    modele verilir. Kutu yayında turuncu çerçeveyle çizilir; jüri modelin neye baktığını görür.
    `--tam-kare` eski davranışa (tüm kare) döner; yalnızca karşılaştırma içindir.
+6. **Alt bilgi (#37, MET önerisi):** Büyük 3'lü karar değişmez (`src/karar.py`). Altında kısa bir
+   yönlendirme yazar: `DOA yoksa: sarı kutu (plastik)`, yeşil kutu (cam), açık gri kutu (metal),
+   `Kâğıt / karton geri dönüşümü`. Sınıf, kararın çoğunluk sınıfından gelir; anlık tahminle
+   titremez. "Emin değilim"de nesneyi pil sanmayan tarafsız bir uyarı çıkar: *DOA'ya atmayın,
+   ikincil kontrole bırakın. Pil ya da elektronikse özel toplama noktasına.* "Emin değilim" sınıf
+   içi nesnelerde de çıktığı için (test setinde %31) uyarı nesneyi "sınıf dışı" diye adlandırmaz.
+
+`durum` alanının değerleri: `bos`, `hareketli`, `sabit`; açılışta `hazirlaniyor` (ısınma),
+kamera aksarken `yeniden_baglaniyor`, video dosyası bitince `bitti`.
 
 Eski iskeletteki hata: çıkarım yalnızca hareket *varken* yapılıyordu; sabit duran nesneye karar
 çıkmıyordu. Yeni akışta bunun tersi geçerlidir ve `tests/test_canli_mantik.py` bunu sınar.
@@ -70,9 +92,35 @@ ile sınar (giriş `(1,3,224,224)`, çıkış sayısı = `siniflar.txt`). Uyumsu
 çökmek yerine açık bir hatayla durur.
 
 **Video denemesi:** Test setinden 4 nesne, ışık kutusu videosunda elle getirilir gibi hareketli,
-sonra 3 sn sabit. Akış boş → nesne oynuyor → sabit → karar → boş döngüsünde çalıştı, CPU'da
-~23 FPS, çıkarım ~5 ms. 4 nesnenin 3'ünde canlı karar değerlendirme kararıyla aynı; metalde
-sınıf doğru ama enerji eşiğin hemen üstünde kaldığı için "emin değilim".
+sonra 3 sn sabit. Akış boş → nesne oynuyor → sabit → karar → boş döngüsünde çalıştı, çıkarım
+~5 ms. 4 nesnenin 3'ünde canlı karar değerlendirme kararıyla aynı; metalde sınıf doğru ama
+enerji eşiğin hemen üstünde kaldığı için "emin değilim". O denemedeki "~23 FPS" işleme hızı
+değildi: video `--dongu` ile sabit 1/30 sn uyku eklenerek oynatılıyordu. Video artık kendi
+FPS'inde oynar; 30 FPS'lik 3 sn'lik sentetik video 3,2 sn'de bitti (özet: `ort_fps=29.9`,
+`ort_ms=5.3`, CPU).
+
+### Gerçek kamerayla deneme (PC, 16-17 Aralık 2026)
+
+İki ayrı deneme, dizüstü bilgisayarın dahili kamerası, CPU (`CPUExecutionProvider`), ışık
+kutusu olmadan oda ışığında:
+
+| Nesne | Karar | Güven | Not |
+|---|---|---|---|
+| Kâğıt bardak | mavi kutuya (`kagit-karton`) | %91 | enerji -1,29 / eşik -1,0159; çıkarım 13,3 ms; 30,7 FPS |
+| Karton | mavi kutuya (`kagit-karton`) | - | doğru |
+| Pet şişe | DOA'ya uygun (`pet`) | - | doğru |
+
+MET de PC kamerasıyla `pet`, `cam`, `metal`, `kagit-karton` ve pil/poşet/pipet denedi: akış,
+otomatik kırpma ve gecikme (~6,7 ms) akıcı çalıştı (#37). Sınıf bazında karar tablosu o
+denemede tutulmadı.
+
+Gözlem: Işık kutusu olmadan, kişi kadrajdayken nesne gösterilince boş referansta kişi olmadığı
+için turuncu çerçeve nesneyle birlikte kolu ve gövdeyi de sardı; model yine doğru karar verdi.
+Işık kutusunda (sabit, boş zemin) çerçeve yalnızca nesneyi sarar. Videoda ve denemede nesne
+kutuya bırakılıp el çekilmelidir.
+
+Cam, metal ve sınıf dışı nesnenin ışık kutusunda kendi kameramızla denemesi demo nesneleri
+ayrılınca (G-28) yapılacak; sonuçlar bu tabloya eklenecek.
 
 **Bilinen model sınırı:** Değerlendirmede cam sınıfı zayıf (%33; 30 camın 16'sı "pet"). Canlı
 demoda da cam şişe sıklıkla "pet → DOA'ya uygun" çıkar; bu modelin sınırıdır, canlı hattın değil.
@@ -80,34 +128,134 @@ demoda da cam şişe sıklıkla "pet → DOA'ya uygun" çıkar; bu modelin sın�
 ### Kamerayla canlı deneme listesi (DEMO, ışık kutusunda ~20 dk)
 
 1. Boş kutuyla başlat: `python3 src/canli.py --kamera 0`, tarayıcıda `http://localhost:8080`.
+   İlk ~1 sn "hazırlanıyor" yazar (ısınma kareleri); referans ondan sonra alınır.
 2. Kutu boşken "kutu boş" yazmalı; çerçeve çizilmemeli.
 3. Her sınıftan 2 nesne koy (pet, cam, metal, kağıt-karton) ve bir sınıf dışı nesne (ör. pil,
    kumaş): çerçeve nesneyi sarmalı, karar 1 sn içinde gelmeli. Kararı ve güveni not et.
-4. Elle nesneyi oynatırken karar "bekleniyor"da kalmalı; el çekilince karar gelmeli.
+4. Elle nesneyi oynatırken karar "nesne oynuyor"da kalmalı; el çekilince karar gelmeli.
 5. Işık değişirse "Boş kutuyu referans al"; nesne yokken çerçeve çıkıyorsa `--nesne-orani`
    artırılır, küçük nesne algılanmıyorsa azaltılır.
 
 ## Sahada ayarlanacaklar
 
-- Uygulama **boş kutuyla** başlatılır: ilk kare referans olur. Işık değişirse sayfadaki
-  "Boş kutuyu referans al" düğmesine basılır.
+- Uygulama **boş kutuyla** başlatılır. Kamera açılışta pozlamayı ayarlarken geçen ısınma
+  karelerinden (`--isinma-kare`, kamerada 30, video dosyasında 0) sonraki ilk kare referans
+  olur. Işık değişirse sayfadaki "Boş kutuyu referans al" düğmesine basılır.
 - Kameranın otomatik pozlaması/beyaz dengesi kapatılmalı; açıksa nesne konunca tüm kare
-  değişir ve kutu boşalınca referansa dönmeyebilir.
+  değişir ve kutu boşalınca referansa dönmeyebilir. USB kamerada kontrol adları sürücüye göre
+  değişir: `v4l2-ctl -d /dev/video2 --list-ctrls` ile bulunur, `--set-ctrl` ile kilitlenir
+  (ör. `auto_exposure`, `white_balance_automatic`; adlar kartta doğrulanacak).
 - Eşikler ışık kutusunda denenip gerekirse komut satırından değiştirilir. Gösterilen değerler
-  varsayılanlardır.
+  varsayılanlardır. Hatalı değer (ör. `--pencere 0`) açık bir mesajla reddedilir.
 - MIPI CSI kamera için `--kamera` seçeneğine GStreamer boru hattı verilir
   (ör. `"v4l2src device=/dev/video2 ! videoconvert ! appsink"`); kesin boru hattı kamera
-  belli olunca kartta doğrulanır (G-37).
+  belli olunca kartta doğrulanır (G-37). OpenCV GStreamer desteksizse `canli.py` bunu açılışta
+  söyler; pip'in `opencv-python-headless` paketi GStreamer içermez, USB kamerada
+  `/dev/videoN` kullanılır.
 - `opencv` (cv2) kartta hazır değilse yalnızca canlı demo için kurulur; `degerlendir.sh`
-  OpenCV kullanmaz, bu yüzden `requirements.txt`'ye eklenmez.
+  OpenCV kullanmaz, bu yüzden `requirements.txt`'ye eklenmez. Kurulum aşağıda.
+
+## O1'de çalıştırma (G-37)
+
+TIDL root yetkisi ve Edge AI ortamı ister. Bunlar olmadan `canli.py` sessizce CPU'da çalışır;
+video çekiminde bunu önlemek için `--tidl-zorunlu` verilir (TIDL açılmazsa kamerayı açmadan
+1 koduyla çıkar):
+
+```bash
+cd takimlar/game-of-stones
+sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py --kamera /dev/video2 --tidl-zorunlu'
+```
+
+Kabul ölçütü: başlangıç satırında `saglayici=TIDLExecutionProvider`, sayfanın alt satırında
+"sağlayıcı: TIDLExecutionProvider". Önce modelin ve TIDL dosyalarının uyumu denetlenir:
+`python3 src/model_kontrol.py` (`artifacts_uyumu` satırı; model değişip artifacts yeniden
+derlenmediyse O1'de eski ağırlıklar çalışır). Bu satır, derleme raporundaki (`docs/tidl_derleme_raporu.json`)
+`model_sha256` ile `model/model.onnx`'i karşılaştırır. `training/tidl_derle.py` bu alanı artık yazıyor;
+repodaki rapor bu sürümden önce üretildiği için artifacts yeniden derlenene kadar satır **ATLANDI** döner
+(rapor elle düzenlenmez: özet ancak gerçek derlemeden gelirse güvence verir).
+
+**cv2 denetimi ve güvenli kurulum.** Önce kartta var mı bakılır (TI Edge AI imajında hazır
+olabilir):
+
+```bash
+sudo bash -c 'source /opt/t3-edgeai-env && python3 -c "import cv2, numpy, onnxruntime as o; print(cv2.__version__, numpy.__version__, o.get_available_providers()); print([l.strip() for l in cv2.getBuildInformation().splitlines() if \"GStreamer\" in l or \"v4l\" in l.lower()])"'
+```
+
+Yoksa: sürüm sabitlemeden `pip install opencv-python-headless` **yapılmaz**. Güncel paket
+numpy 2.x ister ve karttaki numpy'yi yükseltir; numpy 1.x'e göre derlenmiş TIDL onnxruntime'ı
+bozabilir. Paylaşılan (uzaktan) kartta sistem paketine de dokunulmaz (`apt` yok). Paket
+bağımlılıksız ve yalnızca `/tmp` altına kurulur, iş bitince silinir:
+
+```bash
+python3 -m pip install --no-deps --target /tmp/cv2paket "opencv-python-headless==4.11.0.86"
+sudo bash -c 'source /opt/t3-edgeai-env && PYTHONPATH=/tmp/cv2paket python3 -c "import cv2, numpy, onnxruntime as o; print(cv2.__version__, numpy.__version__, o.get_available_providers())"'
+sudo bash -c 'source /opt/t3-edgeai-env && PYTHONPATH=/tmp/cv2paket python3 src/canli.py --kamera /dev/video2 --tidl-zorunlu'
+rm -rf /tmp/cv2paket   # iş bitince
+```
+
+İkinci komutta numpy sürümü kurulumdan önceki ile aynı ve listede `TIDLExecutionProvider`
+olmalı. 4.11.0.86, PyPI'da numpy 1.x kabul eden son sürümdür (Python 3.10'da `numpy>=1.21.2`;
+4.12'den itibaren `numpy>=2`); aarch64 tekerleği vardır. Kartta henüz denenmedi. Kendi kartımızda `sudo apt install python3-opencv` (GStreamer'lı) de
+olur; o paketin sistem numpy'siyle uyumlu olduğu ayrıca denetlenir.
+
+**Video dosyasıyla (uzaktan O1, `docs/video_senaryosu.md` Senaryo B1).** Video kendi FPS'inde
+oynar (işleme yavaş kalırsa kare atlanır), bittiğinde sayfa son kareyle "video bitti" gösterir
+ve yayın Ctrl+C'ye kadar açık kalır (`--bitince-cik` ile hemen çıkar, `--dongu` ile başa sarar).
+Önce video küçültülür ve sesi atılır (ARM'de 1080p/4K JPEG kodlama ve bant genişliği gereksiz
+yere büyür; ses K-46 gereği zaten istenmez):
+
+```bash
+ffmpeg -i ham.mp4 -vf scale=640:-2 -r 30 -an demo_ham.mp4
+sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py --kamera demo_ham.mp4 --tidl-zorunlu'
+```
+
+Videonun ilk karesi boş kutu referansı olur: video en az 1 sn boş kutuyla başlamalıdır.
+
+## Kayıt sırasında kararlılık (G-40)
+
+- **Kamera aksarsa:** Tek bir başarısız okuma demoyu kapatmaz. 30 başarısız okuma ya da son
+  kareden beri 3 sn dolana kadar beklenir (takılan V4L2 aygıtında her okuma ~10 sn bekleyebilir),
+  sonra kamera bir kez bırakılıp yeniden açılır ve ısınma kareleri yeniden atlanır; sayfa "kamera
+  bağlanıyor" yazar (bu sırada "akış durdu"ya düşmez). Yeniden açılan kamera da yanıt vermezse
+  `canli.py` 2 koduyla çıkar (dosya sonu 0; hiç kare okunamayan video dosyası 1).
+- **Sayfa bağlantısı koparsa:** Sunucu yeniden başlarsa ya da kablo kısa süre çıkarsa sayfa
+  "bağlantı yok" yazar, bağlantı dönünce görüntü akışını kendisi yeniden açar (sayfayı
+  yenilemek gerekmez). `/durum` isteğinin 1 sn zaman aşımı vardır.
+- **İşleme donarsa:** `/durum`'daki `sira` her karede artar. 2 sn artmazsa sayfa eski kararı
+  canlı gibi göstermez, "akış durdu" yazar. Kart saatine bakılmaz (internetsiz kartın saati
+  yanlış olabilir).
+- **Port doluysa:** Kamera açılmadan açık bir hata verilir: `--port 8081` ile başka port seçilir.
+
+### Doğrudan Ethernet yedeği (G-40, yalnızca kendi kartımızda)
+
+Ağ yoksa ya da güvenilmezse kart dizüstüne tek kabloyla bağlanır. Uzaktan paylaşılan kartta
+uygulanmaz (K-46). O1'e özgü arayüz adı ve NetworkManager davranışı kart gelince doğrulanacak.
+
+1. Kartta arayüz adını bulun: `ip -br link` (ör. `eth0`, `end0`).
+2. Karta kalıcı olmayan bir IP verin (yeniden başlatınca silinir):
+   `sudo ip addr add 192.168.77.2/24 dev <arayuz>`. NetworkManager bunu silerse `nmcli` ile geçici
+   bir bağlantı kurun.
+3. Dizüstünde kablolu arayüze el ile `192.168.77.1/24` verin.
+4. Dizüstünden deneyin: `curl -s http://192.168.77.2:8080/durum`.
+5. İnternetsiz çalıştığını göstermek için dizüstünün Wi-Fi'ını kapatın.
+6. Tarayıcıyı tam ekran açın; bildirimleri kapatın (adres çubuğu, sekmeler, bildirimler kadraja
+   girmesin). Port doluysa `--port 8081`.
 
 ## Ölçülen değerler
 
 - `cikarim_ms`: önişleme + `oturum.run` süresi (görüntü okuma ve JPEG kodlama hariç).
 - `guven`: son çıkarımda `softmax(logit / T)` içindeki en büyük olasılık (ekranda %). Karar
   enerji skoruyla verilir; güven yalnızca jüriye ve videoya yardımcı bir göstergedir.
-- `fps`: işleme döngüsünün kare hızı (kamera okuma, kapı, varsa çıkarım ve JPEG kodlama dahil),
-  üstel ortalama.
+- `ort_cikarim_ms`, `p95_cikarim_ms`, `cikarim_sayisi`: son 100 çıkarımın ortalama ve p95 süresi,
+  toplam çıkarım sayısı. Anlık süre yalnızca nesne sabitken ölçülür; ortalama kutu boşken, video
+  bitince ve kamera yeniden bağlanırken de görünür.
+- `fps`: ekrana verilen kare hızı (kamera okuma, kapı, varsa çıkarım ve JPEG kodlama dahil), son
+  30 karenin zaman damgasından; ilk 4 karede yoktur ("-"; en az 5 kare gerekir). Geride kalan video oynatmanın art arda
+  işlediği yetişme kareleri değeri şişirmez.
+- Özetteki `ort_fps` işlenen kare sayısı / işleme süresidir; video bittikten sonra yayında beklenen
+  süre ve Ctrl+C sonrası sunucu kapanış beklemesi sayılmaz.
+- Çıkışta tek satır özet yazılır (IP yazılmaz):
+  `Özet: kare=90 cikarim=37 ort_ms=5.3 p95_ms=11.0 ort_fps=29.9 saglayici=CPUExecutionProvider`.
 
 ## Denemeler
 
@@ -118,13 +266,17 @@ python3 -m unittest discover -s tests
 # üzerinden uçtan uca karar testi; kurulu değilse atlanır.
 # tests/test_canli_gercek_model.py: model/model.onnx + onnxruntime varsa canlı hat ile
 # değerlendirme hattının aynı kararı verdiğini sınar.
+# tests/test_canli_dongu.py: cv2 + onnxruntime varsa ana döngüyü sahte kamerayla çalıştırır
+# (video hızı, video sonu, kamera aksaması, ısınma, --tidl-zorunlu, dolu port, özet satırı).
 
-# Kamerasız uçtan uca deneme: bir video dosyasını kamera gibi oynatır
+# Kamerasız uçtan uca deneme: bir video dosyasını kamera gibi, kendi FPS'inde oynatır
 python3 src/canli.py --kamera deneme.mp4 --dongu
 ```
 
 Bir bilgisayarda sahte bir ONNX modeli (4 ham logit) ve sentetik ışık kutusu videosuyla
 denendi: boş → nesne oynuyor → nesne sabit → karar → boş döngüsü beklendiği gibi çalıştı,
-CPU'da yaklaşık 24 FPS. Sunucu kapanınca sayfa "bağlantı yok" gösterir ve tüm satırları
-"-" yapar; eski değerler ekranda kalmaz. Gerçek modelle sonuçlar yukarıda (G-32); TIDL ve
-kart üzerinde deneme G-37'de yapılacak.
+(o sürümde video sabit uykuyla oynatılıyordu, bkz. yukarıdaki not). Sunucu kapanınca sayfa
+"bağlantı yok" gösterir; satırlar "-" olur, ölçek, güven çubuğu ve çıkarım çizgisi temizlenir; eski değerler ekranda kalmaz. Gerçek
+modelle sonuçlar yukarıda (G-32). TIDL hattı (`TIDLExecutionProvider` + `model/artifacts/`)
+kaptanın TIDL Docker host emülasyonunda 4 sınıfta hatasız doğrulandı (#37); O1'de gerçek
+kamera ve tarayıcı akışı denemesi kart gelince yapılacak (G-37).

@@ -14,7 +14,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import karar  # noqa: E402
-from canli_mantik import CanliKarar, KareKapisi, Oylama, kirp  # noqa: E402
+from canli_mantik import (CanliKarar, CikarimIstatistigi, KareHizi, KareKapisi, OkumaDenetimi,  # noqa: E402
+                          OynatmaSaati, Oylama, dosya_fps, kirp)
 
 SINIFLAR = ["pet", "cam", "metal", "kagit-karton"]
 BOS = np.full((120, 160), 40.0, dtype=np.float32)  # boş ışık kutusu: koyu, düz zemin
@@ -314,6 +315,265 @@ class CanliKararTesti(unittest.TestCase):
         kare = nesneli()
         with self.assertRaises(ValueError):
             ck.isle(kare, model)  # ilk sabit kare: model çağrılır, çıktı 1000 değer
+
+
+class OynatmaSaatiTesti(unittest.TestCase):
+    """Video dosyası duvar saatine göre oynar: erken kalınca bekler, geride kalınca kare atlar."""
+
+    def test_erken_kalinca_sonraki_kareye_kadar_bekler(self):
+        saat = OynatmaSaati(fps=10.0, baslangic=0.0)
+        bekle, atla = saat.sonraki(simdi=0.03)  # 1. kare 0,1 sn'de gösterilmeli
+        self.assertAlmostEqual(bekle, 0.07)
+        self.assertEqual(atla, 0)
+
+    def test_bekleme_birikmez_hedef_zamana_gore_hesaplanir(self):
+        # Sabit 1/fps uyku işleme süresini eklerdi; hedef zaman ise kaymaz.
+        saat = OynatmaSaati(fps=10.0, baslangic=0.0)
+        saat.sonraki(simdi=0.03)
+        bekle, _ = saat.sonraki(simdi=0.15)  # 2. kare 0,2 sn'de
+        self.assertAlmostEqual(bekle, 0.05)
+
+    def test_geride_kalinca_kare_atlar(self):
+        saat = OynatmaSaati(fps=10.0, baslangic=0.0)
+        bekle, atla = saat.sonraki(simdi=0.35)  # 1, 2, 3. karelerin zamanı geçti
+        self.assertEqual(bekle, 0.0)
+        self.assertEqual(atla, 2)  # 1 ve 2 atlanır, 3 okunur
+        bekle, atla = saat.sonraki(simdi=0.36)  # 4. kare 0,4 sn'de
+        self.assertAlmostEqual(bekle, 0.04)
+        self.assertEqual(atla, 0)
+
+    def test_sifirla_basa_sarar(self):
+        saat = OynatmaSaati(fps=10.0, baslangic=0.0)
+        saat.sonraki(simdi=5.0)
+        saat.sifirla(simdi=10.0)
+        bekle, atla = saat.sonraki(simdi=10.0)
+        self.assertAlmostEqual(bekle, 0.1)
+        self.assertEqual(atla, 0)
+
+    def test_gecersiz_fps_yerine_30_kullanilir(self):
+        for deger in (0.0, -5.0, float("nan"), float("inf"), 1000.0, None):
+            self.assertEqual(dosya_fps(deger), 30.0, deger)
+        self.assertEqual(dosya_fps(25.0), 25.0)
+
+
+class OkumaDenetimiTesti(unittest.TestCase):
+    """Kameradan okuma başarısız olunca: önce bekle, sonra kamerayı yeniden aç, sonra vazgeç."""
+
+    def test_anlik_aksamada_beklenir(self):
+        d = OkumaDenetimi(sinir=3)
+        self.assertEqual(d.basarisiz(), "bekle")
+        self.assertEqual(d.basarisiz(), "bekle")
+        d.basarili()
+        self.assertEqual(d.basarisiz(), "bekle")  # sayaç başarılı okumada sıfırlandı
+
+    def test_sinir_asilinca_bir_kez_yeniden_acilir_sonra_vazgecilir(self):
+        d = OkumaDenetimi(sinir=2)
+        self.assertEqual([d.basarisiz() for _ in range(2)], ["bekle", "yeniden_ac"])
+        self.assertEqual([d.basarisiz() for _ in range(2)], ["bekle", "vazgec"])
+
+    def test_yeniden_acilan_kamera_calisirsa_hak_yenilenir(self):
+        d = OkumaDenetimi(sinir=1)
+        self.assertEqual(d.basarisiz(), "yeniden_ac")
+        d.basarili()
+        self.assertEqual(d.basarisiz(), "yeniden_ac")
+
+
+class OkumaDenetimiSureTesti(unittest.TestCase):
+    """R6: V4L2'de takılan kamerada her read() ~10 sn bekler; sayaç tek başına ~5 dk sürer."""
+
+    def setUp(self):
+        self.an = 100.0
+        self.d = OkumaDenetimi(sinir=30, sure_siniri=3.0, saat=lambda: self.an)
+
+    def test_uzun_suredir_kare_yoksa_sayac_dolmadan_yeniden_acilir(self):
+        self.an += 10.0
+        self.assertEqual(self.d.basarisiz(), "yeniden_ac")
+
+    def test_yeniden_acilan_kameraya_da_sure_taninir(self):
+        self.an += 10.0
+        self.d.basarisiz()
+        self.an += 1.0
+        self.assertEqual(self.d.basarisiz(), "bekle")
+        self.an += 3.0
+        self.assertEqual(self.d.basarisiz(), "vazgec")
+
+    def test_kisa_aksamada_beklenir_ve_basari_saati_sifirlar(self):
+        self.an += 2.0
+        self.assertEqual(self.d.basarisiz(), "bekle")
+        self.d.basarili()
+        self.an += 2.5
+        self.assertEqual(self.d.basarisiz(), "bekle")
+
+
+class NesneNumarasiTesti(unittest.TestCase):
+    """Sayfanın 'Son kararlar' listesi kaydı nesneye bağlar: kutu boşalıp yeni nesne gelince artar."""
+
+    def test_ayni_nesne_kipirdasa_da_numara_degismez(self):
+        ck, model = yeni_karar(sabit_kare=1), SayanModel(logit("pet"))
+        self.assertEqual(ck.isle(BOS, model)["nesne_no"], 0)
+        numaralar = {ck.isle(nesneli(), model)["nesne_no"] for _ in range(3)}
+        numaralar.add(ck.isle(nesneli(120.0), model)["nesne_no"])  # kıpırdadı (hareketli)
+        numaralar |= {ck.isle(nesneli(120.0), model)["nesne_no"] for _ in range(2)}
+        self.assertEqual(numaralar, {1})
+
+    def test_kutu_bosalip_yeni_nesne_gelince_artar(self):
+        ck, model = yeni_karar(sabit_kare=1), SayanModel(logit("pet"))
+        ck.isle(nesneli(), model)
+        self.assertEqual(ck.isle(BOS, model)["nesne_no"], 1)  # boşken son nesnenin numarası kalır
+        self.assertEqual(ck.isle(nesneli(), model)["nesne_no"], 2)
+
+
+class SonCikarimlarTesti(unittest.TestCase):
+    def test_son_30_cikarim_suresi_gercek_olcumlerden(self):
+        ck, model = yeni_karar(sabit_kare=1), SayanModel(logit("pet"))
+        self.assertEqual(ck.isle(BOS, model)["son_cikarim_ms"], [])
+        for _ in range(40):
+            durum = ck.isle(nesneli(), model)
+        son = durum["son_cikarim_ms"]
+        self.assertEqual(len(son), 30)
+        self.assertAlmostEqual(son[-1], durum["cikarim_ms"], places=2)
+
+    def test_istatistik_son(self):
+        ist = CikarimIstatistigi(pencere=100)
+        for ms in range(50):
+            ist.ekle(float(ms))
+        self.assertEqual(ist.son(3), [47.0, 48.0, 49.0])
+
+
+class KareHiziTesti(unittest.TestCase):
+    """R11: ekrandaki kare hızı son karelerin zaman damgalarından (kayan pencere) ölçülür."""
+
+    def test_yeterli_kare_yokken_deger_yok(self):
+        h = KareHizi(pencere=30, en_az=5)
+        self.assertEqual([h.ekle(i / 30) for i in range(4)], [None] * 4)
+        self.assertAlmostEqual(h.ekle(4 / 30), 30.0, places=6)
+
+    def test_yetisme_patlamasi_hizi_sisirmez(self):
+        # geride kalan oynatma iki kareyi art arda işler; ortalama yine ~30 kalır
+        h = KareHizi(pencere=30, en_az=5)
+        zamanlar = [i / 30 for i in range(10)] + [10 / 30 + 0.03, 10 / 30 + 0.031] + [(i + 1) / 30 + 0.031 for i in range(11, 20)]
+        degerler = [d for d in (h.ekle(t) for t in zamanlar) if d is not None]
+        self.assertLess(max(degerler), 33.0)
+
+    def test_pencere_eski_kareleri_unutur(self):
+        h = KareHizi(pencere=5, en_az=2)
+        for i in range(5):
+            h.ekle(i * 1.0)  # 1 FPS
+        for i in range(5):
+            son = h.ekle(5.0 + i * 0.1)  # 10 FPS
+        self.assertAlmostEqual(son, 10.0, places=6)
+
+    def test_sifirla(self):
+        h = KareHizi(pencere=30, en_az=2)
+        h.ekle(0.0), h.ekle(0.1)
+        h.sifirla()
+        self.assertIsNone(h.ekle(5.0))
+
+
+class CikarimIstatistigiTesti(unittest.TestCase):
+    def test_bosken_degerler_yok(self):
+        ist = CikarimIstatistigi()
+        self.assertEqual(ist.sayi, 0)
+        self.assertIsNone(ist.ortalama())
+        self.assertIsNone(ist.p95())
+
+    def test_ortalama_ve_p95_son_pencereden(self):
+        ist = CikarimIstatistigi(pencere=20)
+        for ms in range(1, 101):  # 1..100 ms; pencerede son 20: 81..100
+            ist.ekle(float(ms))
+        self.assertEqual(ist.sayi, 100)
+        self.assertAlmostEqual(ist.ortalama(), 90.5)
+        self.assertEqual(ist.p95(), 99.0)
+
+    def test_ortalama_canli_durumda_kutu_bosken_de_gorunur(self):
+        ck, model = yeni_karar(), SayanModel(logit("pet"))
+        ilk = ck.isle(BOS, model)
+        self.assertEqual(ilk["cikarim_sayisi"], 0)
+        self.assertIsNone(ilk["ort_cikarim_ms"])
+        for _ in range(6):
+            ck.isle(nesneli(), model)
+        bos = ck.isle(BOS, model)  # nesne çıktı: anlık çıkarım yok, ortalama kalır
+        self.assertIsNone(bos["cikarim_ms"])
+        self.assertEqual(bos["cikarim_sayisi"], model.cagri)
+        self.assertGreaterEqual(bos["ort_cikarim_ms"], 0.0)
+
+
+class AltBilgiTesti(unittest.TestCase):
+    """Büyük 3'lü karar değişmez; altında kutu rengi ya da 'emin değilim' uyarısı gösterilir."""
+
+    def karar_ver(self, *siniflar, esik=None, x=8.0):
+        ck = yeni_karar(esik=esik)
+        model = SayanModel(*[logit(s, x) for s in siniflar])
+        for _ in range(3 + len(siniflar)):  # 3 hareketli/sabitlenme karesi + her çıkarım
+            durum = ck.isle(nesneli(), model)
+        return durum
+
+    def test_renk_cogunluk_sinifindan_gelir(self):
+        durum = self.karar_ver("pet", "cam", "pet", "pet")  # hepsi DOA; çoğunluk pet
+        self.assertEqual(durum["karar"], karar.KARAR_DOA)
+        self.assertEqual(durum["kesin_sinif"], "pet")
+        self.assertIn("sarı", durum["alt_bilgi"])
+
+    def test_her_sinifin_kutu_rengi(self):
+        for sinif, renk in (("cam", "yeşil"), ("metal", "açık gri"), ("kagit-karton", "Kâğıt")):
+            with self.subTest(sinif=sinif):
+                self.assertIn(renk, self.karar_ver(sinif, sinif, sinif)["alt_bilgi"])
+
+    def test_emin_degilimde_tarafsiz_uyari(self):
+        durum = self.karar_ver("cam", "cam", "cam", esik=-100.0)  # her enerji eşiğin üstünde
+        self.assertEqual(durum["karar"], karar.KARAR_EMIN_DEGIL)
+        self.assertIsNone(durum["kesin_sinif"])
+        self.assertIn("ikincil kontrol", durum["alt_bilgi"])
+        self.assertNotIn("yeşil", durum["alt_bilgi"])
+
+    def test_karar_yokken_alt_bilgi_yok(self):
+        ck, model = yeni_karar(), SayanModel(logit("pet"))
+        self.assertIsNone(ck.isle(BOS, model)["alt_bilgi"])
+        for _ in range(4):  # yalnız 1 çıkarım: çoğunluk yok
+            durum = ck.isle(nesneli(), model)
+        self.assertIsNone(durum["karar"])
+        self.assertIsNone(durum["alt_bilgi"])
+
+
+class IlerlemeTesti(unittest.TestCase):
+    """Sayfa 'bekleniyor' yerine neyin beklendiğini gösterir: sabitlenme ve oy sayısı."""
+
+    def test_sabitlenirken_sayac_ilerler(self):
+        ck, model = yeni_karar(sabit_kare=3), SayanModel(logit("pet"))
+        ilk = ck.isle(nesneli(), model)
+        self.assertEqual((ilk["durum"], ilk["sabit_sayac"], ilk["sabit_gerekli"]), ("hareketli", 0, 3))
+        self.assertEqual(ck.isle(nesneli(), model)["sabit_sayac"], 1)
+
+    def test_oylarken_oy_sayisi_ilerler(self):
+        ck, model = yeni_karar(sabit_kare=3, pencere=5), SayanModel(logit("pet"))
+        for _ in range(3):
+            durum = ck.isle(nesneli(), model)
+        self.assertEqual((durum["oy_sayisi"], durum["oy_gerekli"]), (0, 3))
+        sayilar = [ck.isle(nesneli(), model)["oy_sayisi"] for _ in range(3)]
+        self.assertEqual(sayilar, [1, 2, 3])
+
+    def test_titreyen_oylarda_onde_gidenin_sayisi(self):
+        o = Oylama(5)
+        for oy in ("a", "b", "a"):
+            o.ekle(oy)
+        self.assertEqual(o.onde_giden(), ("a", 2))
+        o.sifirla()
+        self.assertEqual(o.onde_giden(), (None, 0))
+
+    def test_durumda_p95_cikarim_var(self):
+        ck, model = yeni_karar(sabit_kare=1), SayanModel(logit("pet"))
+        self.assertIsNone(ck.isle(BOS, model)["p95_cikarim_ms"])
+        for _ in range(3):
+            durum = ck.isle(nesneli(), model)
+        self.assertIsNotNone(durum["p95_cikarim_ms"])
+        # ilk çıkarımın karesinde de dolu (bir kare geriden gelmez)
+        ilk = yeni_karar(sabit_kare=1)
+        ilk.isle(nesneli(), model)
+        self.assertIsNotNone(ilk.isle(nesneli(), model)["p95_cikarim_ms"])
+
+    def test_bos_kutuda_oy_yok(self):
+        durum = yeni_karar().isle(BOS, SayanModel(logit("pet")))
+        self.assertEqual(durum["oy_sayisi"], 0)
 
 
 if __name__ == "__main__":

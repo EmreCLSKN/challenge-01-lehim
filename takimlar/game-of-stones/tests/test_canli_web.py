@@ -6,6 +6,9 @@ Kamera, OpenCV ve model gerekmez; sunucu sahte bir Yayin durumu ile rastgele bir
 from __future__ import annotations
 
 import json
+import re
+import shutil
+import subprocess
 import sys
 import threading
 import unittest
@@ -66,6 +69,32 @@ class KareYardimcilariTesti(unittest.TestCase):
             self.assertFalse(canli.model_uygun_mu(SahteOturum(), 4, "model.onnx"))
         self.assertIn("giris_boyutu", hata_akisi.getvalue())
 
+    def test_kaynak_turu_dosyayi_canli_kaynaktan_ayirir(self):
+        self.assertEqual(canli.kaynak_turu(0), "kamera")
+        self.assertEqual(canli.kaynak_turu("/dev/video2"), "kamera")
+        self.assertEqual(canli.kaynak_turu("v4l2src device=/dev/video2 ! videoconvert ! appsink"), "kamera")
+        self.assertEqual(canli.kaynak_turu("rtsp://kamera/akis"), "kamera")
+        self.assertEqual(canli.kaynak_turu("demo_ham.mp4"), "dosya")
+
+    def test_hatali_argumanlar_anlasilir_mesajla_reddedilir(self):
+        import contextlib
+        import io
+
+        for hatali in (["--pencere", "0"], ["--sabit-kare", "0"], ["--jpeg-kalite", "0"],
+                       ["--jpeg-kalite", "101"], ["--nesne-orani", "0"], ["--hareket-orani", "1"],
+                       ["--piksel-esigi", "-1"], ["--isinma-kare", "-1"], ["--port", "70000"]):
+            with self.subTest(hatali=hatali), contextlib.redirect_stderr(io.StringIO()) as hata, \
+                    self.assertRaises(SystemExit) as cikis:
+                canli.argumanlar(hatali)
+            self.assertEqual(cikis.exception.code, 2)
+            self.assertIn(hatali[0], hata.getvalue())
+        self.assertEqual(canli.argumanlar([]).pencere, 5)  # varsayılanlar geçerli
+
+    def test_gstreamer_destegi_derleme_bilgisinden_okunur(self):
+        self.assertTrue(canli.gstreamer_destekli("Video I/O:\n    GStreamer:   YES (1.20.3)\n"))
+        self.assertFalse(canli.gstreamer_destekli("Video I/O:\n    GStreamer:   NO\n"))
+        self.assertFalse(canli.gstreamer_destekli("Video I/O:\n    FFMPEG:   YES\n"))
+
     def test_kutu_yoksa_kare_degismez(self):
         kare = self.bgr.copy()
         canli.kutu_ciz(kare, None)
@@ -105,6 +134,126 @@ class WebSunucusuTesti(unittest.TestCase):
             self.assertIn(f'id="{kimlik}"', canli.SAYFA)
         self.assertIn("SATIRLAR", temizle)
 
+    def test_goruntu_akisi_kopunca_yeniden_baglanir(self):
+        # Sunucu yeniden başlarsa ya da ağ kısa süre koparsa <img> son karede donmamalı.
+        self.assertIn("onerror", canli.SAYFA)
+        self.assertIn('"/akis.mjpg?t="', canli.SAYFA)
+        catch = canli.SAYFA.split("catch(e){", 1)[1].split("}", 1)[0]
+        self.assertIn("kopuk=true", catch)
+
+    def test_durum_istegi_zaman_asimina_ugrar(self):
+        self.assertIn("AbortController", canli.SAYFA)
+
+    def test_durum_kare_sayacini_icerir_ve_artar(self):
+        # Sayfa donmuş işleme döngüsünü kart saatine bakmadan, bu sayacın artmamasından anlar.
+        self.yayin.guncelle(JPEG, {"karar": None})
+        self.yayin.guncelle(JPEG, {"karar": None})
+        with urllib.request.urlopen(self.adres + "/durum", timeout=5) as yanit:
+            self.assertEqual(json.loads(yanit.read())["sira"], 2)
+        self.assertIn("akış durdu", canli.SAYFA)
+        self.assertIn("d.sira", canli.SAYFA)
+
+    def test_sayfada_ortalama_cikarim_satiri_var(self):
+        self.assertIn("ort_ms", canli.SATIR_KIMLIKLERI)
+        self.assertIn("d.ort_cikarim_ms", canli.SAYFA)
+
+    def test_sayfada_alt_bilgi_var_ve_baglanti_kopunca_silinir(self):
+        self.assertIn('id="alt"', canli.SAYFA)
+        self.assertIn("d.alt_bilgi", canli.SAYFA)
+        temizle = canli.SAYFA.split("function temizle(){", 1)[1].split("}", 1)[0]
+        self.assertIn("'alt'", temizle)
+
+    def test_sunum_modu_kisayol_ve_dugmeyle_acilir(self):
+        sayfa = canli.SAYFA
+        self.assertIn('id="sunumDugme"', sayfa)
+        self.assertIn("body.sunum", sayfa)  # sunum modunda teknik ayrıntılar gizlenir
+        self.assertIn("requestFullscreen", sayfa)
+        self.assertIn("t==='f'", sayfa)
+        self.assertIn("'Escape'", sayfa)
+
+    def test_karar_ilerlemesi_gosterilir(self):
+        for parca in ('id="adim1"', 'id="adim2"', 'id="adim3"', "d.sabit_sayac", "d.oy_sayisi", "d.oy_gerekli"):
+            self.assertIn(parca, canli.SAYFA)
+
+    def test_son_kararlar_listesi_ve_kopyalama(self):
+        sayfa = canli.SAYFA
+        self.assertIn('id="gecmis"', sayfa)
+        self.assertIn('id="kopyalaDugme"', sayfa)
+        # http://<kart-ip> güvenli bağlam değildir: navigator.clipboard yoksa eski yöntem
+        self.assertIn("isSecureContext", sayfa)
+        self.assertIn("execCommand('copy')", sayfa)
+
+    def test_referans_dugmesi_geri_bildirim_verir_ve_nesne_varken_sorar(self):
+        sayfa = canli.SAYFA
+        self.assertIn('id="referansDugme"', sayfa)
+        self.assertIn("t==='r'", sayfa)
+        govde = sayfa.split("async function referansAl(){", 1)[1].split("\nfunction ", 1)[0]
+        self.assertIn("confirm(", govde)
+        self.assertIn('bildir(r.ok?"✓ Boş kutu referansı alındı"', govde)
+        self.assertIn('catch(h){bildir("✗ Referans alınamadı', govde)
+
+    def test_sunum_modunda_referans_onay_penceresi_acmaz(self):
+        # Tarayıcı JS onay penceresi açılınca tam ekranı kapatır; video kaydı panoya döner.
+        govde = canli.SAYFA.split("async function referansAl(){", 1)[1].split("\nfunction ", 1)[0]
+        sunum_kontrolu = govde.index("classList.contains('sunum')")
+        self.assertLess(sunum_kontrolu, govde.index("confirm("))
+
+    def test_sunum_modunda_olcumler_gorunur(self):
+        # K-34 / video senaryosu: kayıtta FPS, gecikme ve sağlayıcı görünmeli.
+        self.assertIn("body.sunum .ikili.ayrinti{display:grid}", canli.SAYFA)
+        self.assertIn("body.sunum .durumSatiri.ayrinti{display:flex}", canli.SAYFA)
+        self.assertIn("sağlayıcı: <span id=\"saglayici\">", canli.SAYFA)
+
+    def test_cizgi_sunucunun_son_cikarimlarindan_ve_kopunca_temizlenir(self):
+        self.assertIn("d.son_cikarim_ms", canli.SAYFA)
+        temizle = canli.SAYFA.split("function temizle(){", 1)[1].split("\n", 1)[0]
+        self.assertIn("cizgiYol", temizle)
+
+    def test_karar_kutusu_neyin_beklendigini_yazar(self):
+        bekleme = canli.SAYFA.split("const BEKLEME=", 1)[1].split(";", 1)[0]
+        self.assertIn('hareketli:"nesne oynuyor"', bekleme)
+        self.assertIn('sabit:"inceleniyor"', bekleme)
+
+    def test_baglanti_gostergesi_var(self):
+        self.assertIn('id="baglanti"', canli.SAYFA)
+        catch = canli.SAYFA.split("catch(e){", 1)[1].split("}", 1)[0]
+        self.assertIn("baglanti(", catch)
+
+    def test_teknik_pano_enerji_olcegi_esigi_ve_degeri_gosterir(self):
+        sayfa = canli.SAYFA
+        for kimlik in ("enerjiCubuk", "kabulBolge", "esikIsaret", "enerjiNokta"):
+            self.assertIn(f'id="{kimlik}"', sayfa)
+        self.assertIn("function enerjiKonum(", sayfa)
+
+    def test_guven_cubugu_ve_cikarim_cizgisi(self):
+        sayfa = canli.SAYFA
+        for kimlik in ("guvenCubuk", "cizgi", "cizgiYol"):
+            self.assertIn(f'id="{kimlik}"', sayfa)
+        self.assertIn("d.p95_cikarim_ms", sayfa)
+        self.assertIn("function cizgiNoktalari(", sayfa)
+
+    def test_gecmis_renkli_ciplerle_gosterilir(self):
+        betik = canli.SAYFA.split("function gecmisiCiz(){", 1)[1].split("\nfunction ", 1)[0]
+        self.assertIn("'cip '", betik)
+        self.assertIn("textContent", betik)  # sınıf adı sayfaya HTML olarak girmez
+
+    def test_kamera_yeniden_baglanirken_akis_durdu_denmez(self):
+        # R6: okuma takılınca sira artmaz; "kamera bağlanıyor" ile "akış durdu" arasında gidip gelmesin.
+        kosul = canli.SAYFA.split("if(d.sira&&", 1)[1].split("){", 1)[0]
+        self.assertIn('d.durum!=="yeniden_baglaniyor"', kosul)
+        self.assertIn('d.durum!=="bitti"', kosul)
+
+    def test_sayfa_dis_kaynak_yuklemez(self):
+        # Kart internetsiz: yazı tipi, betik ya da stil dışarıdan gelmemeli.
+        self.assertNotIn("http://", canli.SAYFA.replace("http://<", ""))
+        self.assertNotIn("https://", canli.SAYFA)
+
+    def test_durumda_sunucu_oturumu_var(self):
+        # Sunucu yeniden başlayınca nesne_no 1'den başlar; sayfa kayıtları oturumla ayırır.
+        ilk = self.yayin.durum()["oturum"]
+        self.assertEqual(self.yayin.durum()["oturum"], ilk)
+        self.assertNotEqual(Yayin().durum()["oturum"], ilk)
+
     def test_durum_json_doner(self):
         self.yayin.guncelle(JPEG, {"karar": "DOA'ya uygun", "fps": 12.5})
         with urllib.request.urlopen(self.adres + "/durum", timeout=5) as yanit:
@@ -131,6 +280,56 @@ class WebSunucusuTesti(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as hata:
             urllib.request.urlopen(self.adres + "/yok", timeout=5)
         self.assertEqual(hata.exception.code, 404)
+
+
+
+@unittest.skipUnless(shutil.which("node"), "node yok")
+class SayfaYardimcilariTesti(unittest.TestCase):
+    """Sayfadaki saf hesap işlevleri (DOM'suz) node ile gerçekten çalıştırılır."""
+
+    def calistir(self, ifade: str):
+        yardimci = canli.SAYFA.split('<script id="yardimcilar">', 1)[1].split("</script>", 1)[0]
+        betik = yardimci + "\nprocess.stdout.write(JSON.stringify(" + ifade + "));"
+        cikti = subprocess.run(["node", "-e", betik], capture_output=True, text=True, timeout=20, check=True)
+        return json.loads(cikti.stdout)
+
+    def test_esik_olcegin_ucte_ikisinde(self):
+        self.assertAlmostEqual(self.calistir("enerjiKonum(-1.0159,-1.0159)"), 200 / 3, places=3)
+
+    def test_olcek_uclarda_kirpilir_ve_gecersizde_null(self):
+        self.assertEqual(self.calistir("[enerjiKonum(-9,-1),enerjiKonum(5,-1),enerjiKonum(NaN,-1),enerjiKonum(null,-1)]"),
+                         [0, 100, None, None])
+
+    def test_esik_kapaliyken_sabit_olcek(self):
+        self.assertAlmostEqual(self.calistir("enerjiKonum(-2,null)"), 50.0, places=3)
+
+    def test_sayfa_betiklerinin_soz_dizimi_gecerli(self):
+        betikler = re.findall(r"<script[^>]*>(.*?)</script>", canli.SAYFA, re.S)
+        self.assertEqual(len(betikler), 2)
+        for betik in betikler:
+            sonuc = subprocess.run(["node", "-e", "new Function(process.argv[1])", betik],
+                                   capture_output=True, text=True, timeout=20)
+            self.assertEqual(sonuc.returncode, 0, sonuc.stderr)
+
+    def test_gecmis_islemi_kaydi_nesneye_baglar(self):
+        d = '{oturum:"a",nesne_no:1,karar:"mavi kutuya",kesin_sinif:"kagit-karton"}'
+        son = '{oturum:"a",nesne_no:1,karar:"mavi kutuya",sinif:"kagit-karton"}'
+        self.assertEqual(self.calistir("[" + ",".join([
+            f"gecmisIslemi(null,{d})",                                   # ilk karar
+            f"gecmisIslemi({son},{d})",                                  # aynı nesne, aynı karar
+            f"gecmisIslemi({son},Object.assign({d},{{karar:null}}))",   # kıpırdadı / oylama sürüyor
+            f"gecmisIslemi({son},Object.assign({d},{{karar:'emin değilim',kesin_sinif:null,anlik_sinif:'cam'}}))",
+            f"gecmisIslemi({son},Object.assign({d},{{nesne_no:2}}))",    # yeni nesne
+            f"gecmisIslemi({son},Object.assign({d},{{oturum:'b'}}))",    # sunucu yeniden başladı
+        ]) + "]"), ["ekle", None, None, "guncelle", "ekle", "ekle"])
+
+    def test_cizgi_noktalari(self):
+        self.assertEqual(self.calistir("cizgiNoktalari([5])"), "")
+        noktalar = self.calistir("cizgiNoktalari([2,4])").split(" ")
+        self.assertEqual([n.split(",")[0] for n in noktalar], ["0.0", "100.0"])
+        y = [float(n.split(",")[1]) for n in noktalar]
+        self.assertGreater(y[0], y[1])  # büyük değer yukarıda (SVG'de küçük y)
+        self.assertTrue(all(0 <= v <= 24 for v in y))
 
 
 if __name__ == "__main__":

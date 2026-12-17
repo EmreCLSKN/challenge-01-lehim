@@ -26,6 +26,26 @@ import karar
 
 BOS, HAREKETLI, SABIT = "bos", "hareketli", "sabit"
 
+# Büyük karar kutusunun altındaki kısa yönlendirme (yalnızca arayüz; karar.py'nin 3'lü kararı
+# değişmez). Renkler sıfır atık biriktirme ekipmanı renkleridir; DOA kararıyla çelişmesin diye
+# "DOA yoksa" diye verilir. Sınıf, kararın çoğunluk sınıfından gelir (anlık tahmin titremesin).
+YONLENDIRME = {
+    "pet": "DOA yoksa: sarı kutu (plastik)",
+    "cam": "DOA yoksa: yeşil kutu (cam)",
+    "metal": "DOA yoksa: açık gri kutu (metal)",
+    "kagit-karton": "Kâğıt / karton geri dönüşümü",
+}
+# "Emin değilim" sınıf içi nesnelerde de çıkar (ör. zor açıdan cam); nesneyi pil sanmayan metin.
+EMIN_DEGIL_UYARISI = "DOA'ya atmayın, ikincil kontrole bırakın. Pil ya da elektronikse özel toplama noktasına."
+
+
+def alt_bilgi(kesin: str | None, kesin_sinif: str | None) -> str | None:
+    if kesin is None:
+        return None
+    if kesin == karar.KARAR_EMIN_DEGIL:
+        return EMIN_DEGIL_UYARISI
+    return YONLENDIRME.get(kesin_sinif)
+
 
 class KareKapisi:
     """Küçültülmüş karelerden kutunun durumunu çıkarır: "bos", "hareketli" ya da "sabit".
@@ -131,6 +151,124 @@ def kirp(kare: np.ndarray, kutu, en_kucuk: int = 32) -> np.ndarray:
     return kare[y0:y1, x0:x1]
 
 
+def dosya_fps(deger, varsayilan: float = 30.0) -> float:
+    """Video dosyasının bildirdiği FPS; bildirmezse ya da anlamsızsa (0, NaN, >240) varsayılan."""
+    try:
+        fps = float(deger)
+    except (TypeError, ValueError):
+        return varsayilan
+    return fps if math.isfinite(fps) and 1.0 <= fps <= 240.0 else varsayilan
+
+
+class OynatmaSaati:
+    """Video dosyasını duvar saatine göre, kendi FPS'inde oynatır (kamera gibi davranır).
+
+    Her kareden sonra `sonraki(simdi)` çağrılır ve (bekleme_sn, atlanacak_kare) döner:
+    erken kalınca sonraki karenin hedef zamanına kadar beklenir; işleme yavaş kalıp geride
+    kalınca zamanı geçmiş kareler atlanır. Hedef zaman başlangıçtan hesaplandığı için sabit
+    1/fps uykusunun aksine işleme süresi birikmez.
+    """
+
+    def __init__(self, fps: float, baslangic: float):
+        self.fps = fps
+        self.sifirla(baslangic)
+
+    def sifirla(self, simdi: float) -> None:
+        self.t0 = simdi
+        self.sira = 0  # son okunan karenin sırası (0: ilk kare, t0'da)
+
+    def sonraki(self, simdi: float) -> tuple[float, int]:
+        hedef = self.sira + 1
+        gecikme = simdi - (self.t0 + hedef / self.fps)
+        if gecikme < 0:
+            self.sira = hedef
+            return -gecikme, 0
+        atla = int(gecikme * self.fps)  # zamanı tümüyle geçmiş kare sayısı
+        self.sira = hedef + atla
+        return 0.0, atla
+
+
+class OkumaDenetimi:
+    """Canlı kameradan okuma başarısız olunca ne yapılacağı (anlık USB/V4L2 aksamaları için).
+
+    Art arda `sinir` başarısız okumaya kadar ya da son başarılı okumadan beri `sure_siniri` saniye
+    geçene kadar "bekle" (kısa bekleyip yeniden dene); ikisinden biri aşılınca bir kez "yeniden_ac"
+    (kamerayı bırakıp yeniden aç); yeniden açılan kamera da aynı süre/sayı içinde kare vermezse
+    "vazgec". Süre sınırı, takılan V4L2 aygıtında her read() ~10 sn beklediği için gerekir (yalnızca
+    sayaçla yeniden açma ~5 dk sürerdi). Başarılı bir okuma sayacı, saati ve yeniden açma hakkını sıfırlar.
+    """
+
+    def __init__(self, sinir: int = 30, sure_siniri: float = 3.0, saat: Callable[[], float] = time.monotonic):
+        self.sinir, self.sure_siniri, self.saat = sinir, sure_siniri, saat
+        self.basarili()
+
+    def basarili(self) -> None:
+        self.ardisik = 0
+        self.yeniden_acildi = False
+        self.baslangic = self.saat()
+
+    def basarisiz(self) -> str:
+        self.ardisik += 1
+        if self.ardisik < self.sinir and self.saat() - self.baslangic < self.sure_siniri:
+            return "bekle"
+        if not self.yeniden_acildi:
+            # yeniden açılan kameraya da aynı süre ve sayı tanınır
+            self.yeniden_acildi, self.ardisik, self.baslangic = True, 0, self.saat()
+            return "yeniden_ac"
+        return "vazgec"
+
+
+class KareHizi:
+    """Ekrandaki kare hızı: son `pencere` işlenen karenin zaman damgalarından (kayan pencere).
+
+    Anlık aralıkların üstel ortalaması, geride kalan video oynatma iki kareyi art arda işleyince
+    (yetişme) ya da ilk aralık döngü öncesinden ölçülünce yüzlerce FPS gösteriyordu. `en_az`
+    kareden azken değer yoktur (sayfa "-" gösterir).
+    """
+
+    def __init__(self, pencere: int = 30, en_az: int = 5):
+        self.en_az = max(2, en_az)
+        self.zamanlar: deque[float] = deque(maxlen=max(self.en_az, pencere))
+
+    def ekle(self, zaman: float) -> float | None:
+        self.zamanlar.append(zaman)
+        if len(self.zamanlar) < self.en_az:
+            return None
+        gecen = self.zamanlar[-1] - self.zamanlar[0]
+        return (len(self.zamanlar) - 1) / gecen if gecen > 0 else None
+
+    def sifirla(self) -> None:
+        self.zamanlar.clear()
+
+
+class CikarimIstatistigi:
+    """Çıkarım sürelerinin son `pencere` ölçümdeki ortalaması ve p95'i; toplam çıkarım sayısı.
+
+    Ekranda kutu boşken de son ortalama görünür (anlık süre yalnızca nesne sabitken ölçülür).
+    """
+
+    def __init__(self, pencere: int = 100):
+        self.sureler: deque[float] = deque(maxlen=pencere)
+        self.sayi = 0
+
+    def ekle(self, ms: float) -> None:
+        self.sureler.append(float(ms))
+        self.sayi += 1
+
+    def ortalama(self) -> float | None:
+        return sum(self.sureler) / len(self.sureler) if self.sureler else None
+
+    def son(self, n: int) -> list[float]:
+        """Son `n` çıkarımın süresi (eskiden yeniye); sayfadaki çizgi bunu çizer."""
+        return list(self.sureler)[-n:]
+
+    def p95(self) -> float | None:
+        if not self.sureler:
+            return None
+        sirali = sorted(self.sureler)  # np.percentile(method=) numpy>=1.22 ister
+        return sirali[math.ceil(0.95 * len(sirali)) - 1]
+
+
 class Oylama:
     """Son `pencere` kararın çoğunluğu; çoğunluk (pencere // 2 + 1 oy) yoksa None."""
 
@@ -142,6 +280,12 @@ class Oylama:
         self.oylar.append(oy)
         kazanan, sayi = Counter(self.oylar).most_common(1)[0]
         return kazanan if sayi >= self.cogunluk else None
+
+    def onde_giden(self) -> tuple[str | None, int]:
+        """En çok oy alan karar ve oy sayısı (henüz oy yoksa (None, 0))."""
+        if not self.oylar:
+            return None, 0
+        return Counter(self.oylar).most_common(1)[0]
 
     def sifirla(self) -> None:
         self.oylar.clear()
@@ -157,6 +301,15 @@ class CanliKarar:
         self.kapi = kapi
         self.oylama = oylama
         self.kesin: str | None = None
+        self.istatistik = CikarimIstatistigi()
+        self.sinif_oylari: deque[tuple[str, str]] = deque(maxlen=oylama.oylar.maxlen)  # (anlık karar, sınıf)
+        # Kutu boşken nesne gelince artar; sayfa "Son kararlar"da her nesneye tek kayıt açar.
+        self.nesne_no = 0
+        self._onceki_kapi = BOS
+
+    def son_sureler(self, n: int = 30) -> list[float]:
+        """Son `n` çıkarım süresi, 2 ondalık (JSON küçük kalsın)."""
+        return [round(ms, 2) for ms in self.istatistik.son(n)]
 
     def isle(self, kare: np.ndarray, model_cagir: Callable[[tuple | None], np.ndarray]) -> dict:
         """`model_cagir(kutu)` yalnızca nesne sabitken çağrılır ve ham logitleri döndürür.
@@ -164,11 +317,21 @@ class CanliKarar:
         `kutu`, nesnenin normalize kutusudur (`KareKapisi.nesne_kutusu`); model yalnızca bu
         bölgeyi görmelidir (`kirp`).
         """
-        durum = {"durum": self.kapi.guncelle(kare), "karar": None, "anlik_sinif": None,
+        kapi_durumu = self.kapi.guncelle(kare)
+        if kapi_durumu != BOS and self._onceki_kapi == BOS:
+            self.nesne_no += 1
+        self._onceki_kapi = kapi_durumu
+        durum = {"durum": kapi_durumu, "karar": None, "anlik_sinif": None,
                  "anlik_karar": None, "enerji": None, "guven": None, "cikarim_yapildi": False,
-                 "cikarim_ms": None, "kutu": None}
+                 "cikarim_ms": None, "kutu": None, "ort_cikarim_ms": self.istatistik.ortalama(), "p95_cikarim_ms": self.istatistik.p95(),
+                 "cikarim_sayisi": self.istatistik.sayi, "kesin_sinif": None, "alt_bilgi": None,
+                 # ilerleme (sayfa "bekleniyor" yerine ne beklendiğini gösterir)
+                 "sabit_sayac": self.kapi.sabit_sayac, "sabit_gerekli": self.kapi.sabit_kare,
+                 "oy_sayisi": 0, "oy_gerekli": self.oylama.cogunluk,
+                 "nesne_no": self.nesne_no, "son_cikarim_ms": self.son_sureler()}
         if durum["durum"] != SABIT:
             self.oylama.sifirla()
+            self.sinif_oylari.clear()
             self.kesin = None
             return durum
 
@@ -177,6 +340,9 @@ class CanliKarar:
         t0 = time.perf_counter()
         logit = np.asarray(model_cagir(kutu), dtype=np.float64).reshape(-1)
         durum["cikarim_ms"] = (time.perf_counter() - t0) * 1000.0
+        self.istatistik.ekle(durum["cikarim_ms"])
+        durum.update(ort_cikarim_ms=self.istatistik.ortalama(), p95_cikarim_ms=self.istatistik.p95(),
+                     cikarim_sayisi=self.istatistik.sayi, son_cikarim_ms=self.son_sureler())
         if logit.size != len(self.siniflar):
             raise ValueError(f"model çıktısı {logit.size} değer veriyor, siniflar.txt'de "
                              f"{len(self.siniflar)} sınıf var")
@@ -184,7 +350,12 @@ class CanliKarar:
         e = float(karar.enerji(logit, self.T))
         anlik = karar.karar_ver(sinif, e, self.esik)
         self.kesin = self.oylama.ekle(anlik)
+        self.sinif_oylari.append((anlik, sinif))
+        kesin_sinif = None
+        if self.kesin is not None and self.kesin != karar.KARAR_EMIN_DEGIL:
+            kesin_sinif = Counter(s for k, s in self.sinif_oylari if k == self.kesin).most_common(1)[0][0]
         guven = float(np.max(karar.olasilik(logit, self.T)))  # sıcaklık ölçekli en yüksek olasılık
         durum.update(karar=self.kesin, anlik_sinif=sinif, anlik_karar=anlik, enerji=e, guven=guven,
-                     cikarim_yapildi=True)
+                     cikarim_yapildi=True, kesin_sinif=kesin_sinif,
+                     alt_bilgi=alt_bilgi(self.kesin, kesin_sinif), oy_sayisi=self.oylama.onde_giden()[1])
         return durum
