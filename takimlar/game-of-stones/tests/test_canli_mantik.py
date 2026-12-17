@@ -468,6 +468,17 @@ class IlerlemeTesti(unittest.TestCase):
         o.sifirla()
         self.assertEqual(o.onde_giden(), (None, 0))
 
+    def test_durumda_p95_cikarim_var(self):
+        ck, model = yeni_karar(sabit_kare=1), SayanModel(logit("pet"))
+        self.assertIsNone(ck.isle(BOS, model)["p95_cikarim_ms"])
+        for _ in range(3):
+            durum = ck.isle(nesneli(), model)
+        self.assertIsNotNone(durum["p95_cikarim_ms"])
+        # ilk çıkarımın karesinde de dolu (bir kare geriden gelmez)
+        ilk = yeni_karar(sabit_kare=1)
+        ilk.isle(nesneli(), model)
+        self.assertIsNotNone(ilk.isle(nesneli(), model)["p95_cikarim_ms"])
+
     def test_bos_kutuda_oy_yok(self):
         durum = yeni_karar().isle(BOS, SayanModel(logit("pet")))
         self.assertEqual(durum["oy_sayisi"], 0)

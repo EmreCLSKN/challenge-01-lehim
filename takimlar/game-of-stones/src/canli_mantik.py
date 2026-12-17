@@ -281,7 +281,7 @@ class CanliKarar:
         """
         durum = {"durum": self.kapi.guncelle(kare), "karar": None, "anlik_sinif": None,
                  "anlik_karar": None, "enerji": None, "guven": None, "cikarim_yapildi": False,
-                 "cikarim_ms": None, "kutu": None, "ort_cikarim_ms": self.istatistik.ortalama(),
+                 "cikarim_ms": None, "kutu": None, "ort_cikarim_ms": self.istatistik.ortalama(), "p95_cikarim_ms": self.istatistik.p95(),
                  "cikarim_sayisi": self.istatistik.sayi, "kesin_sinif": None, "alt_bilgi": None,
                  # ilerleme (sayfa "bekleniyor" yerine ne beklendiğini gösterir)
                  "sabit_sayac": self.kapi.sabit_sayac, "sabit_gerekli": self.kapi.sabit_kare,
@@ -298,7 +298,8 @@ class CanliKarar:
         logit = np.asarray(model_cagir(kutu), dtype=np.float64).reshape(-1)
         durum["cikarim_ms"] = (time.perf_counter() - t0) * 1000.0
         self.istatistik.ekle(durum["cikarim_ms"])
-        durum.update(ort_cikarim_ms=self.istatistik.ortalama(), cikarim_sayisi=self.istatistik.sayi)
+        durum.update(ort_cikarim_ms=self.istatistik.ortalama(), p95_cikarim_ms=self.istatistik.p95(),
+                     cikarim_sayisi=self.istatistik.sayi)
         if logit.size != len(self.siniflar):
             raise ValueError(f"model çıktısı {logit.size} değer veriyor, siniflar.txt'de "
                              f"{len(self.siniflar)} sınıf var")

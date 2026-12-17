@@ -6,6 +6,8 @@ Kamera, OpenCV ve model gerekmez; sunucu sahte bir Yayin durumu ile rastgele bir
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 import sys
 import threading
 import unittest
@@ -197,6 +199,24 @@ class WebSunucusuTesti(unittest.TestCase):
         catch = canli.SAYFA.split("catch(e){", 1)[1].split("}", 1)[0]
         self.assertIn("baglanti(", catch)
 
+    def test_teknik_pano_enerji_olcegi_esigi_ve_degeri_gosterir(self):
+        sayfa = canli.SAYFA
+        for kimlik in ("enerjiCubuk", "kabulBolge", "esikIsaret", "enerjiNokta"):
+            self.assertIn(f'id="{kimlik}"', sayfa)
+        self.assertIn("function enerjiKonum(", sayfa)
+
+    def test_guven_cubugu_ve_cikarim_cizgisi(self):
+        sayfa = canli.SAYFA
+        for kimlik in ("guvenCubuk", "cizgi", "cizgiYol"):
+            self.assertIn(f'id="{kimlik}"', sayfa)
+        self.assertIn("d.p95_cikarim_ms", sayfa)
+        self.assertIn("function cizgiNoktalari(", sayfa)
+
+    def test_gecmis_renkli_ciplerle_gosterilir(self):
+        betik = canli.SAYFA.split("function gecmisiCiz(){", 1)[1].split("\nfunction ", 1)[0]
+        self.assertIn("'cip '", betik)
+        self.assertIn("textContent", betik)  # sınıf adı sayfaya HTML olarak girmez
+
     def test_sayfa_dis_kaynak_yuklemez(self):
         # Kart internetsiz: yazı tipi, betik ya da stil dışarıdan gelmemeli.
         self.assertNotIn("http://", canli.SAYFA.replace("http://<", ""))
@@ -228,6 +248,36 @@ class WebSunucusuTesti(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as hata:
             urllib.request.urlopen(self.adres + "/yok", timeout=5)
         self.assertEqual(hata.exception.code, 404)
+
+
+
+@unittest.skipUnless(shutil.which("node"), "node yok")
+class SayfaYardimcilariTesti(unittest.TestCase):
+    """Sayfadaki saf hesap işlevleri (DOM'suz) node ile gerçekten çalıştırılır."""
+
+    def calistir(self, ifade: str):
+        yardimci = canli.SAYFA.split('<script id="yardimcilar">', 1)[1].split("</script>", 1)[0]
+        betik = yardimci + "\nprocess.stdout.write(JSON.stringify(" + ifade + "));"
+        cikti = subprocess.run(["node", "-e", betik], capture_output=True, text=True, timeout=20, check=True)
+        return json.loads(cikti.stdout)
+
+    def test_esik_olcegin_ucte_ikisinde(self):
+        self.assertAlmostEqual(self.calistir("enerjiKonum(-1.0159,-1.0159)"), 200 / 3, places=3)
+
+    def test_olcek_uclarda_kirpilir_ve_gecersizde_null(self):
+        self.assertEqual(self.calistir("[enerjiKonum(-9,-1),enerjiKonum(5,-1),enerjiKonum(NaN,-1),enerjiKonum(null,-1)]"),
+                         [0, 100, None, None])
+
+    def test_esik_kapaliyken_sabit_olcek(self):
+        self.assertAlmostEqual(self.calistir("enerjiKonum(-2,null)"), 50.0, places=3)
+
+    def test_cizgi_noktalari(self):
+        self.assertEqual(self.calistir("cizgiNoktalari([5])"), "")
+        noktalar = self.calistir("cizgiNoktalari([2,4])").split(" ")
+        self.assertEqual([n.split(",")[0] for n in noktalar], ["0.0", "100.0"])
+        y = [float(n.split(",")[1]) for n in noktalar]
+        self.assertGreater(y[0], y[1])  # büyük değer yukarıda (SVG'de küçük y)
+        self.assertTrue(all(0 <= v <= 24 for v in y))
 
 
 if __name__ == "__main__":

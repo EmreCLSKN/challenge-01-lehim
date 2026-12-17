@@ -14,20 +14,22 @@ bir web sayfasında gösterir. Kod: `src/canli.py` (kamera ve web), `src/canli_m
 
 | Uç nokta | İçerik |
 |---|---|
-| `/` | Sayfa: kamera görüntüsü, büyük karar kutusu, karar adımları, ayrıntı tablosu, son kararlar |
+| `/` | Sayfa (teknik pano): kamera görüntüsü, karar, karar adımları, enerji ölçeği, güven çubuğu, çıkarım süresi çizgisi, son kararlar |
 | `/akis.mjpg` | MJPEG görüntü akışı (`multipart/x-mixed-replace`) |
-| `/durum` | Son durum, JSON: `durum`, `karar`, `alt_bilgi`, `kesin_sinif`, `anlik_sinif`, `anlik_karar`, `enerji`, `esik`, `guven`, `kutu`, `cikarim_yapildi`, `cikarim_ms`, `ort_cikarim_ms`, `cikarim_sayisi`, `fps`, `saglayici`, `zaman`, `sira`, `sabit_sayac`, `sabit_gerekli`, `oy_sayisi`, `oy_gerekli` |
+| `/durum` | Son durum, JSON: `durum`, `karar`, `alt_bilgi`, `kesin_sinif`, `anlik_sinif`, `anlik_karar`, `enerji`, `esik`, `guven`, `kutu`, `cikarim_yapildi`, `cikarim_ms`, `ort_cikarim_ms`, `p95_cikarim_ms`, `cikarim_sayisi`, `fps`, `saglayici`, `zaman`, `sira`, `sabit_sayac`, `sabit_gerekli`, `oy_sayisi`, `oy_gerekli` |
 | `POST /referans` | Boş kutunun referans karesini yeniden alır |
 
 ### Sayfanın kullanımı
 
 | Öğe | Ne işe yarar |
 |---|---|
-| Sunum modu (`F` ya da düğme; çıkış `F`/`Esc`) | Tam ekran: yalnızca görüntü, büyük karar, sınıf ve adımlar. Video çekimi (G-40) ve jüri için |
+| Sunum modu (`F` ya da düğme; çıkış `F`/`Esc`) | Tam ekran: görüntü, büyük karar, sınıf, adımlar ve enerji ölçeği. Video çekimi (G-40) ve jüri için |
+| Enerji ölçeği | Enerji skorunun eşiğe göre yeri: eşiğin solu (mavi bölge) "emin", sağı "sınıf dışı olabilir". Nokta eşiği geçince turuncu olur ve o karenin anlık kararı "emin değilim" olur (ekrandaki karar oylamayla değişir). Ölçek eşiğin 2 birim solundan 1 birim sağına uzanır, uçlarda kırpılır |
+| Güven çubuğu, çıkarım çizgisi | En yüksek sınıf olasılığı; son 30 çıkarımın süresi, altında son 100 çıkarımın ortalaması ve p95'i |
 | Karar adımları | nesne algılandı → sabitleniyor `2/3` → karar veriliyor `2/3 oy`. "Neden karar gelmedi?" sorusunu yanıtlar |
 | Sınıf satırı | Karar varsa sınıf ve güven ("pet · güven %88"); "emin değilim"de en yakın sınıf |
 | Referans (`R` ya da düğme) | Kutu boşken basılır; nesne varken basılırsa onay ister. Sonuç 3 sn yazılır |
-| Son kararlar (en çok 10) | Saat, sınıf, karar, güven. "Kopyala" sekmeyle ayrılmış (TSV) metin verir: saha tablosuna yapıştırılır. `http://<kart-ip>` güvenli bağlam olmadığı için eski kopyalama yöntemine düşer. Liste yalnızca tarayıcıdadır; sayfa yenilenince sıfırlanır |
+| Son kararlar (en çok 10) | Karar rengiyle çipler: saat, sınıf, kısa karar (güven üzerine gelince). "Kopyala" sekmeyle ayrılmış (TSV) metin verir: saha tablosuna yapıştırılır. `http://<kart-ip>` güvenli bağlam olmadığı için eski kopyalama yöntemine düşer. Liste yalnızca tarayıcıdadır; sayfa yenilenince sıfırlanır |
 | Bağlantı noktası (sağ üst) | yeşil canlı · turuncu akış durdu · kırmızı bağlantı yok |
 
 ## Karar akışı
