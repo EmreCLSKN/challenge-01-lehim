@@ -1,0 +1,3 @@
+# Yerel degerlendir.sh ve o1_dogrula.py varsayilan cikti klasoru;
+# olcum/calistir.py oncesi izlenmeyen dosya gorunup commit_disi_degisiklik=true yapmasin (Issue #36).
+/cikti/

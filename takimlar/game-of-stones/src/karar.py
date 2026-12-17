@@ -47,7 +47,9 @@ def olasilik(logitler: np.ndarray, T: float = 1.0) -> np.ndarray:
 
 
 def emin_degil_mi(e: float, esik) -> bool:
-    return esik is not None and e > esik
+    # `not (e <= esik)` NaN enerjide fail-closed ("emin değilim") sağlar (Issue #36);
+    # önceki `e > esik` karşılaştırması NaN için False dönüp yanlış DOA kabulüne yol açabilirdi.
+    return esik is not None and not (e <= esik)
 
 
 def karar_ver(sinif_adi: str, e: float, esik) -> str:
