@@ -562,18 +562,21 @@ def argumanlar(argv: list[str] | None = None) -> argparse.Namespace:
     return a
 
 
-def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -> int:
-    """`durdur` (testler için): kurulunca döngü Ctrl+C'ye basılmış gibi temizce biter."""
-    a = argumanlar(argv)
+def _cv2_yukle():
+    """OpenCV modülü; yoksa hata yazar ve None döner (degerlendir.sh OpenCV istemez)."""
     try:
-        import cv2  # yalnızca canlı demo için; degerlendir.sh OpenCV istemez
+        import cv2  # yalnızca canlı demo için
     except ImportError:
         print("HATA: OpenCV (cv2) yok; canlı demo için gerekir (degerlendir.sh istemez).\n"
               "  Denetim: python3 -c 'import cv2; print(cv2.__version__)'\n"
               "  O1'de kurulum (karttaki numpy/TIDL bozulmasın): docs/canli_tasarim.md, 'O1'de çalıştırma'",
               file=sys.stderr)
-        return 1
+        return None
+    return cv2
 
+
+def _model_hazirla(a: argparse.Namespace):
+    """(siniflar, eşik ayarı, ONNX oturumu, sağlayıcı); model kullanılamazsa hata yazar, None döner."""
     from degerlendir import oturum_ac
 
     siniflar = [s.strip() for s in a.siniflar.read_text(encoding="utf-8").splitlines() if s.strip()]
@@ -583,27 +586,202 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
         print(f"HATA: --tidl-zorunlu verildi ama sağlayıcı {saglayici}; TIDLExecutionProvider açılamadı.\n"
               "  O1'de: sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py ...' "
               f"ve {a.artifacts} klasörünü denetleyin.", file=sys.stderr)
-        return 1
+        return None
     if not model_uygun_mu(oturum, len(siniflar), a.model):
-        return 1
-    girdi = oturum.get_inputs()[0].name
-    kirpma = not a.tam_kare
+        return None
+    return siniflar, ayar, oturum, saglayici
+
+
+def _kaynak_hazirla(a: argparse.Namespace, cv2):
+    """(kaynak, GStreamer boru hattı mı); OpenCV bu boru hattını açamıyorsa hata yazar, None döner."""
     kaynak = kaynak_coz(a.kamera)
     gstreamer = isinstance(kaynak, str) and "!" in kaynak
     if gstreamer and not gstreamer_destekli(cv2.getBuildInformation()):
         print("HATA: bu OpenCV GStreamer desteği olmadan derlenmiş; boru hattı açılamaz.\n"
               "  /dev/videoN deneyin ya da GStreamer'lı OpenCV kullanın (pip paketi GStreamer içermez).",
               file=sys.stderr)
+        return None
+    return kaynak, gstreamer
+
+
+def _sunucu_kur(a: argparse.Namespace, yayin: Yayin, referans_iste: Callable[[], None]):
+    """Web sunucusu; port dinlenemiyorsa hata yazar, None döner."""
+    try:
+        return sunucu_olustur(a.host, a.port, yayin, referans_iste)
+    except OSError as hata:
+        print(f"HATA: {a.host}:{a.port} dinlenemiyor ({hata.strerror or hata}); "
+              "başka bir port verin: --port 8081", file=sys.stderr)
+        return None
+
+
+class CanliDongu:
+    """Kare okuma → (ısınma | kapı + model) → yayın → video hızı döngüsü ve sayaçları.
+
+    `kamera_ac()` yeni bir VideoCapture döndürür (takılan kamera yeniden açılırken de kullanılır);
+    `cikarim(bgr, kutu)` modelin ham logitlerini döndürür.
+    """
+
+    def __init__(self, a: argparse.Namespace, cv2, kap, kamera_ac: Callable, ck: CanliKarar,
+                 cikarim: Callable, yayin: Yayin, referans_istegi: threading.Event, saglayici: str,
+                 durdur: threading.Event | None):
+        self.a, self.cv2, self.kap, self.kamera_ac = a, cv2, kap, kamera_ac
+        self.ck, self.cikarim, self.yayin, self.referans_istegi = ck, cikarim, yayin, referans_istegi
+        self.saglayici, self.durdur = saglayici, durdur
+        self.kirpma = not a.tam_kare
+        # Video dosyası kendi FPS'inde oynatılır (hızlı işlenip saniyeler içinde bitmesin).
+        self.dosya = kaynak_turu(kaynak_coz(a.kamera)) == "dosya"
+        self.saat = OynatmaSaati(dosya_fps(kap.get(cv2.CAP_PROP_FPS)), time.perf_counter()) if self.dosya else None
+        self.kare_hizi = KareHizi()  # son 30 karenin zaman damgasından; yetişme anlarında şişmez
+        self.okuma = OkumaDenetimi()  # canlı kamerada anlık okuma hatası demoyu kapatmasın
+        varsayilan_isinma = 0 if self.dosya else 30  # video dosyasında pozlama oturmuş gelir
+        self.ilk_isinma = a.isinma_kare if a.isinma_kare is not None else varsayilan_isinma
+        self.isinma = self.ilk_isinma
+        self.son_jpeg: bytes | None = None
+        self.dosya_bitti, self.cikis = False, 0
+        self.kare_sayisi, self.sarma_sonrasi = 0, 0  # toplam / dosyanın başından (ya da son başa sarıştan) beri
+        self.baslangic, self.isleme_bitti = time.perf_counter(), None
+
+    def ara_durum(self, ad: str) -> dict:
+        """Kare işlenmeyen durumların (ısınma, video bitti, kamera yeniden bağlanıyor) yayın durumu.
+        Ortalama/p95 çıkarım süresi ekrandan kaybolmasın diye istatistik de eklenir."""
+        ist = self.ck.istatistik
+        return {"durum": ad, "karar": None, "fps": None, "saglayici": self.saglayici, "esik": self.ck.esik,
+                "zaman": time.time(), "ort_cikarim_ms": ist.ortalama(), "p95_cikarim_ms": ist.p95(),
+                "cikarim_sayisi": ist.sayi, "nesne_no": self.ck.nesne_no, "son_cikarim_ms": self.ck.son_sureler()}
+
+    def calistir(self) -> int:
+        """Döngüyü çalıştırır; çıkış kodunu döndürür (0 olağan, 1 okunamayan video, 2 kamera yanıtsız)."""
+        try:
+            self._dongu()
+            self.isleme_bitti = time.perf_counter()  # özetteki ort_fps yayında bekleme süresini saymasın
+            self._bitince_yayinda_kal()
+        except KeyboardInterrupt:
+            pass  # Ctrl+C olağan çıkış; özet main'in finally'sinde yazılır
+        return self.cikis
+
+    def _durdu(self) -> bool:
+        return self.durdur is not None and self.durdur.is_set()
+
+    def _dongu(self) -> None:
+        while not self._durdu():
+            ok, kare = self.kap.read()
+            if not ok:
+                if self._okunamadi():
+                    return
+                continue
+            self.okuma.basarili()
+            self.kare_sayisi += 1
+            self.sarma_sonrasi += 1
+            self._kare_isle(kare)
+            if self._hizla():
+                return
+
+    def _okunamadi(self) -> bool:
+        """Kare gelmedi. True dönerse döngü biter."""
+        if self.dosya:
+            return self._dosya_sonu()
+        eylem = self.okuma.basarisiz()
+        if eylem == "vazgec":
+            print("HATA: kamera yanıt vermiyor (yeniden açmak da işe yaramadı); bağlantıyı "
+                  "denetleyin: ls /dev/video*", file=sys.stderr)
+            self.cikis = 2
+            return True
+        if eylem == "yeniden_ac":
+            print("UYARI: kameradan kare gelmiyor; kamera yeniden açılıyor.", file=sys.stderr, flush=True)
+            self.kap.release()
+            self.kap = self.kamera_ac()
+            self.isinma = self.ilk_isinma  # yeniden açılan kamera da pozlamayı karanlıktan başlayıp ayarlar
+        if self.son_jpeg is not None:
+            self.yayin.guncelle(self.son_jpeg, self.ara_durum("yeniden_baglaniyor"))
+        return _bekle(0.03, self.durdur)
+
+    def _dosya_sonu(self) -> bool:
+        """Video dosyasından kare gelmedi. True dönerse döngü biter."""
+        if self.sarma_sonrasi == 0:
+            # Bozuk/boş dosya: --dongu ile sonsuz döngüye girmesin, başarı gibi de bitmesin.
+            print(f"HATA: video dosyasından kare okunamadı: {self.a.kamera}", file=sys.stderr)
+            self.cikis = 1
+            return True
+        if self.a.dongu and self.kap.set(self.cv2.CAP_PROP_POS_FRAMES, 0):
+            self.sarma_sonrasi = 0
+            self.saat.sifirla(time.perf_counter())
+            return False
+        self.dosya_bitti = True
+        print("Video bitti.", file=sys.stderr)
+        return True
+
+    def _kare_isle(self, kare: np.ndarray) -> None:
+        if self.isinma > 0:
+            # Kamera pozlama/beyaz dengesini ayarlarken: kapıya verilmez, referans olmaz.
+            self.isinma -= 1
+            durum = self.ara_durum("hazirlaniyor")
+        else:
+            durum = self._modelden_gecir(kare)
+        durum.update(fps=self.kare_hizi.ekle(time.perf_counter()), saglayici=self.saglayici,
+                     esik=self.ck.esik, zaman=time.time())
+        ok, jpeg = self.cv2.imencode(".jpg", kare, [self.cv2.IMWRITE_JPEG_QUALITY, self.a.jpeg_kalite])
+        if ok:
+            self.son_jpeg = jpeg.tobytes()
+            self.yayin.guncelle(self.son_jpeg, durum)
+
+    def _modelden_gecir(self, kare: np.ndarray) -> dict:
+        kucuk = self.cv2.resize(kare, (160, 120))  # renkli: gri, zeminle aynı parlaklıktaki nesneyi kaçırır
+        if self.referans_istegi.is_set():
+            self.referans_istegi.clear()
+            self.ck.kapi.referans_al(kucuk)
+        # Model yalnızca nesne sabitken, isle() içinde bu karede ve nesne kutusunda çağrılır.
+        durum = self.ck.isle(kucuk, lambda kutu: self.cikarim(kare, kutu))
+        kutu_ciz(kare, durum["kutu"] if self.kirpma else None)
+        return durum
+
+    def _hizla(self) -> bool:
+        """Video dosyasını kendi FPS'inde oynatır. True dönerse döngü biter."""
+        if self.saat is None:
+            return False
+        bekleme, atla = self.saat.sonraki(time.perf_counter())
+        for _ in range(atla):  # işleme yavaş kaldı: zamanı geçmiş kareleri atla
+            if not self.kap.grab():
+                break
+        return _bekle(bekleme, self.durdur)
+
+    def _bitince_yayinda_kal(self) -> None:
+        if not self.dosya_bitti or self.a.bitince_cik or self.son_jpeg is None:
+            return
+        # Sayfa "bağlantı yok"a düşmesin: son kare ve "video bitti" durumu yayında kalır.
+        self.yayin.guncelle(self.son_jpeg, self.ara_durum("bitti"))
+        print("Yayın açık; çıkmak için Ctrl+C.", file=sys.stderr, flush=True)
+        yayinda = True
+        while yayinda:
+            yayinda = not _bekle(0.5, self.durdur)
+
+    def ozet_yaz(self, bitis: float) -> None:
+        ist, gecen = self.ck.istatistik, bitis - self.baslangic
+        print(f"Özet: kare={self.kare_sayisi} cikarim={ist.sayi} ort_ms={_bir_ondalik(ist.ortalama())} "
+              f"p95_ms={_bir_ondalik(ist.p95())} "
+              f"ort_fps={_bir_ondalik(self.kare_sayisi / gecen if gecen > 0 else None)} "
+              f"saglayici={self.saglayici}", flush=True)
+
+
+def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -> int:
+    """`durdur` (testler için): kurulunca döngü Ctrl+C'ye basılmış gibi temizce biter."""
+    a = argumanlar(argv)
+    cv2 = _cv2_yukle()
+    if cv2 is None:
         return 1
+    model = _model_hazirla(a)
+    if model is None:
+        return 1
+    siniflar, ayar, oturum, saglayici = model
+    kaynak_bilgisi = _kaynak_hazirla(a, cv2)
+    if kaynak_bilgisi is None:
+        return 1
+    kaynak, gstreamer = kaynak_bilgisi
 
     # Web sunucusu kameradan önce kurulur: port doluysa kamera hiç açılmaz.
     yayin = Yayin()
     referans_istegi = threading.Event()
-    try:
-        sunucu = sunucu_olustur(a.host, a.port, yayin, referans_istegi.set)
-    except OSError as hata:
-        print(f"HATA: {a.host}:{a.port} dinlenemiyor ({hata.strerror or hata}); "
-              "başka bir port verin: --port 8081", file=sys.stderr)
+    sunucu = _sunucu_kur(a, yayin, referans_istegi.set)
+    if sunucu is None:
         return 1
 
     def kamera_ac():
@@ -615,116 +793,26 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
         sunucu.server_close()
         return 1
 
+    girdi, kirpma = oturum.get_inputs()[0].name, not a.tam_kare
+
+    def cikarim(bgr: np.ndarray, kutu) -> np.ndarray:
+        return oturum.run(None, {girdi: model_girdisi(bgr, kutu, kirpma)})[0]
+
     ck = CanliKarar(siniflar, ayar, KareKapisi(a.piksel_esigi, a.nesne_orani, a.hareket_orani, a.sabit_kare), Oylama(a.pencere))
     threading.Thread(target=sunucu.serve_forever, daemon=True).start()
     print(f"saglayici={saglayici} T={ayar['T']} esik={ayar['esik']} kirpma={'acik' if kirpma else 'kapali'} "
           f"web: http://<kart-ip>:{sunucu.server_address[1]}/ (Ctrl+C ile çık)", flush=True)
 
-    # Video dosyası kendi FPS'inde oynatılır (hızlı işlenip saniyeler içinde bitmesin).
-    dosya = kaynak_turu(kaynak) == "dosya"
-    saat = OynatmaSaati(dosya_fps(kap.get(cv2.CAP_PROP_FPS)), time.perf_counter()) if dosya else None
-    kare_hizi = KareHizi()  # son 30 karenin zaman damgasından; yetişme anlarında şişmez
-    son_jpeg, dosya_bitti, cikis = None, False, 0
-    varsayilan_isinma = 0 if dosya else 30  # video dosyasında pozlama oturmuş gelir
-    ilk_isinma = a.isinma_kare if a.isinma_kare is not None else varsayilan_isinma
-    isinma = ilk_isinma
-    kare_sayisi, sarma_sonrasi = 0, 0  # toplam / dosyanın başından (ya da son başa sarıştan) beri
-    baslangic, isleme_bitti = time.perf_counter(), None
-    okuma = OkumaDenetimi()  # canlı kamerada anlık okuma hatası demoyu kapatmasın
-
-    def ara_durum(ad: str) -> dict:
-        """Kare işlenmeyen durumların (video bitti, kamera yeniden bağlanıyor) yayın durumu.
-        Ortalama/p95 çıkarım süresi ekrandan kaybolmasın diye istatistik de eklenir."""
-        ist = ck.istatistik
-        return {"durum": ad, "karar": None, "fps": None, "saglayici": saglayici, "esik": ayar["esik"],
-                "zaman": time.time(), "ort_cikarim_ms": ist.ortalama(), "p95_cikarim_ms": ist.p95(),
-                "cikarim_sayisi": ist.sayi, "nesne_no": ck.nesne_no, "son_cikarim_ms": ck.son_sureler()}
-
+    dongu = CanliDongu(a, cv2, kap, kamera_ac, ck, cikarim, yayin, referans_istegi, saglayici, durdur)
     try:
-        while durdur is None or not durdur.is_set():
-            ok, kare = kap.read()
-            if not ok:
-                if dosya and sarma_sonrasi == 0:
-                    # Bozuk/boş dosya: --dongu ile sonsuz döngüye girmesin, başarı gibi de bitmesin.
-                    print(f"HATA: video dosyasından kare okunamadı: {a.kamera}", file=sys.stderr)
-                    cikis = 1
-                    break
-                if dosya and a.dongu and kap.set(cv2.CAP_PROP_POS_FRAMES, 0):
-                    sarma_sonrasi = 0
-                    saat.sifirla(time.perf_counter())
-                    continue
-                if dosya:
-                    dosya_bitti = True
-                    print("Video bitti.", file=sys.stderr)
-                    break
-                eylem = okuma.basarisiz()
-                if eylem == "vazgec":
-                    print("HATA: kamera yanıt vermiyor (yeniden açmak da işe yaramadı); bağlantıyı "
-                          "denetleyin: ls /dev/video*", file=sys.stderr)
-                    cikis = 2
-                    break
-                if eylem == "yeniden_ac":
-                    print("UYARI: kameradan kare gelmiyor; kamera yeniden açılıyor.", file=sys.stderr, flush=True)
-                    kap.release()
-                    kap = kamera_ac()
-                    isinma = ilk_isinma  # yeniden açılan kamera da pozlamayı karanlıktan başlayıp ayarlar
-                if son_jpeg is not None:
-                    yayin.guncelle(son_jpeg, ara_durum("yeniden_baglaniyor"))
-                if _bekle(0.03, durdur):
-                    break
-                continue
-            okuma.basarili()
-            kare_sayisi += 1
-            sarma_sonrasi += 1
-            if isinma > 0:
-                # Kamera pozlama/beyaz dengesini ayarlarken: kapıya verilmez, referans olmaz.
-                isinma -= 1
-                durum = ara_durum("hazirlaniyor")
-            else:
-                kucuk = cv2.resize(kare, (160, 120))  # renkli: gri, zeminle aynı parlaklıktaki nesneyi kaçırır
-                if referans_istegi.is_set():
-                    referans_istegi.clear()
-                    ck.kapi.referans_al(kucuk)
-                # Model yalnızca nesne sabitken, isle() içinde bu karede ve nesne kutusunda çağrılır.
-                durum = ck.isle(kucuk, lambda kutu, bgr=kare: oturum.run(
-                    None, {girdi: model_girdisi(bgr, kutu, kirpma)})[0])
-                kutu_ciz(kare, durum["kutu"] if kirpma else None)
-
-            durum.update(fps=kare_hizi.ekle(time.perf_counter()), saglayici=saglayici, esik=ayar["esik"],
-                         zaman=time.time())
-            ok, jpeg = cv2.imencode(".jpg", kare, [cv2.IMWRITE_JPEG_QUALITY, a.jpeg_kalite])
-            if ok:
-                son_jpeg = jpeg.tobytes()
-                yayin.guncelle(son_jpeg, durum)
-            if saat is not None:
-                bekleme, atla = saat.sonraki(time.perf_counter())
-                for _ in range(atla):  # işleme yavaş kaldı: zamanı geçmiş kareleri atla
-                    if not kap.grab():
-                        break
-                if _bekle(bekleme, durdur):
-                    break
-        isleme_bitti = time.perf_counter()  # özetteki ort_fps yayında bekleme süresini saymasın
-        if dosya_bitti and not a.bitince_cik and son_jpeg is not None:
-            # Sayfa "bağlantı yok"a düşmesin: son kare ve "video bitti" durumu yayında kalır.
-            yayin.guncelle(son_jpeg, ara_durum("bitti"))
-            print("Yayın açık; çıkmak için Ctrl+C.", file=sys.stderr, flush=True)
-            yayinda = True
-            while yayinda:
-                yayinda = not _bekle(0.5, durdur)
-    except KeyboardInterrupt:
-        pass
+        return dongu.calistir()
     finally:
         # Ctrl+C yolunda isleme_bitti yok: bitiş, sunucu kapanış beklemesinden (~0,5 sn) önce alınır.
-        bitis = isleme_bitti if isleme_bitti is not None else time.perf_counter()
+        bitis = dongu.isleme_bitti if dongu.isleme_bitti is not None else time.perf_counter()
         yayin.kapat()
         sunucu.shutdown()
-        kap.release()
-        ist, gecen = ck.istatistik, bitis - baslangic
-        print(f"Özet: kare={kare_sayisi} cikarim={ist.sayi} ort_ms={_bir_ondalik(ist.ortalama())} "
-              f"p95_ms={_bir_ondalik(ist.p95())} ort_fps={_bir_ondalik(kare_sayisi / gecen if gecen > 0 else None)} "
-              f"saglayici={saglayici}", flush=True)
-    return cikis
-
+        dongu.kap.release()
+        dongu.ozet_yaz(bitis)
 
 if __name__ == "__main__":
     sys.exit(main())
