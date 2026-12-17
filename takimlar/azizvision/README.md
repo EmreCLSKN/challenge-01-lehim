@@ -63,7 +63,7 @@ Gerçek **T3 Gemstone O1 (`o1-04`, TI AM67A / J722S, `t3-gem-o1-edgeai 11.0`)** 
 | `N-MPJPE@0.5s` / `@2.0s` (INT8 C7x) | **0.22837** / **0.88625** |
 | Kemik uzunluğu hatası (`bone_len_err_pct`) | **0.00003%** (~%0,0) |
 | TTC Erken Uyarı F1 / Ortalama Erken Uyarı Süresi | **0.9164** / **0.409 s** |
-| Resmî `olcum/calistir.py` FPS / Ort. / p95 (4-mod değerlendirme) | **23.89 FPS** / **41.87 ms** / **46.21 ms** |
+| Resmî `olcum/calistir.py` FPS / Ort. / p95 (4-mod değerlendirme) | **21.73 FPS** / **46.01 ms** / **64.28 ms** |
 | CMU MoCap Doğrulama `N-MPJPE@1.0s` (20.928 pencere) | **0.2470** (Zero-Vel: 0.2884, **-%14,4**) |
 
 **T3-GEM-O1 Donanım Hız Karşılaştırması — C7x DSP (`TIDLExecutionProvider`) vs Cortex-A53 CPU (`CPUExecutionProvider`):**
@@ -94,7 +94,7 @@ Proje bu yarışma için sıfırdan geliştirilmiştir.
 
 ## Kullanılan yapay zekâ araçları
 
-Geliştirme sürecinde mimari tasarım incelemesi, veri ön işleme betikleri, PyTorch/ONNX eğitim hattı, birim testleri ve dokümantasyon taslakları için Devin (Cognition AI) kodlama asistanı kullanılmıştır; tüm kodlar ve deney sonuçları ekip tarafından denetlenmektedir.
+Geliştirme sürecinde mimari tasarım incelemesi, veri ön işleme betikleri, PyTorch/ONNX eğitim hattı, birim testleri ve dokümantasyon taslakları için Devin (Cognition AI) kodlama asistanı; kart üzerindeki kurulum, model/TIDL artefakt entegrasyonu, hata ayıklama ve ölçümler için Claude Code (Anthropic) kullanılmıştır; tüm kodlar ve deney sonuçları ekip tarafından denetlenmektedir.
 
 ## Takım ve lisans
 
