@@ -248,19 +248,24 @@ Canlı uygulamanın tüm seçenekleri (elle pozlama, kayıt, eşik, CPU karşıl
 
 ## Sonuçlar
 
-`olcum/calistir.py` ile `test-seti/` üzerinde elde edilen sonuçlar (`sonuc.json`), kartta TIDL hızlandırıcısında:
+**Özet:**
 
-| | Değer |
-|---|---|
-| mAP@0.5 | ⚠ test seti eklendikten sonra ölçülecek |
-| insan recall @0.4 | ⚠ |
-| FPS (uçtan uca: ön işleme + model + son işleme) | ⚠ |
-| Gecikme ortalama / p95 (ms) | ⚠ |
-| Yalnız model gecikmesi (`session.run`) | ⚠ |
+| | Değer | Nasıl ölçüldü |
+|---|---|---|
+| mAP@0.5 (insan + araç) | %44,1 | Karta derlenmiş 8 bit model, doğrulama kümesinden 500 görüntü, bilgisayarda TIDL emülasyonu |
+| mAP@0.5 (insan + araç), derleme öncesi | %49,8 | Eğitilen float model, doğrulama kümesi, 2730 görüntü |
+| FPS | yaklaşık 16 | T3 Gemstone O1, TIDL hızlandırıcı, 854×480 video, 1048 kare |
+| Gecikme ortalama | yaklaşık 64 ms | Aynı video; ön işleme + model + son işleme |
+| Gecikme p95 | ölçülmedi | |
 
-**Eğitimdeki doğrulama sonuçları** (bilgisayarda ölçüldü; test seti ya da kart ölçümü değildir):
+mAP değerleri doğrulama kümesine aittir; `test-seti/` ve kart ölçümü değildir. FPS ve gecikme kartta
+ölçülmüştür.
 
-Float model, doğrulama kümesi, 2730 görüntü, `person` + `vehicle`:
+**`test-seti/` ile jüri ölçümü** (`olcum/calistir.py` → `sonuc.json`, kartta TIDL): ⚠ *test seti
+eklendikten sonra ölçülecek.* `degerlendir.sh`; mAP@0.5, insan recall @0.4, FPS, gecikme
+ortalaması ve p95'i, ayrıca yalnız model (`session.run`) gecikmesini raporlar.
+
+**Eğitimdeki doğrulama sonuçları** (float model, 2730 görüntü, `person` + `vehicle`, bilgisayarda):
 
 | Epoch | mAP@0.5 | mAP@0.5:0.95 | Küçük | Orta | Büyük |
 |---|---|---|---|---|---|
@@ -274,17 +279,18 @@ Karta derlenmiş model (8 bit, TIDL emülasyonu, 500 görüntü): mAP@0.5 %44,1 
 (küçük %11,7 · orta %39,2 · büyük %41,3). İki ölçümün görüntü sayısı farklı olduğu için aradaki fark
 yalnızca nicemleme kaybı sayılamaz.
 
-**Canlı test ölçümü** (T3 binasında; kartın kendi kaydından, 1280×720 kamera, TIDL, aynı anda yayın ve
-kayıt açık):
+**Canlı test** (T3 binasında; kartın kendi kaydından, 1280×720 kamera, TIDL, aynı anda yayın ve kayıt
+açık):
 
 | | Değer |
 |---|---|
 | Dedektör adımı (ön işleme + TIDL + NMS) | 63–65 ms (15–16 FPS) |
 | Tüm döngü (kamera → çizim → JPEG → kayıt) | 8,7–9,2 FPS |
 
-Canlı testteki dedektör süresi yalnız hızlandırıcının süresi değildir. 1280×720 karenin CPU'da
-küçültülmesini, NMS'yi ve o sırada aynı CPU'yu paylaşan görüntü çevirme, JPEG ve kayıt işlerinin etkisini
-de içerir. `degerlendir.sh` bu yüzden yalnız `session.run` süresini ayrıca raporlar.
+Canlı testte dedektör adımı videodaki ölçümle aynı düzeydedir (~64 ms). Tüm döngü bundan yavaştır,
+çünkü aynı CPU'da görüntü çevirme, çizim, JPEG ve kayıt da yapılır. Dedektör süresi de yalnız
+hızlandırıcının süresi değildir; karenin CPU'da küçültülmesini ve NMS'yi de içerir. `degerlendir.sh` bu
+yüzden yalnız `session.run` süresini ayrıca raporlar.
 
 Yalnız CPU ile karşılaştırma için: `HIZLANDIRICI=cpu ./degerlendir.sh` (kartta). ⚠ *Sonuç eklenecek.*
 
