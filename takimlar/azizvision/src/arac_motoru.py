@@ -70,9 +70,15 @@ class AracMotoru:
             provider_options.append({"tidl_tools_path": "", "artifacts_folder": str(tidl_dizin)})
         providers.append("CPUExecutionProvider")
         provider_options.append({})
-        self.sess = ort.InferenceSession(
-            str(onnx_yolu), providers=providers, provider_options=provider_options
-        )
+        try:
+            self.sess = ort.InferenceSession(
+                str(onnx_yolu), providers=providers, provider_options=provider_options
+            )
+        except Exception as hata:  # TIDL acilamadi (ornegin root degil): CPU'ya dus
+            if providers[0] != "TIDLExecutionProvider":
+                raise
+            log.warning("TIDL oturumu acilamadi (%s); CPU'ya dusuluyor", str(hata)[:120])
+            self.sess = ort.InferenceSession(str(onnx_yolu), providers=["CPUExecutionProvider"])
         self.aktif_saglayici = self.sess.get_providers()[0]
         inp = self.sess.get_inputs()[0]
         self.girdi_adi = inp.name
@@ -83,8 +89,8 @@ class AracMotoru:
         if self.sess is None:
             return []
         tuval, olcek, (px, py) = letterbox_uint8(bgr_goruntu, self.girdi_boyut)
-        rgb = cv2.cvtColor(tuval, cv2.COLOR_BGR2RGB)
-        x = np.transpose(rgb, (2, 0, 1))[None, ...]
+        # TI YOLOX BGR bekler: RGB'ye cevirme.
+        x = np.transpose(tuval, (2, 0, 1))[None, ...]
         x = x.astype(np.float32) if self.girdi_dtype == np.float32 else x.astype(np.uint8)
 
         ciktilar = self.sess.run(None, {self.girdi_adi: x})

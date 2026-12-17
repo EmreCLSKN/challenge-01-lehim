@@ -77,9 +77,15 @@ class PozMotoru:
             provider_options.append({"tidl_tools_path": "", "artifacts_folder": str(tidl_dizin)})
         providers.append("CPUExecutionProvider")
         provider_options.append({})
-        self.sess = ort.InferenceSession(
-            str(onnx_yolu), providers=providers, provider_options=provider_options
-        )
+        try:
+            self.sess = ort.InferenceSession(
+                str(onnx_yolu), providers=providers, provider_options=provider_options
+            )
+        except Exception as hata:  # TIDL acilamadi (ornegin root degil): CPU'ya dus
+            if providers[0] != "TIDLExecutionProvider":
+                raise
+            log.warning("TIDL oturumu acilamadi (%s); CPU'ya dusuluyor", str(hata)[:120])
+            self.sess = ort.InferenceSession(str(onnx_yolu), providers=["CPUExecutionProvider"])
         self.aktif_saglayici = self.sess.get_providers()[0]
         inp = self.sess.get_inputs()[0]
         self.girdi_adi = inp.name
@@ -90,8 +96,8 @@ class PozMotoru:
         if self.sess is None:
             return []
         tuval, olcek, (px, py) = letterbox_uint8(bgr_goruntu, self.girdi_boyut)
-        rgb = cv2.cvtColor(tuval, cv2.COLOR_BGR2RGB)
-        x = np.transpose(rgb, (2, 0, 1))[None, ...]
+        # TI YOLOX BGR bekler (reverse_channels: true): RGB'ye cevirme.
+        x = np.transpose(tuval, (2, 0, 1))[None, ...]
         if self.girdi_dtype == np.float32:
             x = x.astype(np.float32)
         else:
@@ -118,7 +124,10 @@ class PozMotoru:
             kp = satir[kp_bas:].reshape(17, 3).copy()
             kp[:, 0] = (kp[:, 0] - px) / olcek
             kp[:, 1] = (kp[:, 1] - py) / olcek
-            guven = np.where(kp[:, 2] >= self.kp_guven_esigi, kp[:, 2], 0.0).astype(np.float32)
+            ham_guven = kp[:, 2]
+            if ham_guven.min() < 0.0 or ham_guven.max() > 1.0:
+                ham_guven = 1.0 / (1.0 + np.exp(-ham_guven))  # ham logit -> olasilik
+            guven = np.where(ham_guven >= self.kp_guven_esigi, ham_guven, 0.0).astype(np.float32)
             sonuclar.append(
                 PozTespiti(
                     bbox=(x1, y1, x2, y2),

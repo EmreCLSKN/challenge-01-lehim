@@ -319,11 +319,17 @@ class PozOngorucu:
             )
         providers.append("CPUExecutionProvider")
         provider_options.append({})
-        self.sess = ort.InferenceSession(
-            str(onnx_yolu),
-            providers=providers,
-            provider_options=provider_options,
-        )
+        try:
+            self.sess = ort.InferenceSession(
+                str(onnx_yolu),
+                    providers=providers,
+                    provider_options=provider_options,
+            )
+        except Exception as hata:  # TIDL acilamadi (ornegin root degil): CPU'ya dus
+            if providers[0] != "TIDLExecutionProvider":
+                raise
+            log.warning("TIDL oturumu acilamadi (%s); CPU'ya dusuluyor", str(hata)[:120])
+            self.sess = ort.InferenceSession(str(onnx_yolu), providers=["CPUExecutionProvider"])
         self.aktif_saglayici = self.sess.get_providers()[0]
         self.girdi_adi = self.sess.get_inputs()[0].name
         log.info("PozOngorucu aktif saglayici: %s (%s)", self.aktif_saglayici, onnx_yolu.name)
