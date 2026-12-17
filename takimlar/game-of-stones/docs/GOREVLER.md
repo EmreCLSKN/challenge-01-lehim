@@ -103,6 +103,6 @@
 - Fiziksel kart gelene kadar geliştirmeyi bekletmek (eğitim, TIDL ve `calistir.py` kuru koşuları uzaktan O1 ile erkenden kilitlenir).
 - Uzaktan erişim kartında sistem paketi/overlay değiştirmek veya `/tmp` dışında kalıcı dosya bırakmak.
 - Aynı fiziksel nesneyi hem train hem test setine sokmak, rastgele dosya adı kullanmak veya OOD örneklerini `test-seti/goruntuler/` içine koymak.
-- Demo videosunu 30 sn altı / 90 sn üstü, kurgulu, "Özel" veya uzaktan kartla çekmek; kadrajda O1 kartını gizlemek.
+- Demo videosunu 30 sn altı / 90 sn üstü, kurgulu, "Özel" veya O1 üzerinde gerçek `TIDLExecutionProvider` çıktısını göstermeden çekmek *(17 Ara 2026 resmî forum onayı `#1092` / `#1110` uyarınca ön elemede yerel kamera + uzaktan O1 iki aşamalı kesintisiz tek plan geçerlidir; finalde fiziksel O1 kartı kadrajda görünür)*.
 - Fotoğraflara/videoya yüz, ses, 18 yaş altı görüntü, EXIF GPS veya repoya gerçek ad-soyad, parola, API anahtarı ya da üçüncü taraf veri seti kopyalamak.
 - Forum profil linklerini veya T3KYS başvuru formunu 20 Aralık akşamına bırakmak.

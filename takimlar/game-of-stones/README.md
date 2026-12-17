@@ -152,7 +152,7 @@ TODO: YouTube bağlantısı (30–90 sn, kesintisiz canlı çalışma çekimi).
 
 ## Bu yarışmadaki katkı
 
-Proje bu yarışma için geliştirilmiştir.
+Proje, Depozito Yönetim Sistemi (DOA) ön kabul noktalarında düşük maliyetli ve internetsiz çalışacak şekilde bu yarışma için geliştirilmiştir. Katkımız dört temel noktada toplanır: (1) yalnızca açık ve uyumlu lisanslı (`MIT`, `CC BY 4.0 / CC`, `BSD-3-Clause`; `0` `ODbL`) görüntülerle eğitilmiş, nesne-grubu bölme ve yakın-kopya denetiminden geçmiş tekrarlanabilir 4 sınıflı (`pet`, `cam`, `metal`, `kagit-karton`) sınıflandırma boru hattı; (2) hatalı depozito kabulünü sınırlamak için `val` setinde sıcaklık ölçekleme (`T = 0,757`) ve enerji skoru eşiği (`esik = -1,0159`) kullanan 3 kararlı (`DOA'ya uygun`, `mavi kutuya`, `emin değilim`) red katmanı; (3) T3 Gemstone O1 (`TI AM67A`) üzerinde `MobileNetV2` omurgasının tamamını (`100/100` düğüm, `1` subgraph) C7x/MMA hızlandırıcısına `16-bit` yedek modla (`11_00_06_00` araçları, C7x firmware `11_00_00` uyumlu) aktaran ve doğruluk kaybı olmadan (`%100` top-1 uyumu) kilitli test setinde `7,62 ms` (`~131 FPS`, O1 CPU `170,34 ms`'ye göre `~22,4×` hızlanma; [docs/tidl_derleme_raporu.json](docs/tidl_derleme_raporu.json)) ile çalışan hızlandırma paketi; (4) ekran/X11 gerektirmeyen, boş-kutu fark kapısı, otomatik nesne kutusu kırpması ve çoğunluk oylamasıyla çalışan çevrimdışı yerel web arayüzü ([src/canli.py](src/canli.py)).
 
 ## Kullanılan yapay zekâ araçları
 
