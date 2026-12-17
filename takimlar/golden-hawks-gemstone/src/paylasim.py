@@ -71,7 +71,9 @@ class Takipci:
 class WifiAP:
     """wlan0 ve nmcli varsa gerçek erişim noktası açar; yoksa simülasyon. Ağ açma işi arka planda yapılır."""
 
-    def __init__(self, ssid="ACIL_SOS", sifre="afet2026", arayuz="wlan0"):
+    def __init__(self, ssid="ACIL_SOS", sifre=None, arayuz="wlan0"):
+        """sifre: erişim noktasının WPA şifresi (en az 8 karakter). Verilmezse NetworkManager rastgele
+        bir şifre üretir; şifre açılışta yazdırılır ve ekrandaki etikette gösterilir. Repoda şifre tutulmaz."""
         self.ssid, self.sifre, self.arayuz = ssid, sifre, arayuz
         self.gercek = Path(f"/sys/class/net/{arayuz}").exists() and shutil.which("nmcli") is not None
         self.durum = "kapali"  # kapali | aciliyor | acik | hata
@@ -86,10 +88,18 @@ class WifiAP:
 
         def _ac():
             komut = ["nmcli", "device", "wifi", "hotspot", "ifname", self.arayuz, "con-name", self.ssid,
-                     "ssid", self.ssid, "password", self.sifre]
+                     "ssid", self.ssid]
+            if self.sifre:
+                komut += ["password", self.sifre]
             sonuc = subprocess.run(komut, capture_output=True, text=True, timeout=30)
             self.durum = "acik" if sonuc.returncode == 0 else "hata"
-            print(f"Wi-Fi erişim noktası: {self.durum} {sonuc.stderr.strip()}", flush=True)
+            if self.durum == "acik" and not self.sifre:
+                # NetworkManager'ın ürettiği şifreyi oku (ekranda gösterilir).
+                psk = subprocess.run(["nmcli", "-s", "-g", "802-11-wireless-security.psk", "connection", "show",
+                                      self.ssid], capture_output=True, text=True, timeout=10).stdout.strip()
+                self.sifre = psk or None
+            print(f"Wi-Fi erişim noktası: {self.durum} {sonuc.stderr.strip()}"
+                  + (f" şifre: {self.sifre}" if self.durum == "acik" and self.sifre else ""), flush=True)
 
         threading.Thread(target=_ac, daemon=True).start()
 
@@ -100,7 +110,8 @@ class WifiAP:
 
     def etiket(self):
         tur = "gercek" if self.gercek else "simulasyon"
-        return f"Wi-Fi AP {self.ssid}: {self.durum.upper()} ({tur})"
+        sifre = f" sifre: {self.sifre}" if self.gercek and self.durum == "acik" and self.sifre else ""
+        return f"Wi-Fi AP {self.ssid}: {self.durum.upper()} ({tur}){sifre}"
 
 
 class Paylasim:

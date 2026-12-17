@@ -222,6 +222,8 @@ def main():
     p.add_argument("--paylasim-suresi", type=int, default=300,
                    help="insan görülünce erişim noktasının kesintisiz açık kalacağı süre, saniye (varsayılan 300 = 5 dk)")
     p.add_argument("--ssid", default="ACIL_SOS", help="Wi-Fi erişim noktasının adı")
+    p.add_argument("--sifre", default=None,
+                   help="erişim noktasının şifresi (en az 8 karakter); verilmezse rastgele üretilir ve ekranda gösterilir")
     p.add_argument("--pozlama", type=int, default=None,
                    help="elle pozlama süresi (IMX219 satır). Verilmezse otomatik. Güneşte ~50-300")
     p.add_argument("--kazanc", type=int, default=None,
@@ -235,7 +237,7 @@ def main():
 
     dedektor = Dedektor(a.model, a.hizlandirici, esik=a.esik)
     takipci = Takipci()
-    wifi = WifiAP(ssid=a.ssid)
+    wifi = WifiAP(ssid=a.ssid, sifre=a.sifre)
     paylasim = Paylasim(wifi, sure_sn=a.paylasim_suresi)
     print(f"Paylaşım: insan görülünce {a.paylasim_suresi} sn kesintisiz, {wifi.etiket()}", flush=True)
     saglayici = dedektor.saglayici.replace("ExecutionProvider", "")

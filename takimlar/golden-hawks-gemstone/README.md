@@ -296,9 +296,11 @@ Yalnız CPU ile karşılaştırma için: `HIZLANDIRICI=cpu ./degerlendir.sh` (ka
 
 ## Demo videosu
 
-⚠ *YouTube bağlantısı eklenecek* (liste dışı ya da herkese açık). Video 30–90 saniye, kesintisiz ve
-kurgusuz; kart, kamera düzeneği ve tarayıcıdaki canlı tespit aynı çekimde görünür. Kamera, test setindeki
-karelerden farklı bir sahneye çevrilerek modelin test verisinden avantaj almadığı gösterilir.
+[![Golden Hawks Gemstone Canlı Video](https://img.youtube.com/vi/nsggn0oeZBo/hqdefault.jpg)](https://www.youtube.com/watch?v=nsggn0oeZBo)
+
+**[Golden Hawks Gemstone Canlı Video](https://www.youtube.com/watch?v=nsggn0oeZBo)** (YouTube): kesintisiz ve kurgusuz
+canlı çalışma çekimi. Kart, kamera düzeneği ve modelin gerçek ortamda gerçek zamanlı çalışması aynı
+çekimde görünür.
 
 ## Bu yarışmadaki katkı
 

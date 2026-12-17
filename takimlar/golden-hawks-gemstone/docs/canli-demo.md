@@ -86,6 +86,7 @@ Doğru değeri bulunca bir sonraki çalıştırmada doğrudan o değerle başlat
 | `--kazanc 0` | elle analog kazanç (ISO), `--pozlama` ile birlikte |
 | `--paylasim-suresi 60` | erişim noktasının kesintisiz açık kalacağı süre, saniye (varsayılan 300 = 5 dk) |
 | `--ssid ACIL_SOS` | erişim noktasının adı |
+| `--sifre ...` | erişim noktasının şifresi (en az 8 karakter); verilmezse NetworkManager rastgele üretir, açılışta ve ekranda gösterilir |
 | `--esik 0.3` | daha düşük güvenli tespitleri de göster (varsayılan 0.4) |
 | `--hizlandirici cpu` | modeli yalnızca CPU'da çalıştır (karşılaştırma için) |
 | `--genislik 640 --yukseklik 480` | kameradan alınan görüntü boyutu (varsayılan 1280x720) |
