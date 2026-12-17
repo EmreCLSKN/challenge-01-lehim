@@ -4,7 +4,9 @@ T3 Gemstone O1'e bağlı kamera, afet bölgesindeki sokakları yüksekten izler.
 ve araçları kartın yapay zekâ hızlandırıcısında (TIDL, C7x/MMA) gerçek zamanlı tespit eder. Bir insan
 görüldüğünde kart `ACIL_SOS` adlı bir Wi-Fi erişim noktası açarak çevredekilere internet paylaşır.
 
-![Canlı çıktı](docs/canli-cikti.jpg)
+![Kartta canlı tespit: sokağı geçen kişi takip ediliyor ve SOS ağı açık](docs/canli-tespit.gif)
+
+*Kartın kendi kaydından: mavi = araç, yeşil + Wi-Fi simgesi = internet paylaşılan insan (sokağı geçerken takip ediliyor). Sol üstte TIDL'de model süresi, toplam FPS ve erişim noktasının durumu.*
 
 ## Problem ve kullanım senaryosu
 
