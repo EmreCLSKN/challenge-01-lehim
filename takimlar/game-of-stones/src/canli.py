@@ -708,8 +708,9 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
             # Sayfa "bağlantı yok"a düşmesin: son kare ve "video bitti" durumu yayında kalır.
             yayin.guncelle(son_jpeg, ara_durum("bitti"))
             print("Yayın açık; çıkmak için Ctrl+C.", file=sys.stderr, flush=True)
-            while not _bekle(0.5, durdur):
-                pass
+            yayinda = True
+            while yayinda:
+                yayinda = not _bekle(0.5, durdur)
     except KeyboardInterrupt:
         pass
     finally:

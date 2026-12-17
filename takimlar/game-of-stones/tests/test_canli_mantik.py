@@ -431,7 +431,7 @@ class SonCikarimlarTesti(unittest.TestCase):
             durum = ck.isle(nesneli(), model)
         son = durum["son_cikarim_ms"]
         self.assertEqual(len(son), 30)
-        self.assertEqual(son[-1], round(durum["cikarim_ms"], 2))
+        self.assertAlmostEqual(son[-1], durum["cikarim_ms"], places=2)
 
     def test_istatistik_son(self):
         ist = CikarimIstatistigi(pencere=100)

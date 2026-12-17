@@ -219,7 +219,7 @@ class AnaDonguTesti(unittest.TestCase):
                                            "--isinma-kare", str(isinma), durdur=durdur)
                 self.assertEqual(kod, 0)
                 self.assertEqual(durumlar[:isinma], ["hazirlaniyor"] * isinma)
-                self.assertTrue(set(durumlar[12:]) <= beklenen, durumlar)
+                self.assertLessEqual(set(durumlar[12:]), beklenen, durumlar)
 
     def kayitla(self, kameralar, *argumanlar, durdur=None):
         """calistir() gibi; ayrıca yayına giden her durumu self.durumlar'a yazar."""
