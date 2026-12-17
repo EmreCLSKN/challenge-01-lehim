@@ -17,7 +17,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import model_kontrol as mk  # noqa: E402
 
-ONNX_VAR = all(importlib.util.find_spec(ad) for ad in ("onnx", "onnxruntime"))
+EKSIK_PAKET = [ad for ad in ("onnx", "onnxruntime") if importlib.util.find_spec(ad) is None]
+ONNX_VAR = not EKSIK_PAKET
 SINIFLAR = ["pet", "cam", "metal", "kagit-karton"]
 
 # Sahte modelin kuralı (normalize kanal ortalamaları r, g, b üzerinden):
@@ -122,7 +123,7 @@ def sahte_model_yaz(yol: Path, sira=tuple(SINIFLAR), softmax=False, opset=13, bo
     onnx.save(model, str(yol))
 
 
-@unittest.skipUnless(ONNX_VAR, "onnx ve onnxruntime kurulu değil")
+@unittest.skipUnless(ONNX_VAR, f"eksik paket: {', '.join(EKSIK_PAKET)}")
 class SahteModelDenetimiTesti(unittest.TestCase):
     def setUp(self):
         from PIL import Image
@@ -192,6 +193,65 @@ class SahteModelDenetimiTesti(unittest.TestCase):
                        self.kok, artifacts=self.kok / "artifacts-yok")
         self.assertEqual([x.kontrol for x in b], ["model_dosyasi"])
         self.assertEqual(b[0].seviye, mk.HATA)
+
+
+class ArtifactsUyumuTesti(unittest.TestCase):
+    """TIDL derlenmiş dosyaları (model/artifacts) model.onnx'in o anki hâlinden mi üretildi?"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.kok = Path(self.tmp.name)
+        self.model = self.kok / "model.onnx"
+        self.model.write_bytes(b"sahte-model")
+        self.rapor = self.kok / "tidl_derleme_raporu.json"
+        import hashlib
+
+        self.ozet = hashlib.sha256(b"sahte-model").hexdigest()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_ozet_uyusursa_tamam(self):
+        self.rapor.write_text(json.dumps({"model_sha256": self.ozet}), encoding="utf-8")
+        self.assertEqual(mk.artifacts_denetle(self.model, self.rapor).seviye, mk.TAMAM)
+
+    def test_model_degismisse_hata(self):
+        self.rapor.write_text(json.dumps({"model_sha256": "0" * 64}), encoding="utf-8")
+        bulgu = mk.artifacts_denetle(self.model, self.rapor)
+        self.assertEqual(bulgu.seviye, mk.HATA)
+        self.assertIn("yeniden derlenmeli", bulgu.mesaj)
+
+    def test_raporda_ozet_yoksa_atlanir(self):
+        self.rapor.write_text(json.dumps({"tensor_bits": 16}), encoding="utf-8")
+        self.assertEqual(mk.artifacts_denetle(self.model, self.rapor).seviye, mk.ATLANDI)
+
+    def test_rapor_yoksa_atlanir(self):
+        self.assertEqual(mk.artifacts_denetle(self.model, self.kok / "yok.json").seviye, mk.ATLANDI)
+
+    def test_bozuk_rapor_hata(self):
+        self.rapor.write_text("{bozuk", encoding="utf-8")
+        self.assertEqual(mk.artifacts_denetle(self.model, self.rapor).seviye, mk.HATA)
+
+
+class VarsayilanYollarTesti(unittest.TestCase):
+    def test_takim_klasoru_disindan_calisinca_varsayilanlar_reddedilmez(self):
+        # Varsayılan yollar betiğin yerinden hesaplanır; yalnızca kullanıcının verdiği yollar
+        # çalışma dizini içinde olmalı (path traversal denetimi).
+        import contextlib
+        import io
+        import os
+
+        eski = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                yollar = mk.yollari_coz(mk.argumanlar([]), Path(tmp))
+                with self.assertRaises(ValueError), contextlib.redirect_stdout(io.StringIO()):
+                    mk.yollari_coz(mk.argumanlar(["--model", "../disari.onnx"]), Path(tmp))
+            finally:
+                os.chdir(eski)
+        self.assertEqual(yollar["model_yolu"], mk.TAKIM / "model" / "model.onnx")
+        self.assertEqual(yollar["tidl_raporu"], mk.TAKIM / "docs" / "tidl_derleme_raporu.json")
 
 
 if __name__ == "__main__":

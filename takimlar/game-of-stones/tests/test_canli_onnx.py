@@ -26,7 +26,8 @@ import karar  # noqa: E402
 import onisleme  # noqa: E402
 from canli_mantik import CanliKarar, KareKapisi, Oylama, kirp  # noqa: E402
 
-ONNX_VAR = all(importlib.util.find_spec(ad) for ad in ("onnx", "onnxruntime"))
+EKSIK_PAKET = [ad for ad in ("onnx", "onnxruntime") if importlib.util.find_spec(ad) is None]
+ONNX_VAR = not EKSIK_PAKET
 SINIFLAR = ["pet", "cam", "metal", "kagit-karton"]
 # Zemin ImageNet ortalama rengidir: normalizasyondan sonra ~0, logitlere katkısı yok.
 ARKA_PLAN = (124, 116, 104)
@@ -68,7 +69,7 @@ def kare(renk: tuple[int, int, int] | None) -> np.ndarray:
     return rgb
 
 
-@unittest.skipUnless(ONNX_VAR, "onnx ve onnxruntime kurulu değil")
+@unittest.skipUnless(ONNX_VAR, f"eksik paket: {', '.join(EKSIK_PAKET)}")
 class SahteOnnxUctanUcaTesti(unittest.TestCase):
     def setUp(self):
         from degerlendir import oturum_ac
