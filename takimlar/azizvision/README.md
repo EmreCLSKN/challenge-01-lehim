@@ -70,10 +70,12 @@ Gerçek **T3 Gemstone O1 (`o1-04`, TI AM67A / J722S, `t3-gem-o1-edgeai 11.0`)** 
 
 | Aşama / Model | C7x Düğüm (Alt-graf) | C7x DSP Ort. / p95 | C7x FPS | Cortex-A53 CPU Ort. | CPU FPS | Hızlanma |
 |---|---|---:|---:|---:|---:|---:|
-| Stage 1A · `YOLOX-s-pose` (640×640) | **274 / 274** (%100, 1) | **46.79 ms** / 49.55 ms | **21.37** | 3.185,34 ms | 0.31 | **68.1×** |
-| Stage 1B · `YOLOX-nano-veh` (416×416) | **283 / 283** (%100, 1) | **10.07 ms** / 10.16 ms | **99.34** | 342.06 ms | 2.92 | **34.0×** |
-| Stage 2B · `simlpe_2d` (1×34×1×24, özel) | **43 / 43** (%100, 1) | **3.13 ms** / 6.01 ms | **319.58** | 6.10 ms | 164.00 | **1.95×** |
-| **Toplam 3-Model Çıkarım (seri, tek C7x)** | **600 / 600 (%100 C7x)** | **59.99 ms** | **16.67** | 3.533,50 ms | 0.28 | **58.9×** |
+| Stage 1A · `YOLOX-s-pose` (640×640) | **274 / 274** (%100, 1) | **43.14 ms** / 43.29 ms | **23.18** | 3.178,96 ms | 0.31 | **73.7×** |
+| Stage 1B · `YOLOX-nano-veh` (416×416) | **283 / 283** (%100, 1) | **10.14 ms** / 10.43 ms | **98.65** | 386,86 ms | 2.58 | **38.2×** |
+| Stage 2B · `simlpe_2d` (1×34×1×24, özel) | **43 / 43** (%100, 1) | **1.53 ms** / 1.73 ms | **653.19** | 1,66 ms | 601.21 | **1.1×** |
+| **Toplam 3-Model Çıkarım (seri, tek C7x)** | **600 / 600 (%100 C7x)** | **54.81 ms** | **18.24** | 3.567,48 ms | 0.28 | **65.1×** |
+
+> Model bazlı süreler karttaki `TIDLExecutionProvider` ve `CPUExecutionProvider` ile (rastgele girdi, ısınma sonrası ortalama; 17 Aralık 2026) ölçülmüştür. Toplam satır üç modelin seri toplamıdır; `simlpe_2d` küçük olduğundan CPU'da da hızlıdır, kazanç YOLOX aşamalarındadır.
 
 **4’lü Ablasyon Karşılaştırması (`test-seti/`, 400 kare, T3-GEM-O1 C7x INT8, düşük daha iyi):**
 
