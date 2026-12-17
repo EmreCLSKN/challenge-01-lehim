@@ -141,6 +141,26 @@ class AnaDonguTesti(unittest.TestCase):
             t.join(10)
         self.assertEqual(sonuc.get("kod"), 0)
 
+    def test_kameradan_tek_basarisiz_okuma_demoyu_kapatmaz(self):
+        durdur = threading.Event()
+
+        def say(kamera):
+            if kamera.okuma >= 20:
+                durdur.set()
+
+        kamera = SahteKamera(0, sonsuz=True, hatalar={5, 6}, okununca=say)
+        kod, _ = self.calistir([kamera], "--kamera", "0", "--port", "0", durdur=durdur)
+        self.assertEqual(kod, 0)
+        self.assertGreaterEqual(kamera.okuma, 20)
+
+    def test_yanit_vermeyen_kamera_yeniden_acilir_sonra_hata_koduyla_cikar(self):
+        ilk, ikinci = SahteKamera(3), SahteKamera(0)  # 3 kareden sonra hiç kare yok
+        kod, hata = self.calistir([ilk, ikinci], "--kamera", "0", "--port", "0")
+        self.assertEqual(kod, 2)
+        self.assertFalse(ilk.acik)  # yeniden açmadan önce bırakıldı
+        self.assertGreater(ikinci.okuma, 0)  # yeniden açılan kamera denendi
+        self.assertIn("kamera yanıt vermiyor", hata)
+
 
 if __name__ == "__main__":
     unittest.main()

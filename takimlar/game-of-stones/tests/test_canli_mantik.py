@@ -14,7 +14,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import karar  # noqa: E402
-from canli_mantik import CanliKarar, KareKapisi, OynatmaSaati, Oylama, dosya_fps, kirp  # noqa: E402
+from canli_mantik import (CanliKarar, KareKapisi, OkumaDenetimi, OynatmaSaati, Oylama,  # noqa: E402
+                          dosya_fps, kirp)
 
 SINIFLAR = ["pet", "cam", "metal", "kagit-karton"]
 BOS = np.full((120, 160), 40.0, dtype=np.float32)  # boş ışık kutusu: koyu, düz zemin
@@ -353,6 +354,28 @@ class OynatmaSaatiTesti(unittest.TestCase):
         for deger in (0.0, -5.0, float("nan"), float("inf"), 1000.0, None):
             self.assertEqual(dosya_fps(deger), 30.0, deger)
         self.assertEqual(dosya_fps(25.0), 25.0)
+
+
+class OkumaDenetimiTesti(unittest.TestCase):
+    """Kameradan okuma başarısız olunca: önce bekle, sonra kamerayı yeniden aç, sonra vazgeç."""
+
+    def test_anlik_aksamada_beklenir(self):
+        d = OkumaDenetimi(sinir=3)
+        self.assertEqual(d.basarisiz(), "bekle")
+        self.assertEqual(d.basarisiz(), "bekle")
+        d.basarili()
+        self.assertEqual(d.basarisiz(), "bekle")  # sayaç başarılı okumada sıfırlandı
+
+    def test_sinir_asilinca_bir_kez_yeniden_acilir_sonra_vazgecilir(self):
+        d = OkumaDenetimi(sinir=2)
+        self.assertEqual([d.basarisiz() for _ in range(2)], ["bekle", "yeniden_ac"])
+        self.assertEqual([d.basarisiz() for _ in range(2)], ["bekle", "vazgec"])
+
+    def test_yeniden_acilan_kamera_calisirsa_hak_yenilenir(self):
+        d = OkumaDenetimi(sinir=1)
+        self.assertEqual(d.basarisiz(), "yeniden_ac")
+        d.basarili()
+        self.assertEqual(d.basarisiz(), "yeniden_ac")
 
 
 if __name__ == "__main__":

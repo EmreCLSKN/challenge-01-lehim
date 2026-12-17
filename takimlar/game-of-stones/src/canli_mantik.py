@@ -168,6 +168,32 @@ class OynatmaSaati:
         return 0.0, atla
 
 
+class OkumaDenetimi:
+    """Canlı kameradan okuma başarısız olunca ne yapılacağı (anlık USB/V4L2 aksamaları için).
+
+    Art arda `sinir` başarısız okumaya kadar "bekle" (kısa bekleyip yeniden dene); sınır aşılınca
+    bir kez "yeniden_ac" (kamerayı bırakıp yeniden aç); yeniden açılan kamera da yanıt vermezse
+    "vazgec". Başarılı bir okuma sayacı ve yeniden açma hakkını sıfırlar.
+    """
+
+    def __init__(self, sinir: int = 30):
+        self.sinir = sinir
+        self.basarili()
+
+    def basarili(self) -> None:
+        self.ardisik = 0
+        self.yeniden_acildi = False
+
+    def basarisiz(self) -> str:
+        self.ardisik += 1
+        if self.ardisik < self.sinir:
+            return "bekle"
+        if not self.yeniden_acildi:
+            self.yeniden_acildi, self.ardisik = True, 0
+            return "yeniden_ac"
+        return "vazgec"
+
+
 class Oylama:
     """Son `pencere` kararın çoğunluğu; çoğunluk (pencere // 2 + 1 oy) yoksa None."""
 

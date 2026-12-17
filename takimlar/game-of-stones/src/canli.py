@@ -42,8 +42,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import karar  # noqa: E402
 import onisleme  # noqa: E402
-from canli_mantik import (CanliKarar, KareKapisi, OynatmaSaati, Oylama, dosya_fps,  # noqa: E402
-                          kirp, kutu_pikselleri)
+from canli_mantik import (CanliKarar, KareKapisi, OkumaDenetimi, OynatmaSaati, Oylama,  # noqa: E402
+                          dosya_fps, kirp, kutu_pikselleri)
 
 SINIR = b"kare"
 DUZ_METIN = "text/plain; charset=utf-8"
@@ -153,7 +153,7 @@ SAYFA = """<!DOCTYPE html>
 <button onclick="fetch('/referans',{method:'POST'})">Boş kutuyu referans al</button>
 </div></div>
 <script>
-const KUTU={bos:"boş",hareketli:"nesne oynuyor",sabit:"nesne sabit",bitti:"video bitti"};
+const KUTU={bos:"boş",hareketli:"nesne oynuyor",sabit:"nesne sabit",bitti:"video bitti",yeniden_baglaniyor:"kamera yeniden bağlanıyor"};
 const SINIF={"DOA'ya uygun":"doa","mavi kutuya":"mavi","emin değilim":"emin"};
 const y=(v,b)=>v==null?"-":v.toFixed(b);
 const SATIRLAR=__SATIRLAR__;
@@ -161,7 +161,7 @@ function temizle(){for(const i of SATIRLAR)document.getElementById(i).textConten
 async function yenile(){
  try{const d=await (await fetch('/durum')).json();
   const k=document.getElementById('karar');
-  k.textContent=d.karar||({bos:"kutu boş",bitti:"video bitti"}[d.durum]||"bekleniyor");k.className=SINIF[d.karar]||"";
+  k.textContent=d.karar||({bos:"kutu boş",bitti:"video bitti",yeniden_baglaniyor:"kamera bağlanıyor"}[d.durum]||"bekleniyor");k.className=SINIF[d.karar]||"";
   document.getElementById('durum').textContent=KUTU[d.durum]||"-";
   document.getElementById('anlik').textContent=d.anlik_sinif?d.anlik_sinif+" → "+d.anlik_karar:"-";
   document.getElementById('guven').textContent=d.guven==null?"-":"%"+(100*d.guven).toFixed(0);
@@ -299,8 +299,13 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
     girdi = oturum.get_inputs()[0].name
     kirpma = not a.tam_kare
     kaynak = kaynak_coz(a.kamera)
-    kap = cv2.VideoCapture(kaynak, cv2.CAP_GSTREAMER) if isinstance(kaynak, str) and "!" in kaynak \
-        else cv2.VideoCapture(kaynak)
+
+    def kamera_ac():
+        if isinstance(kaynak, str) and "!" in kaynak:
+            return cv2.VideoCapture(kaynak, cv2.CAP_GSTREAMER)
+        return cv2.VideoCapture(kaynak)
+
+    kap = kamera_ac()
     if not kap.isOpened():
         print(f"HATA: kamera açılamadı: {a.kamera}", file=sys.stderr)
         return 1
@@ -317,7 +322,8 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
     dosya = kaynak_turu(kaynak) == "dosya"
     saat = OynatmaSaati(dosya_fps(kap.get(cv2.CAP_PROP_FPS)), time.perf_counter()) if dosya else None
     fps, onceki_zaman = None, time.perf_counter()
-    son_jpeg, dosya_bitti = None, False
+    son_jpeg, dosya_bitti, cikis = None, False, 0
+    okuma = OkumaDenetimi()  # canlı kamerada anlık okuma hatası demoyu kapatmasın
     try:
         while durdur is None or not durdur.is_set():
             ok, kare = kap.read()
@@ -325,9 +331,27 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
                 if dosya and a.dongu and kap.set(cv2.CAP_PROP_POS_FRAMES, 0):
                     saat.sifirla(time.perf_counter())
                     continue
-                dosya_bitti = dosya
-                print("Video bitti." if dosya else "Kamera akışı bitti.", file=sys.stderr)
-                break
+                if dosya:
+                    dosya_bitti = True
+                    print("Video bitti.", file=sys.stderr)
+                    break
+                eylem = okuma.basarisiz()
+                if eylem == "vazgec":
+                    print("HATA: kamera yanıt vermiyor (yeniden açmak da işe yaramadı); bağlantıyı "
+                          "denetleyin: ls /dev/video*", file=sys.stderr)
+                    cikis = 2
+                    break
+                if eylem == "yeniden_ac":
+                    print("UYARI: kameradan kare gelmiyor; kamera yeniden açılıyor.", file=sys.stderr, flush=True)
+                    kap.release()
+                    kap = kamera_ac()
+                if son_jpeg is not None:
+                    yayin.guncelle(son_jpeg, {"durum": "yeniden_baglaniyor", "karar": None, "fps": None,
+                                              "saglayici": saglayici, "esik": ayar["esik"], "zaman": time.time()})
+                if _bekle(0.03, durdur):
+                    break
+                continue
+            okuma.basarili()
             kucuk = cv2.resize(kare, (160, 120))  # renkli: gri, zeminle aynı parlaklıktaki nesneyi kaçırır
             if referans_istegi.is_set():
                 referans_istegi.clear()
@@ -366,7 +390,7 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
         yayin.kapat()
         sunucu.shutdown()
         kap.release()
-    return 0
+    return cikis
 
 
 if __name__ == "__main__":
