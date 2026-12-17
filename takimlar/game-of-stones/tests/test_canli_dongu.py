@@ -107,8 +107,9 @@ class AnaDonguTesti(unittest.TestCase):
             return next(sira)
 
         with mock.patch("cv2.VideoCapture", side_effect=ac), \
-                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as hata:
+                redirect_stdout(io.StringIO()) as cikti, redirect_stderr(io.StringIO()) as hata:
             kod = canli.main(["--host", "127.0.0.1", *argumanlar], durdur=durdur)
+        self.cikti = cikti.getvalue()
         return kod, hata.getvalue()
 
     def test_video_dosyasi_kendi_hizinda_oynar(self):
@@ -211,6 +212,15 @@ class AnaDonguTesti(unittest.TestCase):
                 self.assertEqual(kod, 0)
                 self.assertEqual(durumlar[:isinma], ["hazirlaniyor"] * isinma)
                 self.assertTrue(set(durumlar[12:]) <= beklenen, durumlar)
+
+    def test_cikista_ozet_satiri_yazilir(self):
+        kod, _ = self.calistir([SahteKamera(10, fps=200.0)], "--kamera", "video.mp4", "--port", "0",
+                               "--bitince-cik")
+        self.assertEqual(kod, 0)
+        ozet = [s for s in self.cikti.splitlines() if s.startswith("Özet:")]
+        self.assertEqual(len(ozet), 1, self.cikti)
+        for alan in ("kare=10", "cikarim=", "ort_ms=", "p95_ms=", "ort_fps=", "saglayici="):
+            self.assertIn(alan, ozet[0])
 
 
 if __name__ == "__main__":

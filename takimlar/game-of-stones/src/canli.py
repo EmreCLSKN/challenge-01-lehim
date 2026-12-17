@@ -129,7 +129,7 @@ class Yayin:
 
 
 # Sayfadaki değer satırları; bağlantı kopunca JS temizle() hepsini "-" yapar (eski değer kalmasın).
-SATIR_KIMLIKLERI = ("durum", "anlik", "guven", "enerji", "ms", "fps", "saglayici")
+SATIR_KIMLIKLERI = ("durum", "anlik", "guven", "enerji", "ms", "ort_ms", "fps", "saglayici")
 SAYFA = """<!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -152,6 +152,7 @@ SAYFA = """<!DOCTYPE html>
  <tr><td>Güven (en yüksek olasılık)</td><td id="guven">-</td></tr>
  <tr><td>Enerji skoru / eşik</td><td id="enerji">-</td></tr>
  <tr><td>Çıkarım (önişleme dahil)</td><td id="ms">-</td></tr>
+ <tr><td>Ort. çıkarım (son 100)</td><td id="ort_ms">-</td></tr>
  <tr><td>Kare hızı</td><td id="fps">-</td></tr>
  <tr><td>Sağlayıcı</td><td id="saglayici">-</td></tr>
 </table>
@@ -185,6 +186,8 @@ async function yenile(){
   document.getElementById('guven').textContent=d.guven==null?"-":"%"+(100*d.guven).toFixed(0);
   document.getElementById('enerji').textContent=y(d.enerji,2)+" / "+(d.esik==null?"kapalı":d.esik);
   document.getElementById('ms').textContent=d.cikarim_ms==null?"-":y(d.cikarim_ms,1)+" ms";
+  document.getElementById('ort_ms').textContent=d.ort_cikarim_ms==null?"-":
+   y(d.ort_cikarim_ms,1)+" ms (n="+d.cikarim_sayisi+")";
   document.getElementById('fps').textContent=y(d.fps,1)+" FPS";
   document.getElementById('saglayici').textContent=d.saglayici||"-";
  }catch(e){kopuk=true;const k=document.getElementById('karar');k.textContent="bağlantı yok";k.className="";temizle();}
@@ -269,6 +272,10 @@ def kaynak_turu(kaynak) -> str:
     if "!" in metin or metin.startswith("/dev/") or "://" in metin:
         return "kamera"
     return "dosya"
+
+
+def _bir_ondalik(deger) -> str:
+    return "-" if deger is None else f"{deger:.1f}"
 
 
 def _bekle(sure: float, durdur: threading.Event | None) -> bool:
@@ -399,6 +406,7 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
     fps, onceki_zaman = None, time.perf_counter()
     son_jpeg, dosya_bitti, cikis = None, False, 0
     isinma = a.isinma_kare if a.isinma_kare is not None else (0 if dosya else 30)
+    kare_sayisi, baslangic = 0, time.perf_counter()
     okuma = OkumaDenetimi()  # canlı kamerada anlık okuma hatası demoyu kapatmasın
     try:
         while durdur is None or not durdur.is_set():
@@ -428,6 +436,7 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
                     break
                 continue
             okuma.basarili()
+            kare_sayisi += 1
             if isinma > 0:
                 # Kamera pozlama/beyaz dengesini ayarlarken: kapıya verilmez, referans olmaz.
                 isinma -= 1
@@ -471,6 +480,10 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
         yayin.kapat()
         sunucu.shutdown()
         kap.release()
+        ist, gecen = ck.istatistik, time.perf_counter() - baslangic
+        print(f"Özet: kare={kare_sayisi} cikarim={ist.sayi} ort_ms={_bir_ondalik(ist.ortalama())} "
+              f"p95_ms={_bir_ondalik(ist.p95())} ort_fps={_bir_ondalik(kare_sayisi / gecen if gecen > 0 else None)} "
+              f"saglayici={saglayici}", flush=True)
     return cikis
 
 

@@ -150,6 +150,10 @@ class WebSunucusuTesti(unittest.TestCase):
         self.assertIn("akış durdu", canli.SAYFA)
         self.assertIn("d.sira", canli.SAYFA)
 
+    def test_sayfada_ortalama_cikarim_satiri_var(self):
+        self.assertIn("ort_ms", canli.SATIR_KIMLIKLERI)
+        self.assertIn("d.ort_cikarim_ms", canli.SAYFA)
+
     def test_durum_json_doner(self):
         self.yayin.guncelle(JPEG, {"karar": "DOA'ya uygun", "fps": 12.5})
         with urllib.request.urlopen(self.adres + "/durum", timeout=5) as yanit:

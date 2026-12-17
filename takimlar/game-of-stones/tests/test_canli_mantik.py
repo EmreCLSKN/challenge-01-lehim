@@ -14,8 +14,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import karar  # noqa: E402
-from canli_mantik import (CanliKarar, KareKapisi, OkumaDenetimi, OynatmaSaati, Oylama,  # noqa: E402
-                          dosya_fps, kirp)
+from canli_mantik import (CanliKarar, CikarimIstatistigi, KareKapisi, OkumaDenetimi,  # noqa: E402
+                          OynatmaSaati, Oylama, dosya_fps, kirp)
 
 SINIFLAR = ["pet", "cam", "metal", "kagit-karton"]
 BOS = np.full((120, 160), 40.0, dtype=np.float32)  # boş ışık kutusu: koyu, düz zemin
@@ -376,6 +376,34 @@ class OkumaDenetimiTesti(unittest.TestCase):
         self.assertEqual(d.basarisiz(), "yeniden_ac")
         d.basarili()
         self.assertEqual(d.basarisiz(), "yeniden_ac")
+
+
+class CikarimIstatistigiTesti(unittest.TestCase):
+    def test_bosken_degerler_yok(self):
+        ist = CikarimIstatistigi()
+        self.assertEqual(ist.sayi, 0)
+        self.assertIsNone(ist.ortalama())
+        self.assertIsNone(ist.p95())
+
+    def test_ortalama_ve_p95_son_pencereden(self):
+        ist = CikarimIstatistigi(pencere=20)
+        for ms in range(1, 101):  # 1..100 ms; pencerede son 20: 81..100
+            ist.ekle(float(ms))
+        self.assertEqual(ist.sayi, 100)
+        self.assertAlmostEqual(ist.ortalama(), 90.5)
+        self.assertEqual(ist.p95(), 99.0)
+
+    def test_ortalama_canli_durumda_kutu_bosken_de_gorunur(self):
+        ck, model = yeni_karar(), SayanModel(logit("pet"))
+        ilk = ck.isle(BOS, model)
+        self.assertEqual(ilk["cikarim_sayisi"], 0)
+        self.assertIsNone(ilk["ort_cikarim_ms"])
+        for _ in range(6):
+            ck.isle(nesneli(), model)
+        bos = ck.isle(BOS, model)  # nesne çıktı: anlık çıkarım yok, ortalama kalır
+        self.assertIsNone(bos["cikarim_ms"])
+        self.assertEqual(bos["cikarim_sayisi"], model.cagri)
+        self.assertGreaterEqual(bos["ort_cikarim_ms"], 0.0)
 
 
 if __name__ == "__main__":

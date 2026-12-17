@@ -194,6 +194,30 @@ class OkumaDenetimi:
         return "vazgec"
 
 
+class CikarimIstatistigi:
+    """Çıkarım sürelerinin son `pencere` ölçümdeki ortalaması ve p95'i; toplam çıkarım sayısı.
+
+    Ekranda kutu boşken de son ortalama görünür (anlık süre yalnızca nesne sabitken ölçülür).
+    """
+
+    def __init__(self, pencere: int = 100):
+        self.sureler: deque[float] = deque(maxlen=pencere)
+        self.sayi = 0
+
+    def ekle(self, ms: float) -> None:
+        self.sureler.append(float(ms))
+        self.sayi += 1
+
+    def ortalama(self) -> float | None:
+        return sum(self.sureler) / len(self.sureler) if self.sureler else None
+
+    def p95(self) -> float | None:
+        if not self.sureler:
+            return None
+        sirali = sorted(self.sureler)  # np.percentile(method=) numpy>=1.22 ister
+        return sirali[math.ceil(0.95 * len(sirali)) - 1]
+
+
 class Oylama:
     """Son `pencere` kararın çoğunluğu; çoğunluk (pencere // 2 + 1 oy) yoksa None."""
 
@@ -220,6 +244,7 @@ class CanliKarar:
         self.kapi = kapi
         self.oylama = oylama
         self.kesin: str | None = None
+        self.istatistik = CikarimIstatistigi()
 
     def isle(self, kare: np.ndarray, model_cagir: Callable[[tuple | None], np.ndarray]) -> dict:
         """`model_cagir(kutu)` yalnızca nesne sabitken çağrılır ve ham logitleri döndürür.
@@ -229,7 +254,8 @@ class CanliKarar:
         """
         durum = {"durum": self.kapi.guncelle(kare), "karar": None, "anlik_sinif": None,
                  "anlik_karar": None, "enerji": None, "guven": None, "cikarim_yapildi": False,
-                 "cikarim_ms": None, "kutu": None}
+                 "cikarim_ms": None, "kutu": None, "ort_cikarim_ms": self.istatistik.ortalama(),
+                 "cikarim_sayisi": self.istatistik.sayi}
         if durum["durum"] != SABIT:
             self.oylama.sifirla()
             self.kesin = None
@@ -240,6 +266,8 @@ class CanliKarar:
         t0 = time.perf_counter()
         logit = np.asarray(model_cagir(kutu), dtype=np.float64).reshape(-1)
         durum["cikarim_ms"] = (time.perf_counter() - t0) * 1000.0
+        self.istatistik.ekle(durum["cikarim_ms"])
+        durum.update(ort_cikarim_ms=self.istatistik.ortalama(), cikarim_sayisi=self.istatistik.sayi)
         if logit.size != len(self.siniflar):
             raise ValueError(f"model çıktısı {logit.size} değer veriyor, siniflar.txt'de "
                              f"{len(self.siniflar)} sınıf var")
