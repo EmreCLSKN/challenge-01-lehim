@@ -13,10 +13,56 @@
     "2.0": 0.2428
   },
   "kp_guven_esigi": 0.3,
-  "singer_alpha_s_inv": 2.0,
+  "singer_alpha_s_inv": 4.0,
   "ttc_uyari_esigi_s": 2.0,
   "ttc_kritik_esigi_s": 1.0,
   "singer_r_uyarlanir": true,
-  "singer_r_carpan": 2.0,
-  "singer_r_taban_px2": 0.25
+  "singer_r_carpan": 1.0,
+  "singer_r_taban_px2": 0.25,
+  "singer_sigma_olcek": 0.4,
+  "gercek_video_kalibrasyonu": {
+    "yontem": "split_conformal_q90",
+    "alfa": 0.1,
+    "val_kaynak": "JAAD val (gercek video, YOLOX-s-pose sozde etiket, kok dahil tam hibrit hata)",
+    "val_ornek_sayisi": 297,
+    "q90_govde_olcek": {
+      "0.5": 0.89836,
+      "1.0": 2.24034,
+      "2.0": 7.10298
+    },
+    "medyan_hata_govde_olcek": {
+      "0.5": 0.35689,
+      "1.0": 0.69247,
+      "2.0": 2.05922
+    }
+  },
+  "singer_izgara": {
+    "secilen": {
+      "alpha": 4.0,
+      "sigma_olcek": 0.4,
+      "r_carpan": 1.0,
+      "val_1.0s": 1.03257
+    },
+    "onceki_varsayilan": {
+      "alpha": 2.0,
+      "sigma_olcek": 0.4,
+      "r_carpan": 2.0,
+      "val_1.0s": 1.0735
+    },
+    "aday_sayisi": 36
+  },
+  "test_raporu": {
+    "kaynak": "JAAD test (yalniz raporlama, secimde kullanilmadi)",
+    "pencere": 1337,
+    "ortalama": {
+      "0.5": 0.49794,
+      "1.0": 1.12821,
+      "2.0": 3.35641
+    },
+    "q90_kapsama": {
+      "0.5": 0.8811,
+      "1.0": 0.8863,
+      "2.0": 0.8878
+    }
+  }
 }

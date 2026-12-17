@@ -467,7 +467,8 @@ class PozOngorucu:
         else:
             r_kok = max((olcek * 0.04) ** 2, 1.0)
         kok_gel = singer_kok_ongor(
-            kok, dt_kare, self.N, alpha=alpha, sigma_a=max(olcek * 0.4, 2.0), r=r_kok,
+            kok, dt_kare, self.N, alpha=alpha,
+            sigma_a=max(olcek * float(self.kalibrasyon.get("singer_sigma_olcek", 0.4)), 2.0), r=r_kok,
         )
 
         if mod == "kalman":

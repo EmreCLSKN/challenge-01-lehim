@@ -194,6 +194,10 @@ def main() -> None:
     ap.add_argument("--max-train", type=int, default=0)
     ap.add_argument("--max-val", type=int, default=0)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--jaad-dir", type=Path, default=None,
+                    help="jaad_poz_pencere.py ciktisi (jaad_train.npz, jaad_val.npz): gercek video iskeletleri")
+    ap.add_argument("--jaad-tekrar", type=int, default=1, help="JAAD egitim pencerelerinin tekrar sayisi")
+    ap.add_argument("--cmu-yok", action="store_true", help="Yalniz JAAD ile egit (ablasyon)")
     args = ap.parse_args()
 
     torch.manual_seed(args.seed)
@@ -203,6 +207,19 @@ def main() -> None:
     t0 = time.perf_counter()
     X_tr, Y_tr = parcalari_yukle(args.veri_dir, "train", max_ornek=args.max_train)
     X_va, Y_va = parcalari_yukle(args.veri_dir, "val", max_ornek=args.max_val)
+    X_jv = Y_jv = None
+    if args.jaad_dir is not None:
+        with np.load(args.jaad_dir / "jaad_train.npz") as d:
+            X_jt, Y_jt = d["X"], d["Y"]
+        with np.load(args.jaad_dir / "jaad_val.npz") as d:
+            X_jv, Y_jv = d["X"], d["Y"]
+        X_jt = np.concatenate([X_jt] * max(args.jaad_tekrar, 1))
+        Y_jt = np.concatenate([Y_jt] * max(args.jaad_tekrar, 1))
+        if args.cmu_yok:
+            X_tr, Y_tr = X_jt, Y_jt
+        else:
+            X_tr, Y_tr = np.concatenate([X_tr, X_jt]), np.concatenate([Y_tr, Y_jt])
+        print(f"JAAD gercek veri: train+={len(X_jt)}, val={len(X_jv)}", flush=True)
     print(f"Veri yuklendi: train={len(X_tr)}, val={len(X_va)}, cihaz={cihaz}", flush=True)
 
     tr_loader = DataLoader(
@@ -216,6 +233,10 @@ def main() -> None:
         batch_size=512,
         shuffle=False,
     )
+    jv_loader = None
+    if X_jv is not None:
+        jv_loader = DataLoader(TensorDataset(torch.from_numpy(X_jv), torch.from_numpy(Y_jv)),
+                               batch_size=512, shuffle=False)
 
     model = SiMLPe2D(
         girdi_kanal=34,
@@ -252,6 +273,11 @@ def main() -> None:
         sched.step()
 
         metrik = dogrula(model, va_loader, kayip_fn.C_gelecek, cihaz)
+        secim_1s = metrik["n_mpjpe_1.0s"]
+        if jv_loader is not None:
+            jm = dogrula(model, jv_loader, kayip_fn.C_gelecek, cihaz)
+            metrik.update({f"jaad_{k}": v for k, v in jm.items()})
+            secim_1s = jm["n_mpjpe_1.0s"]  # model secimi gercek video dogrulamasina gore
         ep_sn = time.perf_counter() - ep_t0
         satir = {
             "epoch": ep,
@@ -261,6 +287,12 @@ def main() -> None:
             "val_n_mpjpe_2.0s": round(metrik["n_mpjpe_2.0s"], 4),
             "sure_sn": round(ep_sn, 1),
         }
+        if jv_loader is not None:
+            for u in ("0.5s", "1.0s", "2.0s"):
+                satir[f"jaad_val_n_mpjpe_{u}"] = round(metrik[f"jaad_n_mpjpe_{u}"], 4)
+            satir["jaad_val_zero_vel_1.0s"] = round(metrik["jaad_taban_zero_vel_1.0s"], 4)
+            print(f"   JAAD gercek val 1.0s={satir['jaad_val_n_mpjpe_1.0s']:.4f} "
+                  f"(ZV {satir['jaad_val_zero_vel_1.0s']:.4f})", flush=True)
         gecmis_log.append(satir)
         print(
             f"[Epoch {ep:02d}/{args.epoch:02d}] loss={satir['train_loss']:.5f} "
@@ -270,8 +302,8 @@ def main() -> None:
             f"(ZV 1.0s={metrik['taban_zero_vel_1.0s']:.4f}) [{ep_sn:.1f}s]",
             flush=True,
         )
-        if metrik["n_mpjpe_1.0s"] < en_iyi_1s:
-            en_iyi_1s = metrik["n_mpjpe_1.0s"]
+        if secim_1s < en_iyi_1s:
+            en_iyi_1s = secim_1s
             en_iyi_durum = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
             en_iyi_metrik = metrik
 
@@ -290,6 +322,11 @@ def main() -> None:
         "onnx_op_turleri": op_turleri,
         "train_pencere": int(len(X_tr)),
         "val_pencere": int(len(X_va)),
+        "jaad_val_pencere": int(len(X_jv)) if X_jv is not None else 0,
+        "veri": ("JAAD" if args.cmu_yok else "CMU MoCap" + (" + JAAD gercek video" if X_jv is not None else "")),
+        "model_secimi": "JAAD gercek dogrulama N-MPJPE@1.0s" if X_jv is not None else "CMU dogrulama N-MPJPE@1.0s",
+        "gizli_kanal": args.gizli_kanal,
+        "blok_sayisi": args.blok_sayisi,
         "epoch": args.epoch,
         "toplam_sure_sn": round(toplam_sn, 1),
         "en_iyi_val_metrikleri": {k: round(v, 5) for k, v in en_iyi_metrik.items()},

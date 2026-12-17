@@ -61,6 +61,8 @@ def _degerlendir_diziler(
     hatalar: Dict[str, Dict[str, List[float]]] = {
         m: {u: [] for u in UFUK_INDEKSLERI} for m in ABLASYON_MODLARI
     }
+    # Kaynak bazli (sentetik / jaad_gercek) ayrinti: {kaynak: {mod: {ufuk: [..]}}}
+    kaynak_hatalari: Dict[str, Dict[str, Dict[str, List[float]]]] = {}
     kok_fde_1s: List[float] = []
     kemik_hatalari: List[float] = []
     hibrit_gecikme_ms: List[float] = []
@@ -74,6 +76,10 @@ def _degerlendir_diziler(
         kareler = veri.get("kareler", [])
         toplam_kare += len(kareler)
         dizi_serit = veri.get("serit_poligonlari", serit_poligonlari)
+        kaynak = str(veri.get("kaynak", "sentetik"))
+        k_hata = kaynak_hatalari.setdefault(
+            kaynak, {m: {u: [] for u in UFUK_INDEKSLERI} for m in ABLASYON_MODLARI}
+        )
 
         # Yaya izlerini kisi_id bazinda topla: {id: [(kare_idx, (17,2))]}
         yaya_izleri: Dict[int, Dict[int, np.ndarray]] = {}
@@ -122,9 +128,14 @@ def _degerlendir_diziler(
                         agac_ref = {k: v for k, v in ref_kemikler.items() if k != (5, 6)}
                         kemik_hatalari.append(kemik_uzunlugu_hatasi_yuzde(pred, agac_ref))
                     for u_ad, u_idx in UFUK_INDEKSLERI.items():
-                        hatalar[mod][u_ad].append(_n_mpjpe(pred[u_idx], gelecek_gt[u_idx], olcek))
+                        e = _n_mpjpe(pred[u_idx], gelecek_gt[u_idx], olcek)
+                        hatalar[mod][u_ad].append(e)
+                        k_hata[mod][u_ad].append(e)
 
-        # 2. TTC erken uyari degerlendirmesi
+        # 2. TTC erken uyari degerlendirmesi (arac ya da TTC olayi olmayan dizide uyari
+        # uretilemez ve olay yoktur; TP/FP/FN degismez, bu yuzden atlanir)
+        if not arac_izleri and not gt_ttc_kareler:
+            continue
         guvenlik = GuvenlikMotoru(serit_poligonlari=dizi_serit, fps=fps)
         arac_filtreler: Dict[int, SingerKalman2D] = {}
         arac_son_kutu: Dict[int, Tuple[float, float, float, float]] = {}
@@ -207,6 +218,13 @@ def _degerlendir_diziler(
             "ttc_warning_f1": round(f1, 4),
             "ttc_lead_time_s": _ort(lead_sureleri),
             "tidl_c7x_aktif": 1 if "TIDL" in ongorucu.aktif_saglayici else 0,
+            **{
+                f"{kay}_{mod}_{u}": _ort(v)
+                for kay, mh in sorted(kaynak_hatalari.items())
+                for mod, uh in mh.items()
+                for u, v in uh.items()
+            },
+            **{f"{kay}_pencere": len(mh["hibrit"]["1.0s"]) for kay, mh in sorted(kaynak_hatalari.items())},
         },
     }
 

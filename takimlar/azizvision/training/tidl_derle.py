@@ -21,6 +21,7 @@ def simlpe_tidl_derle(
     cikti_dizin: Path,
     kalibrasyon_npz: Path | None = None,
     kalib_ornek: int = 64,
+    tensor_bits: int = 8,
 ) -> Dict[str, object]:
     import onnxruntime as ort
 
@@ -28,7 +29,7 @@ def simlpe_tidl_derle(
     tidl_ops = {
         "tidl_tools_path": os.environ.get("TIDL_TOOLS_PATH", ""),
         "artifacts_folder": str(cikti_dizin),
-        "tensor_bits": 8,
+        "tensor_bits": tensor_bits,
         "accuracy_level": 1,
         "advanced_options:calibration_frames": kalib_ornek,
         "advanced_options:calibration_iterations": 10,
@@ -56,6 +57,7 @@ def simlpe_tidl_derle(
         "onnx": str(onnx_yolu),
         "artifacts_folder": str(cikti_dizin),
         "kalibrasyon_kare": int(len(X)),
+        "tensor_bits": tensor_bits,
         "allowed_node_dosyalari": [str(p) for p in allowed_txt],
     }
     (cikti_dizin / "derleme_raporu.json").write_text(json.dumps(rapor, indent=2), encoding="utf-8")
@@ -67,8 +69,9 @@ def main() -> None:
     ap.add_argument("--onnx", type=Path, default=Path("takimlar/azizvision/model/simlpe_2d.onnx"))
     ap.add_argument("--cikti-dir", type=Path, default=Path("takimlar/azizvision/model/simlpe_2d_tidl"))
     ap.add_argument("--kalib-npz", type=Path, default=None)
+    ap.add_argument("--tensor-bits", type=int, default=8, choices=[8, 16])
     args = ap.parse_args()
-    rapor = simlpe_tidl_derle(args.onnx, args.cikti_dir, args.kalib_npz)
+    rapor = simlpe_tidl_derle(args.onnx, args.cikti_dir, args.kalib_npz, tensor_bits=args.tensor_bits)
     print(json.dumps(rapor, indent=2, ensure_ascii=False))
 
 
