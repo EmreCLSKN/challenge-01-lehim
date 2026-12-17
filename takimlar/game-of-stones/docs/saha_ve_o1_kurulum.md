@@ -88,7 +88,7 @@ sudo python3 olcum/calistir.py --takim game-of-stones
 
 - [ ] `TIDLExecutionProvider` listede görünüyor.
 - [ ] `calistir.py` çıktısında `durum == basarili`, `tidl_kullanildi == 1.0`, `internetsiz: true`.
-- [ ] Canlı demo testi için [canli_tasarim.md](canli_tasarim.md) içindeki kamerayla canlı deneme listesi tamamlandı (`python3 src/canli.py --kamera 0`, MIPI CSI için GStreamer boru hattı kartta doğrulanır).
+- [ ] Canlı demo testi için [canli_tasarim.md](canli_tasarim.md) içindeki kamerayla canlı deneme listesi tamamlandı (O1'de `sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py --kamera /dev/video2 --tidl-zorunlu'`; başlangıç satırında `saglayici=TIDLExecutionProvider` görülmeli; cv2'nin güvenli kurulumu ve MIPI CSI için GStreamer notu canli_tasarim.md "O1'de çalıştırma" bölümünde).
 
 ### 3.3. Enerji Ölçümü Protokolü (`W × ms = mJ`, `K-30` — *Ekstra*)
 - **Birimler ve formüller:**
