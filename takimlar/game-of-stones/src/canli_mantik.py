@@ -258,6 +258,10 @@ class CikarimIstatistigi:
     def ortalama(self) -> float | None:
         return sum(self.sureler) / len(self.sureler) if self.sureler else None
 
+    def son(self, n: int) -> list[float]:
+        """Son `n` çıkarımın süresi (eskiden yeniye); sayfadaki çizgi bunu çizer."""
+        return list(self.sureler)[-n:]
+
     def p95(self) -> float | None:
         if not self.sureler:
             return None
@@ -299,6 +303,13 @@ class CanliKarar:
         self.kesin: str | None = None
         self.istatistik = CikarimIstatistigi()
         self.sinif_oylari: deque[tuple[str, str]] = deque(maxlen=oylama.oylar.maxlen)  # (anlık karar, sınıf)
+        # Kutu boşken nesne gelince artar; sayfa "Son kararlar"da her nesneye tek kayıt açar.
+        self.nesne_no = 0
+        self._onceki_kapi = BOS
+
+    def son_sureler(self, n: int = 30) -> list[float]:
+        """Son `n` çıkarım süresi, 2 ondalık (JSON küçük kalsın)."""
+        return [round(ms, 2) for ms in self.istatistik.son(n)]
 
     def isle(self, kare: np.ndarray, model_cagir: Callable[[tuple | None], np.ndarray]) -> dict:
         """`model_cagir(kutu)` yalnızca nesne sabitken çağrılır ve ham logitleri döndürür.
@@ -306,13 +317,18 @@ class CanliKarar:
         `kutu`, nesnenin normalize kutusudur (`KareKapisi.nesne_kutusu`); model yalnızca bu
         bölgeyi görmelidir (`kirp`).
         """
-        durum = {"durum": self.kapi.guncelle(kare), "karar": None, "anlik_sinif": None,
+        kapi_durumu = self.kapi.guncelle(kare)
+        if kapi_durumu != BOS and self._onceki_kapi == BOS:
+            self.nesne_no += 1
+        self._onceki_kapi = kapi_durumu
+        durum = {"durum": kapi_durumu, "karar": None, "anlik_sinif": None,
                  "anlik_karar": None, "enerji": None, "guven": None, "cikarim_yapildi": False,
                  "cikarim_ms": None, "kutu": None, "ort_cikarim_ms": self.istatistik.ortalama(), "p95_cikarim_ms": self.istatistik.p95(),
                  "cikarim_sayisi": self.istatistik.sayi, "kesin_sinif": None, "alt_bilgi": None,
                  # ilerleme (sayfa "bekleniyor" yerine ne beklendiğini gösterir)
                  "sabit_sayac": self.kapi.sabit_sayac, "sabit_gerekli": self.kapi.sabit_kare,
-                 "oy_sayisi": 0, "oy_gerekli": self.oylama.cogunluk}
+                 "oy_sayisi": 0, "oy_gerekli": self.oylama.cogunluk,
+                 "nesne_no": self.nesne_no, "son_cikarim_ms": self.son_sureler()}
         if durum["durum"] != SABIT:
             self.oylama.sifirla()
             self.sinif_oylari.clear()
@@ -326,7 +342,7 @@ class CanliKarar:
         durum["cikarim_ms"] = (time.perf_counter() - t0) * 1000.0
         self.istatistik.ekle(durum["cikarim_ms"])
         durum.update(ort_cikarim_ms=self.istatistik.ortalama(), p95_cikarim_ms=self.istatistik.p95(),
-                     cikarim_sayisi=self.istatistik.sayi)
+                     cikarim_sayisi=self.istatistik.sayi, son_cikarim_ms=self.son_sureler())
         if logit.size != len(self.siniflar):
             raise ValueError(f"model çıktısı {logit.size} değer veriyor, siniflar.txt'de "
                              f"{len(self.siniflar)} sınıf var")

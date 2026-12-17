@@ -82,6 +82,14 @@ class SahteKamera:
         self.acik = False
 
 
+def nesneli_kare(sira: int) -> np.ndarray:
+    """İlk 2 kare boş kutu, sonra ortada sabit duran renkli bir nesne (çıkarım yapılsın diye)."""
+    kare = BOS_KARE.copy()
+    if sira >= 2:
+        kare[30:90, 40:120] = (30, 160, 220)
+    return kare
+
+
 def bos_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -205,7 +213,7 @@ class AnaDonguTesti(unittest.TestCase):
                     durumlar.append(durum["durum"])
 
                 kamera = SahteKamera(0, sonsuz=True, kare_uret=kare,
-                                     okununca=lambda k: k.okuma >= 30 and durdur.set())
+                                     okununca=lambda k, durdur=durdur: k.okuma >= 30 and durdur.set())
                 with mock.patch.object(canli.Yayin, "guncelle", autospec=True, side_effect=kaydet):
                     kod, _ = self.calistir([kamera], "--kamera", "0", "--port", "0",
                                            "--isinma-kare", str(isinma), durdur=durdur)
@@ -288,24 +296,23 @@ class AnaDonguTesti(unittest.TestCase):
                 self.assertEqual(kod, 1)
                 self.assertIn("kare okunamadı", hata)
 
-    def test_video_bitince_ortalama_cikarim_yayinda_kalir(self):
-        # R7: "bitti" ve "yeniden_baglaniyor" durumlarında ortalama/p95 kaybolmamalı.
-        kod, _ = self.kayitla([SahteKamera(5, fps=200.0)], "--kamera", "video.mp4", "--port", "0",
-                              "--bitince-cik")
-        self.assertEqual(kod, 0)
-        durdur = threading.Event()
-        kod, _ = self.kayitla([SahteKamera(3), SahteKamera(0)], "--kamera", "0", "--port", "0", durdur=durdur)
+    def test_kamera_yeniden_baglanirken_ortalama_cikarim_yayinda_kalir(self):
+        # R7: "yeniden_baglaniyor" durumunda ortalama/p95 kaybolmamalı (değeriyle).
+        kod, _ = self.kayitla([SahteKamera(15, kare_uret=nesneli_kare), SahteKamera(0)],
+                              "--kamera", "0", "--port", "0", "--isinma-kare", "0")
+        self.assertEqual(kod, 2)
         ara = [d for d in self.durumlar if d["durum"] == "yeniden_baglaniyor"]
         self.assertTrue(ara)
-        for anahtar in ("ort_cikarim_ms", "p95_cikarim_ms", "cikarim_sayisi"):
-            self.assertIn(anahtar, ara[-1])
+        self.assertGreater(ara[-1]["cikarim_sayisi"], 0)
+        self.assertIsNotNone(ara[-1]["ort_cikarim_ms"])
+        self.assertIsNotNone(ara[-1]["p95_cikarim_ms"])
 
     def test_video_bitti_durumunda_ortalama_alanlari(self):
         port, durdur, sonuc = bos_port(), threading.Event(), {}
 
         def is_parcacigi():
-            sonuc["kod"], _ = self.calistir([SahteKamera(3, fps=100.0)], "--kamera", "video.mp4",
-                                            "--port", str(port), durdur=durdur)
+            sonuc["kod"], _ = self.calistir([SahteKamera(15, fps=100.0, kare_uret=nesneli_kare)],
+                                            "--kamera", "video.mp4", "--port", str(port), durdur=durdur)
 
         t = threading.Thread(target=is_parcacigi, daemon=True)
         t.start()
@@ -323,8 +330,30 @@ class AnaDonguTesti(unittest.TestCase):
             durdur.set()
             t.join(10)
         self.assertEqual(son and son.get("durum"), "bitti")
-        for anahtar in ("ort_cikarim_ms", "p95_cikarim_ms", "cikarim_sayisi"):
-            self.assertIn(anahtar, son)
+        self.assertGreater(son["cikarim_sayisi"], 0)
+        self.assertIsNotNone(son["ort_cikarim_ms"])
+        self.assertIsNotNone(son["p95_cikarim_ms"])
+
+    def test_ozet_fps_kapanis_beklemesini_saymaz(self):
+        # R2 (kamera/Ctrl+C yolu): sunucu kapanışı (~0,5 sn) özet ort_fps'e girmemeli.
+        import canli
+
+        def yavas(kamera):
+            time.sleep(1 / 30)
+            if kamera.okuma >= 30:
+                raise KeyboardInterrupt  # kamera kipinde olağan çıkış Ctrl+C
+
+        gercek = canli.ThreadingHTTPServer.shutdown
+
+        def yavas_kapanis(sunucu):
+            time.sleep(1.0)
+            gercek(sunucu)
+
+        with mock.patch.object(canli.ThreadingHTTPServer, "shutdown", yavas_kapanis):
+            kod, _ = self.calistir([SahteKamera(0, sonsuz=True, okununca=yavas)], "--kamera", "0",
+                                   "--port", "0")
+        self.assertEqual(kod, 0)
+        self.assertGreater(float(self.ozet()["ort_fps"]), 20.0, self.cikti)
 
     def test_video_kare_hizi_dosya_fps_ini_asmaz(self):
         # R11: ilk aralık döngüden önceki ana göre ölçülünce FPS ilk saniyelerde yüzlerce çıkıyordu.

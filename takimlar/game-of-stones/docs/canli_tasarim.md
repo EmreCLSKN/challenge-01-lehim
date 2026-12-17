@@ -16,20 +16,20 @@ bir web sayfasında gösterir. Kod: `src/canli.py` (kamera ve web), `src/canli_m
 |---|---|
 | `/` | Sayfa (teknik pano): kamera görüntüsü, karar, karar adımları, enerji ölçeği, güven çubuğu, çıkarım süresi çizgisi, son kararlar |
 | `/akis.mjpg` | MJPEG görüntü akışı (`multipart/x-mixed-replace`) |
-| `/durum` | Son durum, JSON: `durum`, `karar`, `alt_bilgi`, `kesin_sinif`, `anlik_sinif`, `anlik_karar`, `enerji`, `esik`, `guven`, `kutu`, `cikarim_yapildi`, `cikarim_ms`, `ort_cikarim_ms`, `p95_cikarim_ms`, `cikarim_sayisi`, `fps`, `saglayici`, `zaman`, `sira`, `sabit_sayac`, `sabit_gerekli`, `oy_sayisi`, `oy_gerekli` |
+| `/durum` | Son durum, JSON: `durum`, `karar`, `alt_bilgi`, `kesin_sinif`, `anlik_sinif`, `anlik_karar`, `enerji`, `esik`, `guven`, `kutu`, `cikarim_yapildi`, `cikarim_ms`, `ort_cikarim_ms`, `p95_cikarim_ms`, `cikarim_sayisi`, `fps`, `saglayici`, `zaman`, `sira`, `sabit_sayac`, `sabit_gerekli`, `oy_sayisi`, `oy_gerekli`, `nesne_no`, `son_cikarim_ms` (son 30 süre), `oturum` (sunucu her açılışta yeni) |
 | `POST /referans` | Boş kutunun referans karesini yeniden alır |
 
 ### Sayfanın kullanımı
 
 | Öğe | Ne işe yarar |
 |---|---|
-| Sunum modu (`F` ya da düğme; çıkış `F`/`Esc`) | Tam ekran: görüntü, büyük karar, sınıf, adımlar ve enerji ölçeği. Video çekimi (G-40) ve jüri için |
+| Sunum modu (`F` ya da düğme; çıkış `F`/`Esc`) | Tam ekran: görüntü, büyük karar, sınıf, adımlar, enerji ölçeği; altında güven, çıkarım süresi (ort/p95), FPS ve sağlayıcı (K-34: kayıtta ölçümler görünmeli). Video çekimi (G-40) ve jüri için |
 | Enerji ölçeği | Enerji skorunun eşiğe göre yeri: eşiğin solu (mavi bölge) "emin", sağı "sınıf dışı olabilir". Nokta eşiği geçince turuncu olur ve o karenin anlık kararı "emin değilim" olur (ekrandaki karar oylamayla değişir). Ölçek eşiğin 2 birim solundan 1 birim sağına uzanır, uçlarda kırpılır |
-| Güven çubuğu, çıkarım çizgisi | En yüksek sınıf olasılığı; son 30 çıkarımın süresi, altında son 100 çıkarımın ortalaması ve p95'i |
+| Güven çubuğu, çıkarım çizgisi | En yüksek sınıf olasılığı; son 30 çıkarımın süresi (sunucu gönderir, yoklama aralığındaki tepeler de görünür), altında son 100 çıkarımın ortalaması ve p95'i |
 | Karar adımları | nesne algılandı → sabitleniyor `2/3` → karar veriliyor `2/3 oy`. "Neden karar gelmedi?" sorusunu yanıtlar |
 | Sınıf satırı | Karar varsa sınıf ve güven ("pet · güven %88"); "emin değilim"de en yakın sınıf |
-| Referans (`R` ya da düğme) | Kutu boşken basılır; nesne varken basılırsa onay ister. Sonuç 3 sn yazılır |
-| Son kararlar (en çok 10) | Karar rengiyle çipler: saat, sınıf, kısa karar (güven üzerine gelince). "Kopyala" sekmeyle ayrılmış (TSV) metin verir: saha tablosuna yapıştırılır. `http://<kart-ip>` güvenli bağlam olmadığı için eski kopyalama yöntemine düşer. Liste yalnızca tarayıcıdadır; sayfa yenilenince sıfırlanır |
+| Referans (`R` ya da düğme) | Kutu boşken basılır; nesne varken basılırsa onay ister (sunum modunda onay penceresi tam ekranı kapatacağı için istek reddedilir). Sonuç 3 sn yazılır |
+| Son kararlar (en çok 10) | Her nesneye tek kayıt (sunucunun `nesne_no`'su: kutu boşken nesne gelince artar); nesne kıpırdasa, oy titrese ya da kamera aksasa yeni kayıt açılmaz, aynı nesnenin kararı değişirse kaydı güncellenir. Karar rengiyle çipler: saat, sınıf, kısa karar (güven üzerine gelince). "Kopyala" sekmeyle ayrılmış (TSV) metin verir: saha tablosuna yapıştırılır. `http://<kart-ip>` güvenli bağlam olmadığı için eski kopyalama yöntemine düşer. Liste yalnızca tarayıcıdadır; sayfa yenilenince sıfırlanır |
 | Bağlantı noktası (sağ üst) | yeşil canlı · turuncu akış durdu · kırmızı bağlantı yok |
 
 ## Karar akışı
@@ -166,8 +166,8 @@ cd takimlar/game-of-stones
 sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py --kamera /dev/video2 --tidl-zorunlu'
 ```
 
-Kabul ölçütü: başlangıç satırında `saglayici=TIDLExecutionProvider`, sayfada "Sağlayıcı"
-satırında da aynısı. Önce modelin ve TIDL dosyalarının uyumu denetlenir:
+Kabul ölçütü: başlangıç satırında `saglayici=TIDLExecutionProvider`, sayfanın alt satırında
+"sağlayıcı: TIDLExecutionProvider". Önce modelin ve TIDL dosyalarının uyumu denetlenir:
 `python3 src/model_kontrol.py` (`artifacts_uyumu` satırı; model değişip artifacts yeniden
 derlenmediyse O1'de eski ağırlıklar çalışır). Bu satır, derleme raporundaki (`docs/tidl_derleme_raporu.json`)
 `model_sha256` ile `model/model.onnx`'i karşılaştırır. `training/tidl_derle.py` bu alanı artık yazıyor;
@@ -250,10 +250,10 @@ uygulanmaz (K-46). O1'e özgü arayüz adı ve NetworkManager davranışı kart 
   toplam çıkarım sayısı. Anlık süre yalnızca nesne sabitken ölçülür; ortalama kutu boşken, video
   bitince ve kamera yeniden bağlanırken de görünür.
 - `fps`: ekrana verilen kare hızı (kamera okuma, kapı, varsa çıkarım ve JPEG kodlama dahil), son
-  30 karenin zaman damgasından; ilk 5 karede yoktur ("-"). Geride kalan video oynatmanın art arda
+  30 karenin zaman damgasından; ilk 4 karede yoktur ("-"; en az 5 kare gerekir). Geride kalan video oynatmanın art arda
   işlediği yetişme kareleri değeri şişirmez.
 - Özetteki `ort_fps` işlenen kare sayısı / işleme süresidir; video bittikten sonra yayında beklenen
-  süre sayılmaz.
+  süre ve Ctrl+C sonrası sunucu kapanış beklemesi sayılmaz.
 - Çıkışta tek satır özet yazılır (IP yazılmaz):
   `Özet: kare=90 cikarim=37 ort_ms=5.3 p95_ms=11.0 ort_fps=29.9 saglayici=CPUExecutionProvider`.
 
@@ -276,7 +276,7 @@ python3 src/canli.py --kamera deneme.mp4 --dongu
 Bir bilgisayarda sahte bir ONNX modeli (4 ham logit) ve sentetik ışık kutusu videosuyla
 denendi: boş → nesne oynuyor → nesne sabit → karar → boş döngüsü beklendiği gibi çalıştı,
 (o sürümde video sabit uykuyla oynatılıyordu, bkz. yukarıdaki not). Sunucu kapanınca sayfa
-"bağlantı yok" gösterir ve tüm satırları "-" yapar; eski değerler ekranda kalmaz. Gerçek
+"bağlantı yok" gösterir; satırlar "-" olur, ölçek, güven çubuğu ve çıkarım çizgisi temizlenir; eski değerler ekranda kalmaz. Gerçek
 modelle sonuçlar yukarıda (G-32). TIDL hattı (`TIDLExecutionProvider` + `model/artifacts/`)
 kaptanın TIDL Docker host emülasyonunda 4 sınıfta hatasız doğrulandı (#37); O1'de gerçek
 kamera ve tarayıcı akışı denemesi kart gelince yapılacak (G-37).

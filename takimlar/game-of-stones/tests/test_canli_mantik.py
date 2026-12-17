@@ -405,6 +405,41 @@ class OkumaDenetimiSureTesti(unittest.TestCase):
         self.assertEqual(self.d.basarisiz(), "bekle")
 
 
+class NesneNumarasiTesti(unittest.TestCase):
+    """Sayfanın 'Son kararlar' listesi kaydı nesneye bağlar: kutu boşalıp yeni nesne gelince artar."""
+
+    def test_ayni_nesne_kipirdasa_da_numara_degismez(self):
+        ck, model = yeni_karar(sabit_kare=1), SayanModel(logit("pet"))
+        self.assertEqual(ck.isle(BOS, model)["nesne_no"], 0)
+        numaralar = {ck.isle(nesneli(), model)["nesne_no"] for _ in range(3)}
+        numaralar.add(ck.isle(nesneli(120.0), model)["nesne_no"])  # kıpırdadı (hareketli)
+        numaralar |= {ck.isle(nesneli(120.0), model)["nesne_no"] for _ in range(2)}
+        self.assertEqual(numaralar, {1})
+
+    def test_kutu_bosalip_yeni_nesne_gelince_artar(self):
+        ck, model = yeni_karar(sabit_kare=1), SayanModel(logit("pet"))
+        ck.isle(nesneli(), model)
+        self.assertEqual(ck.isle(BOS, model)["nesne_no"], 1)  # boşken son nesnenin numarası kalır
+        self.assertEqual(ck.isle(nesneli(), model)["nesne_no"], 2)
+
+
+class SonCikarimlarTesti(unittest.TestCase):
+    def test_son_30_cikarim_suresi_gercek_olcumlerden(self):
+        ck, model = yeni_karar(sabit_kare=1), SayanModel(logit("pet"))
+        self.assertEqual(ck.isle(BOS, model)["son_cikarim_ms"], [])
+        for _ in range(40):
+            durum = ck.isle(nesneli(), model)
+        son = durum["son_cikarim_ms"]
+        self.assertEqual(len(son), 30)
+        self.assertEqual(son[-1], round(durum["cikarim_ms"], 2))
+
+    def test_istatistik_son(self):
+        ist = CikarimIstatistigi(pencere=100)
+        for ms in range(50):
+            ist.ekle(float(ms))
+        self.assertEqual(ist.son(3), [47.0, 48.0, 49.0])
+
+
 class KareHiziTesti(unittest.TestCase):
     """R11: ekrandaki kare hızı son karelerin zaman damgalarından (kayan pencere) ölçülür."""
 

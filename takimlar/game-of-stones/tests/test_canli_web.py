@@ -6,6 +6,7 @@ Kamera, OpenCV ve model gerekmez; sunucu sahte bir Yayin durumu ile rastgele bir
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -185,9 +186,28 @@ class WebSunucusuTesti(unittest.TestCase):
     def test_referans_dugmesi_geri_bildirim_verir_ve_nesne_varken_sorar(self):
         sayfa = canli.SAYFA
         self.assertIn('id="referansDugme"', sayfa)
-        self.assertIn("confirm(", sayfa)
-        self.assertIn("Referans", sayfa.split('id="bildirim"', 1)[1])
         self.assertIn("t==='r'", sayfa)
+        govde = sayfa.split("async function referansAl(){", 1)[1].split("\nfunction ", 1)[0]
+        self.assertIn("confirm(", govde)
+        self.assertIn('bildir(r.ok?"✓ Boş kutu referansı alındı"', govde)
+        self.assertIn('catch(h){bildir("✗ Referans alınamadı', govde)
+
+    def test_sunum_modunda_referans_onay_penceresi_acmaz(self):
+        # Tarayıcı JS onay penceresi açılınca tam ekranı kapatır; video kaydı panoya döner.
+        govde = canli.SAYFA.split("async function referansAl(){", 1)[1].split("\nfunction ", 1)[0]
+        sunum_kontrolu = govde.index("classList.contains('sunum')")
+        self.assertLess(sunum_kontrolu, govde.index("confirm("))
+
+    def test_sunum_modunda_olcumler_gorunur(self):
+        # K-34 / video senaryosu: kayıtta FPS, gecikme ve sağlayıcı görünmeli.
+        self.assertIn("body.sunum .ikili.ayrinti{display:grid}", canli.SAYFA)
+        self.assertIn("body.sunum .durumSatiri.ayrinti{display:flex}", canli.SAYFA)
+        self.assertIn("sağlayıcı: <span id=\"saglayici\">", canli.SAYFA)
+
+    def test_cizgi_sunucunun_son_cikarimlarindan_ve_kopunca_temizlenir(self):
+        self.assertIn("d.son_cikarim_ms", canli.SAYFA)
+        temizle = canli.SAYFA.split("function temizle(){", 1)[1].split("\n", 1)[0]
+        self.assertIn("cizgiYol", temizle)
 
     def test_karar_kutusu_neyin_beklendigini_yazar(self):
         bekleme = canli.SAYFA.split("const BEKLEME=", 1)[1].split(";", 1)[0]
@@ -227,6 +247,12 @@ class WebSunucusuTesti(unittest.TestCase):
         # Kart internetsiz: yazı tipi, betik ya da stil dışarıdan gelmemeli.
         self.assertNotIn("http://", canli.SAYFA.replace("http://<", ""))
         self.assertNotIn("https://", canli.SAYFA)
+
+    def test_durumda_sunucu_oturumu_var(self):
+        # Sunucu yeniden başlayınca nesne_no 1'den başlar; sayfa kayıtları oturumla ayırır.
+        ilk = self.yayin.durum()["oturum"]
+        self.assertEqual(self.yayin.durum()["oturum"], ilk)
+        self.assertNotEqual(Yayin().durum()["oturum"], ilk)
 
     def test_durum_json_doner(self):
         self.yayin.guncelle(JPEG, {"karar": "DOA'ya uygun", "fps": 12.5})
@@ -276,6 +302,26 @@ class SayfaYardimcilariTesti(unittest.TestCase):
 
     def test_esik_kapaliyken_sabit_olcek(self):
         self.assertAlmostEqual(self.calistir("enerjiKonum(-2,null)"), 50.0, places=3)
+
+    def test_sayfa_betiklerinin_soz_dizimi_gecerli(self):
+        betikler = re.findall(r"<script[^>]*>(.*?)</script>", canli.SAYFA, re.S)
+        self.assertEqual(len(betikler), 2)
+        for betik in betikler:
+            sonuc = subprocess.run(["node", "-e", "new Function(process.argv[1])", betik],
+                                   capture_output=True, text=True, timeout=20)
+            self.assertEqual(sonuc.returncode, 0, sonuc.stderr)
+
+    def test_gecmis_islemi_kaydi_nesneye_baglar(self):
+        d = '{oturum:"a",nesne_no:1,karar:"mavi kutuya",kesin_sinif:"kagit-karton"}'
+        son = '{oturum:"a",nesne_no:1,karar:"mavi kutuya",sinif:"kagit-karton"}'
+        self.assertEqual(self.calistir("[" + ",".join([
+            f"gecmisIslemi(null,{d})",                                   # ilk karar
+            f"gecmisIslemi({son},{d})",                                  # aynı nesne, aynı karar
+            f"gecmisIslemi({son},Object.assign({d},{{karar:null}}))",   # kıpırdadı / oylama sürüyor
+            f"gecmisIslemi({son},Object.assign({d},{{karar:'emin değilim',kesin_sinif:null,anlik_sinif:'cam'}}))",
+            f"gecmisIslemi({son},Object.assign({d},{{nesne_no:2}}))",    # yeni nesne
+            f"gecmisIslemi({son},Object.assign({d},{{oturum:'b'}}))",    # sunucu yeniden başladı
+        ]) + "]"), ["ekle", None, None, "guncelle", "ekle", "ekle"])
 
     def test_cizgi_noktalari(self):
         self.assertEqual(self.calistir("cizgiNoktalari([5])"), "")

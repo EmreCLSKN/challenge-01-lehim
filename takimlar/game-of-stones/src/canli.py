@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import secrets
 import sys
 import threading
 import time
@@ -94,6 +95,8 @@ class Yayin:
         self._durum: dict = {}
         self._sira = 0
         self._kapali = False
+        # Sunucu yeniden başlayınca nesne_no 1'den başlar; sayfa eski kayıtlarla karıştırmasın.
+        self._oturum = secrets.token_hex(4)
 
     def guncelle(self, jpeg: bytes, durum: dict) -> None:
         with self._kosul:
@@ -104,7 +107,7 @@ class Yayin:
     def durum(self) -> dict:
         """Son durum; `sira` her yeni karede artar (sayfa donmuş akışı buradan anlar)."""
         with self._kosul:
-            return {**self._durum, "sira": self._sira}
+            return {**self._durum, "sira": self._sira, "oturum": self._oturum}
 
     def sonraki_kare(self, son_sira: int, zaman_asimi: float = 5.0) -> tuple[int, bytes] | None:
         """`son_sira`'dan yeni bir kare gelince (sira, jpeg) döndürür; zaman aşımında ya da
@@ -195,6 +198,7 @@ SAYFA = """<!DOCTYPE html>
   .sol{display:contents}.sol>img{order:1}.sag{order:2}.sol>.ayrinti{order:3}}
  /* Sunum modu (video çekimi, jüri): görüntü, karar, adımlar ve enerji ölçeği kalır; teknik ayrıntılar gizlenir */
  body.sunum header,body.sunum .ayrinti{display:none}
+ body.sunum .ikili.ayrinti{display:grid}body.sunum .durumSatiri.ayrinti{display:flex}
  body.sunum .kap{max-width:none;height:100vh;align-items:center;padding:2vh 2vw;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
  body.sunum img{max-height:94vh}
  body.sunum #karar{font-size:clamp(36px,4.6vw,80px);padding:2vh 2vw}
@@ -235,7 +239,7 @@ SAYFA = """<!DOCTYPE html>
  </div>
  <div class="durumSatiri mono ayrinti">
   <span>kutu: <span id="durum">-</span></span><span>anlık: <span id="anlik">-</span></span>
-  <span id="fps">-</span><span id="saglayici">-</span></div>
+  <span id="fps">-</span><span>sağlayıcı: <span id="saglayici">-</span></span></div>
  <div class="dugmeler ayrinti"><button id="referansDugme" title="Kutu boşken basın">Boş kutuyu referans al <kbd>R</kbd></button></div>
  <div id="bildirim" role="status"></div>
  <p class="ipucu ayrinti">Kısayollar: <kbd>R</kbd> boş kutu referansı · <kbd>F</kbd> sunum modu (çıkış: <kbd>F</kbd> ya da <kbd>Esc</kbd>)</p>
@@ -257,6 +261,13 @@ function cizgiNoktalari(dizi){
  const ust=(Math.max(...dizi)*1.15)||1;
  return dizi.map((v,i)=>(i/(dizi.length-1)*100).toFixed(1)+","+(23-v/ust*21).toFixed(1)).join(" ");
 }
+// "Son kararlar": her nesneye (sunucu oturumu + nesne_no) tek kayıt. son = son kayıt, d = /durum.
+// Döner: "ekle" (yeni nesne), "guncelle" (aynı nesnenin kararı değişti) ya da null.
+function gecmisIslemi(son,d){
+ if(!d.karar)return null;
+ if(!son||son.oturum!==d.oturum||son.nesne_no!==d.nesne_no)return "ekle";
+ return son.karar===d.karar&&son.sinif===(d.kesin_sinif||d.anlik_sinif||"-")?null:"guncelle";
+}
 </script>
 <script>
 const KUTU={bos:"boş",hareketli:"nesne oynuyor",sabit:"nesne sabit",bitti:"video bitti",
@@ -270,13 +281,13 @@ const y=(v,b)=>v==null?"-":v.toFixed(b);
 const yuzde=v=>v==null?"-":"%"+Math.round(100*v);
 const SATIRLAR=__SATIRLAR__;
 const DURGUN_MS=2000;  // bu süre yeni kare gelmezse işleme döngüsü donmuş sayılır
-const GECMIS_EN_FAZLA=10,CIZGI_EN_FAZLA=30;
+const GECMIS_EN_FAZLA=10;
 const $=i=>document.getElementById(i);
 const img=$('akis');
-let kopuk=false,sonSira=null,sonDegisim=Date.now(),son=null,sonKayit=null,bildirimZamani=null,sonCikarim=null;
-const gecmis=[],msDizi=[];
+let kopuk=false,sonSira=null,sonDegisim=Date.now(),son=null,sonKayit=null,bildirimZamani=null;
+const gecmis=[];
 function yaz(i,m){const e=$(i);if(e.textContent!==m)e.textContent=m;}
-function temizle(){for(const i of SATIRLAR)yaz(i,"-");yaz('alt',"");yaz('sinif',"");adimlar(0,"");olcekCiz(null,null);guvenCiz(null);}
+function temizle(){for(const i of SATIRLAR)yaz(i,"-");yaz('alt',"");yaz('sinif',"");adimlar(0,"");olcekCiz(null,null);guvenCiz(null);$('cizgiYol').setAttribute('points','');}
 function baglanti(sinif,metin){$('baglanti').className=sinif;yaz('baglanti',metin);}
 // tamam: biten adım sayısı (0-3); ek: süren adımın yanına yazılan ilerleme ("" ise adım sürmüyor)
 function adimlar(tamam,ek){
@@ -293,11 +304,9 @@ function olcekCiz(e,esik){
  if(k!=null){nokta.style.left=k+"%";nokta.className=esik!=null&&e>esik?"ret":"";}
 }
 function guvenCiz(g){$('guvenCubuk').style.width=(g==null?0:Math.round(100*g))+"%";}
-function cizgiEkle(d){
- if(d.cikarim_ms==null||d.cikarim_sayisi===sonCikarim)return;
- sonCikarim=d.cikarim_sayisi;msDizi.push(d.cikarim_ms);
- if(msDizi.length>CIZGI_EN_FAZLA)msDizi.shift();
- $('cizgiYol').setAttribute('points',cizgiNoktalari(msDizi));
+function cizgiCiz(d){
+ // Sunucu son 30 çıkarımın süresini gönderir (yoklama aralığındaki tepeler de görünür).
+ if(Array.isArray(d.son_cikarim_ms))$('cizgiYol').setAttribute('points',cizgiNoktalari(d.son_cikarim_ms));
 }
 function bildir(metin,tur){
  const e=$('bildirim');e.textContent=metin;e.className=tur;clearTimeout(bildirimZamani);
@@ -313,14 +322,16 @@ function ilerleme(d){
  adimlar(0,"");
 }
 function gecmiseEkle(d){
- // Aynı nesnenin kararı bir kez yazılır; karar değişir ya da kutu boşalıp yeni nesne gelirse yeni kayıt.
- const anahtar=d.karar?d.karar+"|"+(d.kesin_sinif||""):null;
- if(anahtar&&anahtar!==sonKayit){
-  gecmis.unshift({saat:new Date().toLocaleTimeString("tr-TR",{hour12:false}),
-   sinif:d.kesin_sinif||d.anlik_sinif||"-",karar:d.karar,guven:d.guven});
-  if(gecmis.length>GECMIS_EN_FAZLA)gecmis.pop();
-  gecmisiCiz();}
- sonKayit=anahtar;
+ // Her nesneye tek kayıt: kıpırdama, oy titremesi ya da kamera aksaması yeni kayıt açmaz;
+ // aynı nesnenin kararı değişirse kaydı güncellenir. Liste silinse de son kayıt hatırlanır.
+ const islem=gecmisIslemi(sonKayit,d);
+ if(!islem)return;
+ const bilgi={oturum:d.oturum,nesne_no:d.nesne_no,sinif:d.kesin_sinif||d.anlik_sinif||"-",karar:d.karar,guven:d.guven};
+ if(islem==="guncelle")Object.assign(sonKayit,bilgi);
+ else{sonKayit={saat:new Date().toLocaleTimeString("tr-TR",{hour12:false}),...bilgi};
+  gecmis.unshift(sonKayit);
+  if(gecmis.length>GECMIS_EN_FAZLA)gecmis.pop();}
+ gecmisiCiz();
 }
 function gecmisiCiz(){
  const kutu=$('gecmis');kutu.replaceChildren();
@@ -347,8 +358,10 @@ function kopyala(){
  else eski();
 }
 async function referansAl(){
- if(son&&(son.durum==="hareketli"||son.durum==="sabit")&&!confirm(
-  "Kutuda nesne var görünüyor. Referans BOŞ kutudan alınmalı; nesne varken alınırsa nesne zemin sayılır.\\nYine de alınsın mı?"))return;
+ if(son&&(son.durum==="hareketli"||son.durum==="sabit")){
+  // Sunumda onay penceresi açılmaz: tarayıcı pencere açınca tam ekrandan çıkar, kayıt bozulur.
+  if(document.body.classList.contains('sunum'))return bildir("✗ Kutuda nesne var; referans boş kutudan alınır","kotu");
+  if(!confirm("Kutuda nesne var görünüyor. Referans BOŞ kutudan alınmalı; nesne varken alınırsa nesne zemin sayılır.\\nYine de alınsın mı?"))return;}
  try{const r=await fetch('/referans',{method:'POST'});
   bildir(r.ok?"✓ Boş kutu referansı alındı":"✗ Referans alınamadı ("+r.status+")",r.ok?"iyi":"kotu");}
  catch(h){bildir("✗ Referans alınamadı: bağlantı yok","kotu");}
@@ -387,7 +400,7 @@ async function yenile(){
   yaz('sinif',d.karar&&d.kesin_sinif?d.kesin_sinif+" · güven "+yuzde(d.guven):
    (d.karar&&d.anlik_sinif?"en yakın sınıf: "+d.anlik_sinif:""));
   yaz('alt',d.alt_bilgi||"");
-  ilerleme(d);gecmiseEkle(d);cizgiEkle(d);
+  ilerleme(d);gecmiseEkle(d);cizgiCiz(d);
   olcekCiz(d.enerji,d.esik);guvenCiz(d.guven);
   yaz('durum',KUTU[d.durum]||"-");
   yaz('anlik',d.anlik_sinif?d.anlik_sinif+" → "+d.anlik_karar:"-");
@@ -612,7 +625,8 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
     saat = OynatmaSaati(dosya_fps(kap.get(cv2.CAP_PROP_FPS)), time.perf_counter()) if dosya else None
     kare_hizi = KareHizi()  # son 30 karenin zaman damgasından; yetişme anlarında şişmez
     son_jpeg, dosya_bitti, cikis = None, False, 0
-    ilk_isinma = a.isinma_kare if a.isinma_kare is not None else (0 if dosya else 30)
+    varsayilan_isinma = 0 if dosya else 30  # video dosyasında pozlama oturmuş gelir
+    ilk_isinma = a.isinma_kare if a.isinma_kare is not None else varsayilan_isinma
     isinma = ilk_isinma
     kare_sayisi, sarma_sonrasi = 0, 0  # toplam / dosyanın başından (ya da son başa sarıştan) beri
     baslangic, isleme_bitti = time.perf_counter(), None
@@ -624,7 +638,7 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
         ist = ck.istatistik
         return {"durum": ad, "karar": None, "fps": None, "saglayici": saglayici, "esik": ayar["esik"],
                 "zaman": time.time(), "ort_cikarim_ms": ist.ortalama(), "p95_cikarim_ms": ist.p95(),
-                "cikarim_sayisi": ist.sayi}
+                "cikarim_sayisi": ist.sayi, "nesne_no": ck.nesne_no, "son_cikarim_ms": ck.son_sureler()}
 
     try:
         while durdur is None or not durdur.is_set():
@@ -665,7 +679,7 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
             if isinma > 0:
                 # Kamera pozlama/beyaz dengesini ayarlarken: kapıya verilmez, referans olmaz.
                 isinma -= 1
-                durum = {"durum": "hazirlaniyor", "karar": None}
+                durum = ara_durum("hazirlaniyor")
             else:
                 kucuk = cv2.resize(kare, (160, 120))  # renkli: gri, zeminle aynı parlaklıktaki nesneyi kaçırır
                 if referans_istegi.is_set():
@@ -699,10 +713,11 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
     except KeyboardInterrupt:
         pass
     finally:
+        # Ctrl+C yolunda isleme_bitti yok: bitiş, sunucu kapanış beklemesinden (~0,5 sn) önce alınır.
+        bitis = isleme_bitti if isleme_bitti is not None else time.perf_counter()
         yayin.kapat()
         sunucu.shutdown()
         kap.release()
-        bitis = isleme_bitti if isleme_bitti is not None else time.perf_counter()
         ist, gecen = ck.istatistik, bitis - baslangic
         print(f"Özet: kare={kare_sayisi} cikarim={ist.sayi} ort_ms={_bir_ondalik(ist.ortalama())} "
               f"p95_ms={_bir_ondalik(ist.p95())} ort_fps={_bir_ondalik(kare_sayisi / gecen if gecen > 0 else None)} "
