@@ -37,8 +37,9 @@ bir web sayfasında gösterir. Kod: `src/canli.py` (kamera ve web), `src/canli_m
 Proje taslağının istediği iki şey: kamera önünde nesne yokken çıkarım yapılmaz; son karelerin
 oylamasıyla karar titremez.
 
-1. **Nesne var mı:** Kare 160×120'ye küçültülür (renkli kalır) ve boş ışık kutusunun referans
-   karesiyle karşılaştırılır. Herhangi bir renk kanalındaki farkı `--piksel-esigi`'ni (25) aşan
+1. **Nesne var mı:** Kare 160×120'ye küçültülür (renkli kalır; blok ortalamasıyla, `INTER_AREA`:
+   karanlıkta kamera kazancının gürültüsü `INTER_LINEAR`'a göre ~2 kat bastırılır) ve boş ışık
+   kutusunun referans karesiyle karşılaştırılır. Herhangi bir renk kanalındaki farkı `--piksel-esigi`'ni (25) aşan
    piksellerin oranı `--nesne-orani`'nı (%2) aşarsa nesne var sayılır. Ortalama fark yerine oran
    kullanılır: küçük bir teneke de algılanır, kamera gürültüsü nesne sayılmaz. Kare griye
    çevrilmez: zeminle aynı parlaklıktaki renkli bir nesne (ör. koyu zeminde kahverengi cam)
@@ -54,8 +55,16 @@ oylamasıyla karar titremez.
 5. **Nesne kutusu (G-32):** Model tüm kareyi değil, nesnenin bölgesini görür. Kapı, boş kutuya
    göre değişen piksellerden nesnenin kutusunu çıkarır (her eksende en dıştaki %0,5'lik gürültü
    atılır, her yana kutu boyunun %10'u pay eklenir), tam çözünürlüklü kareden bu bölge kesilip
-   modele verilir. Kutu yayında turuncu çerçeveyle çizilir; jüri modelin neye baktığını görür.
+   modele verilir. Kutu, 3×3 artı biçimli aşındırılmış maskeden çıkarılır (yenen 1 piksel geri
+   eklenir): karanlıkta tek tük gürültü pikselleri kutuyu tüm kareye yaymaz. İnce nesne (ör. 5
+   piksel genişliğinde pipet) kaybolmaz; aşındırma her şeyi silerse ham maske kullanılır. Kutu yayında turuncu çerçeveyle çizilir; jüri modelin neye baktığını görür.
    `--tam-kare` eski davranışa (tüm kare) döner; yalnızca karşılaştırma içindir.
+   **Kutu alanı sınırı:** Kutu (payıyla) karenin `--kutu-alan-siniri`'ndan (%80) büyükse model
+   çağrılmaz, durum `buyuk_degisim` olur ve sayfa "kadrajda büyük değişim" yazar. Böyle bir
+   değişim nesne değildir: kadrajda kişi, ışık değişimi ya da gürültüdür. Sentetik denemede
+   model nesnesiz insan kırpımlarının büyük çoğunluğunda emin bir "mavi kutuya" dedi; enerji eşiği
+   bunu yakalamıyor. Işık kutusu videolarında gerçek nesne kutuları karenin %12-17'si. Işık
+   kutusunda çok büyük bir nesne engellenirse sınır artırılır (`1` = kapalı).
 6. **Alt bilgi (#37, MET önerisi):** Büyük 3'lü karar değişmez (`src/karar.py`). Altında kısa bir
    yönlendirme yazar: `DOA yoksa: sarı kutu (plastik)`, yeşil kutu (cam), açık gri kutu (metal),
    `Kâğıt / karton geri dönüşümü`. Sınıf, kararın çoğunluk sınıfından gelir; anlık tahminle
@@ -63,7 +72,7 @@ oylamasıyla karar titremez.
    ikincil kontrole bırakın. Pil ya da elektronikse özel toplama noktasına.* "Emin değilim" sınıf
    içi nesnelerde de çıktığı için (test setinde %31) uyarı nesneyi "sınıf dışı" diye adlandırmaz.
 
-`durum` alanının değerleri: `bos`, `hareketli`, `sabit`; açılışta `hazirlaniyor` (ısınma),
+`durum` alanının değerleri: `bos`, `hareketli`, `sabit`, `buyuk_degisim`; açılışta `hazirlaniyor` (ısınma),
 kamera aksarken `yeniden_baglaniyor`, video dosyası bitince `bitti`.
 
 Eski iskeletteki hata: çıkarım yalnızca hareket *varken* yapılıyordu; sabit duran nesneye karar
@@ -115,9 +124,13 @@ otomatik kırpma ve gecikme (~6,7 ms) akıcı çalıştı (#37). Sınıf bazınd
 denemede tutulmadı.
 
 Gözlem: Işık kutusu olmadan, kişi kadrajdayken nesne gösterilince boş referansta kişi olmadığı
-için turuncu çerçeve nesneyle birlikte kolu ve gövdeyi de sardı; model yine doğru karar verdi.
-Işık kutusunda (sabit, boş zemin) çerçeve yalnızca nesneyi sarar. Videoda ve denemede nesne
-kutuya bırakılıp el çekilmelidir.
+için turuncu çerçeve nesneyle birlikte kolu ve gövdeyi de sardı. O denemede model doğru karar
+verdi, ama bu sağlamlık kanıtı değildir: sentetik ölçümde kişi referans karesindeyken bile 1-2
+piksel kıpırdaması çerçeveyi gövdeye yaydı (nesneyle örtüşme 0,13) ve model nesnesiz insan
+kırpımlarına çoğunlukla emin bir "mavi kutuya" dedi. Kareyi kaplayan değişim artık modele
+verilmez (kutu alanı sınırı), ama çerçevenin kişiyi sarmasını tam çözen şey düzenektir: kamera
+kişiyi görmemeli (aşağıdaki "PC'de deneme"). Işık kutusunda (sabit, boş zemin) çerçeve yalnızca
+nesneyi sarar. Videoda ve denemede nesne kutuya bırakılıp el çekilmelidir.
 
 Cam, metal ve sınıf dışı nesnenin ışık kutusunda kendi kameramızla denemesi demo nesneleri
 ayrılınca (G-28) yapılacak; sonuçlar bu tabloya eklenecek.
@@ -136,15 +149,55 @@ demoda da cam şişe sıklıkla "pet → DOA'ya uygun" çıkar; bu modelin sın�
 5. Işık değişirse "Boş kutuyu referans al"; nesne yokken çerçeve çıkıyorsa `--nesne-orani`
    artırılır, küçük nesne algılanmıyorsa azaltılır.
 
+### PC'de deneme (macOS ve Windows)
+
+Dizüstünün önden bakan kamerası O1 düzenini (yukarıdan bakan kamera, boş zemin) temsil etmez.
+Kapı, boş sahneye göre değişen her şeyi nesne sayar; kadrajdaki kişi de buna dahildir.
+
+1. Kamera **kişiyi görmemeli**: harici USB kamerayı masaya aşağı baktırın ya da dizüstünü eğin;
+   zeminde düz bir karton olsun. Nesneyi kameraya çok yakın tutmayın.
+2. Sabit bir lamba kullanın (pencere/tavan ışığı değişmesin). Uygulamayı sahne boşken başlatın;
+   ışık değişirse ya da biri kadraja girip çıkarsa sahne boşken `R` ile referans alın.
+3. Nesneyi bırakın, eli çekin. "kadrajda büyük değişim" yazıyorsa kişi ya da ışık değişmiştir.
+4. Sahne çok karanlıksa (kamera kazancı yükselir, görüntü karıncalanır) ışığı artırın: çok
+   gürültüde kapı "nesne oynuyor"da kalabilir.
+
+- **macOS:** Denetim Merkezi → Video Efektleri'nde Portre, Center Stage ve Stüdyo Işığı kapalı
+  olsun (Portre kişi dışındaki yeri, yani nesneyi bulanıklaştırır; Center Stage kadrajı kişiye
+  göre kaydırır; doğrulanmadı). Kamera izni: Sistem Ayarları → Gizlilik ve Güvenlik → Kamera →
+  Terminal. OpenCV macOS'ta pozlamayı kilitleyemez.
+- **Windows:** `py src\canli.py --kamera 0` (ya da `python`), tarayıcıda `http://localhost:8080`.
+  Ayarlar → Gizlilik ve güvenlik → Kamera'da masaüstü uygulamalarının erişimi açık olmalı.
+  Windows Studio Effects (arka plan bulanıklığı, otomatik çerçeveleme, göz teması) Ayarlar →
+  Bluetooth ve cihazlar → Kameralar'da kapalı olsun. Kamera çoğunlukla aynı anda tek uygulamaya
+  açılır: Teams, Zoom ve Kamera uygulaması kapalı olmalı. Güvenlik duvarı sorarsa yalnızca özel
+  ağa izin verin ya da `--host 127.0.0.1` kullanın. Çıktı dosyaya yönlendirilirse Türkçe harfler
+  `?` olabilir; demo çökmez. Windows'ta henüz çalıştırılmadı, kod düzeyinde denetlendi.
+- PC'de OpenCV yalnızca sanal ortamda kurulur: `pip install opencv-python` (O1'de değil; O1
+  kurulumu aşağıda).
+
 ## Sahada ayarlanacaklar
 
 - Uygulama **boş kutuyla** başlatılır. Kamera açılışta pozlamayı ayarlarken geçen ısınma
   karelerinden (`--isinma-kare`, kamerada 30, video dosyasında 0) sonraki ilk kare referans
   olur. Işık değişirse sayfadaki "Boş kutuyu referans al" düğmesine basılır.
-- Kameranın otomatik pozlaması/beyaz dengesi kapatılmalı; açıksa nesne konunca tüm kare
-  değişir ve kutu boşalınca referansa dönmeyebilir. USB kamerada kontrol adları sürücüye göre
-  değişir: `v4l2-ctl -d /dev/video2 --list-ctrls` ile bulunur, `--set-ctrl` ile kilitlenir
-  (ör. `auto_exposure`, `white_balance_automatic`; adlar kartta doğrulanacak).
+- Kameranın otomatik pozlaması/beyaz dengesi kilitlenmelidir; açıksa büyük ya da parlak nesne
+  konunca tüm kare değişir ve kutu boşalınca referansa dönmeyebilir (kod kamerayı ayarlamaz;
+  tüm kare değişirse sayfa "kadrajda büyük değişim" der). O1'de, uygulamayı açmadan, ışık kutusu
+  aydınlıkken (komutlar O1'de denenmedi; adlar UVC sürücü kaynağından):
+  1. `uname -r` ile çekirdek sürümü, `v4l2-ctl -d /dev/video2 --list-ctrls-menus` ile denetim
+     adları ve menü değerleri görülür.
+  2. Çekirdek 5.18 ve sonrası, sırayla: `--set-ctrl=power_line_frequency=1` (50 Hz),
+     `--set-ctrl=auto_exposure=1` (elle), `--set-ctrl=exposure_time_absolute=200` (100 µs
+     birimi; 20 ms, 50 Hz'de 10 ms'nin katı; 30 FPS için en çok ~333),
+     `--set-ctrl=white_balance_automatic=0`, `--set-ctrl=white_balance_temperature=4600`,
+     görüntü karanlıksa `--set-ctrl=gain=N`.
+  3. Çekirdek 5.15 ve öncesi: `exposure_auto=1`, `exposure_absolute=200`,
+     `white_balance_temperature_auto=0`.
+  4. Doğrulama: `v4l2-ctl -d /dev/video2 --get-ctrl=auto_exposure,exposure_time_absolute,white_balance_automatic`.
+     Kamera USB'den düşüp yeniden takılırsa ayar sıfırlanır; komutlar yeniden verilir.
+  5. GStreamer ile aynı ayar `v4l2src device=/dev/video2 extra-controls="c,auto_exposure=1,exposure_time_absolute=200"`
+     biçiminde verilebilir; hata sessizdir, `--get-ctrl` ile geri okunur (kartta doğrulanmadı).
 - Eşikler ışık kutusunda denenip gerekirse komut satırından değiştirilir. Gösterilen değerler
   varsayılanlardır. Hatalı değer (ör. `--pencere 0`) açık bir mesajla reddedilir.
 - MIPI CSI kamera için `--kamera` seçeneğine GStreamer boru hattı verilir
