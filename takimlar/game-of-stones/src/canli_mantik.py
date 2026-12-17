@@ -95,6 +95,24 @@ class KareKapisi:
                              & maske[1:-1, :-2] & maske[1:-1, 2:])
         return sonuc
 
+    @staticmethod
+    def _geri_cat(cekirdek: np.ndarray, maske: np.ndarray) -> np.ndarray:
+        """Morfolojik geri çatma: çekirdeğe 8-komşulukla bağlı ham maske pikselleri geri gelir.
+        Kalın parçası aşındırmadan sağ çıkan nesnenin ince kısımları (saydam şişenin 1 piksellik
+        kenarları, pipet) kutuda kalır; nesneye değmeyen gürültü pikselleri dışarıda kalır."""
+        sonuc = cekirdek
+        while True:
+            genis = sonuc.copy()
+            genis[1:] |= sonuc[:-1]
+            genis[:-1] |= sonuc[1:]
+            yatay = genis.copy()
+            genis[:, 1:] |= yatay[:, :-1]
+            genis[:, :-1] |= yatay[:, 1:]
+            genis &= maske
+            if np.array_equal(genis, sonuc):
+                return sonuc
+            sonuc = genis
+
     def nesne_kutusu(self, pay: float = 0.1, kirpma_yuzdesi: float = 0.5):
         """Son karede referansa göre değişen piksellerin kutusu: (x0, y0, x1, y1), 0-1 aralığında.
 
@@ -102,31 +120,37 @@ class KareKapisi:
         parlayan gürültü pikseli kutuyu büyütmesin), sonra her yana kutu boyunun `pay` katı eklenir.
         Kutu boşsa ya da referans yoksa None döner.
         """
+        sonuc = self.kutu_ve_alan(pay, kirpma_yuzdesi)
+        return None if sonuc is None else sonuc[0]
+
+    def kutu_ve_alan(self, pay: float = 0.1, kirpma_yuzdesi: float = 0.5):
+        """(nesne_kutusu, paysız kutunun karedeki alan oranı) ya da None. Alan, kutu alanı sınırı içindir:
+        pay her eksende kutuyu %20 büyütür (alanı x1,44), sınır payla ölçülürse büyük nesne engellenir."""
         if self.referans is None or self.onceki is None:
             return None
         maske = self.degisim_maskesi(self.onceki, self.referans)
         if maske.mean() <= self.nesne_orani:
             return None
-        # Kutu aşındırılmış maskeden çıkarılır: karanlıkta kamera kazancının tek tük gürültü pikselleri
-        # kutuyu tüm kareye yaymasın. Aşındırmanın yediği 1 piksel kutuya geri eklenir; aşındırma her
-        # şeyi silerse (çok ince nesne) ham maske kullanılır. Nesne var/yok kararı ham maskeden kalır.
-        asinmis = self._asindir(maske)
-        geri = 1.0 if asinmis.any() else 0.0
-        if geri:
-            maske = asinmis
+        # Kutu, aşındırmadan sağ çıkan çekirdekten geri çatılan maskeden çıkarılır: karanlıkta kamera
+        # kazancının tek tük gürültü pikselleri kutuyu tüm kareye yaymaz. Aşındırma her şeyi silerse
+        # (yalnız gürültü ya da çok ince nesne) ham maske kullanılır. Nesne var/yok kararı ham maskeden.
+        cekirdek = self._asindir(maske)
+        if cekirdek.any():
+            maske = self._geri_cat(cekirdek, maske)
         ys, xs = np.nonzero(maske)
         h, w = maske.shape
-        sonuc = []
+        sonuc, alan = [], 1.0
         for koord, boy in ((xs, w), (ys, h)):
             # np.percentile(method=...) numpy>=1.22 ister; kartın numpy'si eski olabilir.
             sirali = np.sort(koord)
             son = len(sirali) - 1
-            alt = float(sirali[math.floor(son * kirpma_yuzdesi / 100)]) - geri
-            ust = float(sirali[math.ceil(son * (100 - kirpma_yuzdesi) / 100)]) + 1.0 + geri
+            alt = float(sirali[math.floor(son * kirpma_yuzdesi / 100)])
+            ust = float(sirali[math.ceil(son * (100 - kirpma_yuzdesi) / 100)]) + 1.0
+            alan *= (ust - alt) / boy
             ek = (ust - alt) * pay
             sonuc.append((max(0.0, (alt - ek) / boy), min(1.0, (ust + ek) / boy)))
         (x0, x1), (y0, y1) = sonuc
-        return (x0, y0, x1, y1)
+        return (x0, y0, x1, y1), alan
 
     def referans_al(self, kare: np.ndarray) -> None:
         self.referans = np.asarray(kare, dtype=np.float32).copy()
@@ -315,9 +339,9 @@ class CanliKarar:
     """Kapı + model + oylama. `isle` her kare için ekranda gösterilecek durumu döndürür."""
 
     def __init__(self, siniflar: list[str], ayar: dict, kapi: KareKapisi, oylama: Oylama,
-                 kutu_alan_siniri: float = 0.8):
+                 kutu_alan_siniri: float = 0.85):
         self.siniflar = siniflar
-        # Nesne kutusu (payıyla) karenin bu oranından büyükse modele verilmez (1 = denetim kapalı).
+        # Nesne kutusu (paysız) karenin bu oranından büyükse modele verilmez (1 = denetim kapalı).
         self.kutu_alan_siniri = kutu_alan_siniri
         self.T = float(ayar["T"])
         self.esik = ayar["esik"]
@@ -361,11 +385,12 @@ class CanliKarar:
             self._oylamayi_sifirla()
             return durum
 
-        kutu = self.kapi.nesne_kutusu()
+        kutu, alan = self.kapi.kutu_ve_alan() or (None, 0.0)
         durum["kutu"] = kutu
-        if kutu is not None and (kutu[2] - kutu[0]) * (kutu[3] - kutu[1]) > self.kutu_alan_siniri:
-            # Kareyi kaplayan değişim nesne değildir. Model insanı reddedemiyor (sentetik denemede
-            # nesnesiz insan kırpımlarının çoğunda emin bir "mavi kutuya" dedi); bu yüzden çağrılmaz.
+        if alan > self.kutu_alan_siniri:
+            # Kareyi kaplayan değişim nesne değildir: ışık değişimi, gürültü, kameraya çok yakın kişi.
+            # Model insanı reddedemiyor (sentetik denemede nesnesiz insan kırpımlarının çoğunda emin bir
+            # "mavi kutuya" dedi); bu yüzden çağrılmaz.
             self._oylamayi_sifirla()
             durum.update(durum=BUYUK_DEGISIM, alt_bilgi=BUYUK_DEGISIM_UYARISI)
             return durum

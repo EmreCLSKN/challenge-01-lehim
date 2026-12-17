@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import json
 import secrets
+import socket
 import sys
 import threading
 import time
@@ -358,10 +359,13 @@ function kopyala(){
  else eski();
 }
 async function referansAl(){
- if(son&&(son.durum==="hareketli"||son.durum==="sabit")){
-  // Sunumda onay penceresi açılmaz: tarayıcı pencere açınca tam ekrandan çıkar, kayıt bozulur.
-  if(document.body.classList.contains('sunum'))return bildir("✗ Kutuda nesne var; referans boş kutudan alınır","kotu");
+ // Sunumda onay penceresi açılmaz: tarayıcı pencere açınca tam ekrandan çıkar, kayıt bozulur.
+ const sunumda=document.body.classList.contains('sunum'),durum=son&&son.durum;
+ if(durum==="hareketli"||durum==="sabit"){
+  if(sunumda)return bildir("✗ Kutuda nesne var; referans boş kutudan alınır","kotu");
   if(!confirm("Kutuda nesne var görünüyor. Referans BOŞ kutudan alınmalı; nesne varken alınırsa nesne zemin sayılır.\\nYine de alınsın mı?"))return;}
+ // Büyük değişim ışıktan da olabilir, kişiden de; ışık değiştiyse tek çare referanstır. Sunumda sorulmadan alınır.
+ else if(durum==="buyuk_degisim"&&!sunumda&&!confirm("Kadrajda büyük değişim var. Sahnede kişi, el ya da nesne yoksa (ışık değiştiyse) referans alınmalı.\\nSahne boş mu, alınsın mı?"))return;
  try{const r=await fetch('/referans',{method:'POST'});
   bildir(r.ok?"✓ Boş kutu referansı alındı":"✗ Referans alınamadı ("+r.status+")",r.ok?"iyi":"kotu");}
  catch(h){bildir("✗ Referans alınamadı: bağlantı yok","kotu");}
@@ -419,6 +423,21 @@ setInterval(yenile,250);yenile();
 SAYFA = SAYFA.replace("__SATIRLAR__", json.dumps(list(SATIR_KIMLIKLERI)))
 
 
+def _windows() -> bool:
+    return sys.platform == "win32"
+
+
+class _Sunucu(ThreadingHTTPServer):
+    def server_bind(self):
+        # Windows'ta SO_REUSEADDR, ikinci bir canli.py'nin dolu porta sessizce bağlanmasına izin verir
+        # ("port dolu" yerine yanıltıcı "kamera açılamadı" görülür). Orada kapatılır, port tek sahiplidir.
+        if _windows():
+            self.allow_reuse_address = False
+            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def sunucu_olustur(host: str, port: int, yayin: Yayin, referans_iste: Callable[[], None]) -> ThreadingHTTPServer:
     """Web ekranını sunan HTTP sunucusunu kurar (başlatmaz: serve_forever çağrılmalı)."""
 
@@ -427,12 +446,15 @@ def sunucu_olustur(host: str, port: int, yayin: Yayin, referans_iste: Callable[[
             pass
 
         def _gonder(self, kod: int, tur: str, govde: bytes) -> None:
-            self.send_response(kod)
-            self.send_header("Content-Type", tur)
-            self.send_header("Content-Length", str(len(govde)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(govde)
+            try:
+                self.send_response(kod)
+                self.send_header("Content-Type", tur)
+                self.send_header("Content-Length", str(len(govde)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(govde)
+            except ConnectionError:
+                pass  # sayfa yenilendi ya da kapandı; /durum isteği yarıda kaldı
 
         def do_GET(self):
             yol = self.path.split("?", 1)[0]
@@ -468,10 +490,10 @@ def sunucu_olustur(host: str, port: int, yayin: Yayin, referans_iste: Callable[[
                     self.wfile.write(b"--" + SINIR + b"\r\nContent-Type: image/jpeg\r\n"
                                      + f"Content-Length: {len(jpeg)}\r\n\r\n".encode() + jpeg + b"\r\n")
                     self.wfile.flush()
-            except (BrokenPipeError, ConnectionResetError):
-                pass  # tarayıcı sekmeyi kapattı
+            except ConnectionError:
+                pass  # tarayıcı sekmeyi kapattı (Windows'ta ConnectionAbortedError gelir)
 
-    sunucu = ThreadingHTTPServer((host, port), Isleyici)
+    sunucu = _Sunucu((host, port), Isleyici)
     sunucu.daemon_threads = True
     return sunucu
 
@@ -543,9 +565,9 @@ def argumanlar(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--dongu", action="store_true", help="video dosyası bitince başa sar (deneme için)")
     ap.add_argument("--bitince-cik", action="store_true",
                     help="video dosyası bitince çık (varsayılan: son kareyle yayında kal, Ctrl+C ile çık)")
-    ap.add_argument("--kutu-alan-siniri", type=float, default=0.8,
-                    help="nesne kutusu karenin bu oranından büyükse modele verilmez: kadrajda kişi, ışık "
-                         "değişimi ya da gürültü (1 = kapalı)")
+    ap.add_argument("--kutu-alan-siniri", type=float, default=0.85,
+                    help="nesne kutusu (paysız) karenin bu oranından büyükse modele verilmez: ışık değişimi, "
+                         "gürültü ya da kameraya çok yakın kişi (1 = kapalı)")
     ap.add_argument("--tam-kare", action="store_true",
                     help="modele nesne kutusu yerine tüm kareyi ver (karşılaştırma için; doğruluk düşer)")
     a = ap.parse_args(argv)

@@ -369,6 +369,28 @@ class AnaDonguTesti(unittest.TestCase):
         self.assertEqual(kod, 0)
         self.assertEqual({d["durum"] for d in self.durumlar}, {"bos"})
 
+    def test_kutu_alan_siniri_komut_satirindan_gecer(self):
+        # İlk kare referans; sonra tüm kare aydınlanır (ışık değişimi): varsayılanda modele gitmez.
+        def kare(sira):
+            return np.full((120, 160, 3), 90 if sira == 0 else 200, dtype=np.uint8)
+
+        for ek, beklenen in (((), "buyuk_degisim"), (("--kutu-alan-siniri", "1"), "sabit")):
+            with self.subTest(ek=ek):
+                kod, _ = self.kayitla([SahteKamera(12, kare_uret=kare)], "--kamera", "video.mp4",
+                                      "--port", "0", "--bitince-cik", *ek)
+                self.assertEqual(kod, 0)
+                self.assertIn(beklenen, {d["durum"] for d in self.durumlar})
+
+    def test_windows_konsolunda_turkce_cikti_demoyu_durdurmaz(self):
+        # Windows'ta çıktı dosyaya yönlendirilince akış cp1252 olur; "çık" yazarken çöküyordu.
+        import canli
+
+        akis = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+        with mock.patch("cv2.VideoCapture", return_value=SahteKamera(3)), \
+                redirect_stdout(akis), redirect_stderr(io.StringIO()):
+            kod = canli.main(["--host", "127.0.0.1", "--kamera", "video.mp4", "--port", "0", "--bitince-cik"])
+        self.assertEqual(kod, 0)
+
     def test_video_kare_hizi_dosya_fps_ini_asmaz(self):
         # R11: ilk aralık döngüden önceki ana göre ölçülünce FPS ilk saniyelerde yüzlerce çıkıyordu.
         kod, _ = self.kayitla([SahteKamera(30, fps=30.0)], "--kamera", "video.mp4", "--port", "0",

@@ -472,6 +472,34 @@ class GurultuluKutuTesti(unittest.TestCase):
         self.assertLessEqual(x0, 78 / 160)
         self.assertGreaterEqual(x1, 83 / 160)
 
+    def test_asindirmanin_sildigi_ince_nesnede_ham_maske(self):
+        kare = BOS.copy()
+        for x in (40, 78, 118):
+            kare[10:110, x:x + 2] = 200.0  # 2 piksellik çubuklar: aşındırma hepsini siler
+        x0, _, x1, _ = self.kutu(kare)
+        self.assertLessEqual(x0, 40 / 160)
+        self.assertGreaterEqual(x1, 120 / 160)
+
+    def test_saydam_sisenin_ince_kenarlari_kutuda_kalir(self):
+        # Saydam PET: gövdenin yalnız 1 piksellik kenar çizgileri değişir, ortada kalın bir etiket var.
+        # Aşındırma kenarları siler; kutu yalnız etiketi sarmamalı, kalın parçaya bağlı kenarlar geri gelmeli.
+        kare = BOS.copy()
+        kare[20:101, 25] = kare[20:101, 135] = 200.0   # yan kenarlar
+        kare[20, 25:136] = kare[100, 25:136] = 200.0   # alt ve üst kenar
+        kare[50:71, 25:136] = 200.0                     # etiket
+        x0, y0, x1, y1 = self.kutu(kare)
+        self.assertLessEqual(y0, 20 / 120)
+        self.assertGreaterEqual(y1, 101 / 120)
+        self.assertLessEqual(x0, 25 / 160)
+        self.assertGreaterEqual(x1, 136 / 160)
+
+    def test_gurultuden_baska_bir_sey_yoksa_kutu_tum_kare(self):
+        # Karanlık, boş kutu, dağınık gürültü: aşındırma hepsini siler, ham maskeyle kutu kareyi kaplar.
+        kare = BOS.copy()
+        kare[np.random.default_rng(1).random(BOS.shape) < 0.05] = 120.0
+        x0, y0, x1, y1 = self.kutu(kare)
+        self.assertGreater((x1 - x0) * (y1 - y0), 0.9)
+
 
 class KutuAlaniSiniriTesti(unittest.TestCase):
     """Kareyi kaplayan değişim (kadrajda kişi, ışık değişimi, gürültü) modele verilmez:
@@ -492,6 +520,16 @@ class KutuAlaniSiniriTesti(unittest.TestCase):
             durum = ck.isle(nesneli(), model)
         self.assertEqual(durum["karar"], "DOA'ya uygun")
 
+    def test_kadrajin_yuzde_altmisini_kaplayan_nesne_modele_gider(self):
+        # Işık kutusu belgesi: nesne kadrajın ~%40-75'ini kaplamalı. Pay alanı büyütüyordu (x1,44).
+        kare = BOS.copy()
+        kare[14:107, 18:143] = 200.0  # 125x93 piksel: karenin ~%60'ı
+        ck, model = yeni_karar(sabit_kare=1), SayanModel(logit("pet"))
+        for _ in range(4):
+            durum = ck.isle(kare, model)
+        self.assertEqual(durum["durum"], "sabit")
+        self.assertGreater(model.cagri, 0)
+
     def test_sinir_1_denetimi_kapatir(self):
         ck, model = yeni_karar(sabit_kare=1, kutu_alan_siniri=1.0), SayanModel(logit("pet"))
         for _ in range(4):
@@ -499,11 +537,18 @@ class KutuAlaniSiniriTesti(unittest.TestCase):
         self.assertGreater(model.cagri, 0)
 
     def test_buyuk_degisimden_sonra_oylama_sifirdan_baslar(self):
+        # Işık yavaşça artar: kareden kareye fark küçük (kapı "sabit" kalır), referansa göre tüm kare değişir.
         ck, model = yeni_karar(sabit_kare=1), SayanModel(logit("pet"))
         for _ in range(3):
             ck.isle(nesneli(), model)
-        ck.isle(np.full_like(BOS, 120.0), model)
+        self.assertGreater(len(ck.oylama.oylar), 0)
+        for adim in range(1, 20):
+            durum = ck.isle(nesneli() + 2.0 * adim, model)
+            if durum["durum"] == BUYUK_DEGISIM:
+                break
+        self.assertEqual(durum["durum"], BUYUK_DEGISIM)
         self.assertEqual(len(ck.oylama.oylar), 0)
+        self.assertIsNone(ck.kesin)
 
 
 class KareHiziTesti(unittest.TestCase):

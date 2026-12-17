@@ -28,7 +28,7 @@ bir web sayfasında gösterir. Kod: `src/canli.py` (kamera ve web), `src/canli_m
 | Güven çubuğu, çıkarım çizgisi | En yüksek sınıf olasılığı; son 30 çıkarımın süresi (sunucu gönderir, yoklama aralığındaki tepeler de görünür), altında son 100 çıkarımın ortalaması ve p95'i |
 | Karar adımları | nesne algılandı → sabitleniyor `2/3` → karar veriliyor `2/3 oy`. "Neden karar gelmedi?" sorusunu yanıtlar |
 | Sınıf satırı | Karar varsa sınıf ve güven ("pet · güven %88"); "emin değilim"de en yakın sınıf |
-| Referans (`R` ya da düğme) | Kutu boşken basılır; nesne varken basılırsa onay ister (sunum modunda onay penceresi tam ekranı kapatacağı için istek reddedilir). Sonuç 3 sn yazılır |
+| Referans (`R` ya da düğme) | Kutu boşken basılır; nesne varken basılırsa onay ister (sunum modunda onay penceresi tam ekranı kapatacağı için istek reddedilir). "Kadrajda büyük değişim"de de onay ister ("sahne boş mu?"); sunum modunda ise sormadan alır, çünkü ışık değiştiyse tek çare referanstır. Sonuç 3 sn yazılır |
 | Son kararlar (en çok 10) | Her nesneye tek kayıt (sunucunun `nesne_no`'su: kutu boşken nesne gelince artar); nesne kıpırdasa, oy titrese ya da kamera aksasa yeni kayıt açılmaz, aynı nesnenin kararı değişirse kaydı güncellenir. Karar rengiyle çipler: saat, sınıf, kısa karar (güven üzerine gelince). "Kopyala" sekmeyle ayrılmış (TSV) metin verir: saha tablosuna yapıştırılır. `http://<kart-ip>` güvenli bağlam olmadığı için eski kopyalama yöntemine düşer. Liste yalnızca tarayıcıdadır; sayfa yenilenince sıfırlanır |
 | Bağlantı noktası (sağ üst) | yeşil canlı · turuncu akış durdu · kırmızı bağlantı yok |
 
@@ -55,16 +55,23 @@ oylamasıyla karar titremez.
 5. **Nesne kutusu (G-32):** Model tüm kareyi değil, nesnenin bölgesini görür. Kapı, boş kutuya
    göre değişen piksellerden nesnenin kutusunu çıkarır (her eksende en dıştaki %0,5'lik gürültü
    atılır, her yana kutu boyunun %10'u pay eklenir), tam çözünürlüklü kareden bu bölge kesilip
-   modele verilir. Kutu, 3×3 artı biçimli aşındırılmış maskeden çıkarılır (yenen 1 piksel geri
-   eklenir): karanlıkta tek tük gürültü pikselleri kutuyu tüm kareye yaymaz. İnce nesne (ör. 5
-   piksel genişliğinde pipet) kaybolmaz; aşındırma her şeyi silerse ham maske kullanılır. Kutu yayında turuncu çerçeveyle çizilir; jüri modelin neye baktığını görür.
+   modele verilir. Karanlıkta tek tük gürültü pikselleri kutuyu tüm kareye yaymasın diye maske
+   3×3 artı biçimli aşındırılır; aşındırmadan sağ çıkan çekirdeğe bağlı (8 komşulu) değişen
+   pikseller geri çatılır ve kutu bunlardan çıkarılır. Nesneye değmeyen gürültü dışarıda kalır;
+   nesnenin kalın parçasına bağlı ince kısımlar (saydam şişenin 1 piksellik kenarları) kutuda
+   kalır. Aşındırma her şeyi silerse (yalnız gürültü ya da yalnız ince çubuklar) ham maske
+   kullanılır. Kalın parçaya değmeyen ince bir parça kutunun dışında kalabilir. Geri çatma PC'de
+   en çok ~1 ms sürer. Kutu yayında turuncu çerçeveyle çizilir; jüri modelin neye baktığını görür.
    `--tam-kare` eski davranışa (tüm kare) döner; yalnızca karşılaştırma içindir.
-   **Kutu alanı sınırı:** Kutu (payıyla) karenin `--kutu-alan-siniri`'ndan (%80) büyükse model
-   çağrılmaz, durum `buyuk_degisim` olur ve sayfa "kadrajda büyük değişim" yazar. Böyle bir
-   değişim nesne değildir: kadrajda kişi, ışık değişimi ya da gürültüdür. Sentetik denemede
-   model nesnesiz insan kırpımlarının büyük çoğunluğunda emin bir "mavi kutuya" dedi; enerji eşiği
-   bunu yakalamıyor. Işık kutusu videolarında gerçek nesne kutuları karenin %12-17'si. Işık
-   kutusunda çok büyük bir nesne engellenirse sınır artırılır (`1` = kapalı).
+   **Kutu alanı sınırı:** Paysız kutu karenin `--kutu-alan-siniri`'ndan (%85) büyükse model
+   çağrılmaz, durum `buyuk_degisim` olur ve sayfa "kadrajda büyük değişim" yazar. Kareyi
+   kaplayan değişim nesne değildir: ışık değişimi, gürültü ya da kameraya çok yakın kişidir.
+   Sentetik denemede model nesnesiz insan kırpımlarının büyük çoğunluğunda emin bir "mavi
+   kutuya" dedi; enerji eşiği bunu yakalamıyor. Işık kutusunda nesne kadrajın ~%40-75'ini
+   kaplar (`saha_ve_o1_kurulum.md`): sentetik ölçümde %40/60/75'lik nesne, çapraz yatan şişe
+   (0,79) ve büyük oval (0,84) modele gider, tüm karenin ışık değişimi (1,0) gitmez. Sınır
+   kişiyi ancak kareyi neredeyse kaplıyorsa yakalar; kişi sorununu çözen düzenektir (aşağıda
+   "PC'de deneme"). Çok büyük bir nesne engellenirse sınır artırılır (`1` = kapalı).
 6. **Alt bilgi (#37, MET önerisi):** Büyük 3'lü karar değişmez (`src/karar.py`). Altında kısa bir
    yönlendirme yazar: `DOA yoksa: sarı kutu (plastik)`, yeşil kutu (cam), açık gri kutu (metal),
    `Kâğıt / karton geri dönüşümü`. Sınıf, kararın çoğunluk sınıfından gelir; anlık tahminle
@@ -127,8 +134,8 @@ Gözlem: Işık kutusu olmadan, kişi kadrajdayken nesne gösterilince boş refe
 için turuncu çerçeve nesneyle birlikte kolu ve gövdeyi de sardı. O denemede model doğru karar
 verdi, ama bu sağlamlık kanıtı değildir: sentetik ölçümde kişi referans karesindeyken bile 1-2
 piksel kıpırdaması çerçeveyi gövdeye yaydı (nesneyle örtüşme 0,13) ve model nesnesiz insan
-kırpımlarına çoğunlukla emin bir "mavi kutuya" dedi. Kareyi kaplayan değişim artık modele
-verilmez (kutu alanı sınırı), ama çerçevenin kişiyi sarmasını tam çözen şey düzenektir: kamera
+kırpımlarına çoğunlukla emin bir "mavi kutuya" dedi. Kareyi neredeyse kaplayan değişim artık
+modele verilmez (kutu alanı sınırı), ama çerçevenin kişiyi sarmasını çözen şey düzenektir: kamera
 kişiyi görmemeli (aşağıdaki "PC'de deneme"). Işık kutusunda (sabit, boş zemin) çerçeve yalnızca
 nesneyi sarar. Videoda ve denemede nesne kutuya bırakılıp el çekilmelidir.
 
@@ -162,19 +169,24 @@ Kapı, boş sahneye göre değişen her şeyi nesne sayar; kadrajdaki kişi de b
 4. Sahne çok karanlıksa (kamera kazancı yükselir, görüntü karıncalanır) ışığı artırın: çok
    gürültüde kapı "nesne oynuyor"da kalabilir.
 
-- **macOS:** Denetim Merkezi → Video Efektleri'nde Portre, Center Stage ve Stüdyo Işığı kapalı
-  olsun (Portre kişi dışındaki yeri, yani nesneyi bulanıklaştırır; Center Stage kadrajı kişiye
-  göre kaydırır; doğrulanmadı). Kamera izni: Sistem Ayarları → Gizlilik ve Güvenlik → Kamera →
-  Terminal. OpenCV macOS'ta pozlamayı kilitleyemez.
+- **macOS:** `canli.py` kamerayı açınca menü çubuğunda beliren yeşil kamera simgesinden (Video
+  menüsü) Portre, Stüdyo Işığı ve Center Stage kapatılır (macOS 14 ve sonrası; macOS 13'te
+  Denetim Merkezi → Video Efektleri). Menü yalnız kamera kullanımdayken görünür, ayar o
+  uygulamaya (Terminal/Python) aittir. Portre nesneyi bulanıklaştırabilir, Center Stage kadrajı
+  kişiye göre kaydırır (tüm kare değişir). Kamera izni: Sistem Ayarları → Gizlilik ve Güvenlik
+  → Kamera → Terminal. OpenCV macOS'ta pozlamayı kilitleyemez.
 - **Windows:** `py src\canli.py --kamera 0` (ya da `python`), tarayıcıda `http://localhost:8080`.
   Ayarlar → Gizlilik ve güvenlik → Kamera'da masaüstü uygulamalarının erişimi açık olmalı.
   Windows Studio Effects (arka plan bulanıklığı, otomatik çerçeveleme, göz teması) Ayarlar →
   Bluetooth ve cihazlar → Kameralar'da kapalı olsun. Kamera çoğunlukla aynı anda tek uygulamaya
   açılır: Teams, Zoom ve Kamera uygulaması kapalı olmalı. Güvenlik duvarı sorarsa yalnızca özel
   ağa izin verin ya da `--host 127.0.0.1` kullanın. Çıktı dosyaya yönlendirilirse Türkçe harfler
-  `?` olabilir; demo çökmez. Windows'ta henüz çalıştırılmadı, kod düzeyinde denetlendi.
-- PC'de OpenCV yalnızca sanal ortamda kurulur: `pip install opencv-python` (O1'de değil; O1
-  kurulumu aşağıda).
+  `?` olabilir; demo çökmez. Önceki `canli.py` açık kalmışsa ikincisi "port dolu" der (Windows'ta
+  port paylaşımı kapatıldı). Windows'ta henüz çalıştırılmadı, kod düzeyinde denetlendi.
+- PC kurulumu, proje klasöründe sanal ortamla (O1'de değil; O1 kurulumu aşağıda):
+  `python -m venv .venv` (Windows'ta `py -m venv .venv`), etkinleştirme macOS'ta
+  `source .venv/bin/activate`, Windows'ta `.venv\Scripts\activate`; sonra
+  `pip install numpy pillow onnxruntime opencv-python`.
 
 ## Sahada ayarlanacaklar
 
@@ -185,14 +197,14 @@ Kapı, boş sahneye göre değişen her şeyi nesne sayar; kadrajdaki kişi de b
   konunca tüm kare değişir ve kutu boşalınca referansa dönmeyebilir (kod kamerayı ayarlamaz;
   tüm kare değişirse sayfa "kadrajda büyük değişim" der). O1'de, uygulamayı açmadan, ışık kutusu
   aydınlıkken (komutlar O1'de denenmedi; adlar UVC sürücü kaynağından):
-  1. `uname -r` ile çekirdek sürümü, `v4l2-ctl -d /dev/video2 --list-ctrls-menus` ile denetim
-     adları ve menü değerleri görülür.
-  2. Çekirdek 5.18 ve sonrası, sırayla: `--set-ctrl=power_line_frequency=1` (50 Hz),
+  1. `v4l2-ctl -d /dev/video2 --list-ctrls-menus` ile denetim adları ve menü değerleri görülür.
+     Adlar çekirdek sürümüne göre değişir: listede hangisi varsa o kullanılır.
+  2. Yeni adlar, sırayla: `--set-ctrl=power_line_frequency=1` (50 Hz),
      `--set-ctrl=auto_exposure=1` (elle), `--set-ctrl=exposure_time_absolute=200` (100 µs
      birimi; 20 ms, 50 Hz'de 10 ms'nin katı; 30 FPS için en çok ~333),
      `--set-ctrl=white_balance_automatic=0`, `--set-ctrl=white_balance_temperature=4600`,
      görüntü karanlıksa `--set-ctrl=gain=N`.
-  3. Çekirdek 5.15 ve öncesi: `exposure_auto=1`, `exposure_absolute=200`,
+  3. Eski çekirdeklerdeki adlar: `exposure_auto=1`, `exposure_absolute=200`,
      `white_balance_temperature_auto=0`.
   4. Doğrulama: `v4l2-ctl -d /dev/video2 --get-ctrl=auto_exposure,exposure_time_absolute,white_balance_automatic`.
      Kamera USB'den düşüp yeniden takılırsa ayar sıfırlanır; komutlar yeniden verilir.
