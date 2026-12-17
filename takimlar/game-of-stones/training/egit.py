@@ -51,6 +51,14 @@ class Ornek:
     nesne_id: str
 
 
+ALAN_DIK_DONDURME = "dik_dondurme_olasiligi"
+
+
+def _oran_dogrula(ad: str, deger: float) -> None:
+    if not 0.0 <= deger <= 1.0:
+        raise ValueError(f"{ad} [0, 1] aralığında olmalı: {deger}")
+
+
 @dataclass(frozen=True)
 class EgitimAyari:
     isima_epoch: int = 5
@@ -71,6 +79,13 @@ class EgitimAyari:
     ood_agirlik: float = 0.0
     ood_marj_ic: float = -4.0
     ood_marj_dis: float = -1.5
+
+    def __post_init__(self) -> None:
+        # PR #74 inceleme notu: negatif veya aralık dışı oranları eğitim başlamadan reddet.
+        _oran_dogrula("saha_orani", self.saha_orani)
+        _oran_dogrula(ALAN_DIK_DONDURME, self.dik_dondurme_olasiligi)
+        if self.ood_agirlik < 0.0:
+            raise ValueError(f"ood_agirlik negatif olamaz: {self.ood_agirlik}")
 
 
 @dataclass
@@ -191,8 +206,19 @@ def ornek_agirliklari_hesapla(ornekler: list[Ornek], saha_orani: float) -> list[
     ]
 
 
-def ood_ornekleri_topla(ood_dizinleri: list[Path], test_idler: set[str]) -> list[Ornek]:
-    """Outlier Exposure için ayrı OOD eğitim görsellerini toplar; kilitli test kimliğini engeller (K-18)."""
+def _ood_kimlik_denetle(nid: str, test_idler: set[str], val_idler: set[str] | None) -> None:
+    if nid in test_idler:
+        raise ValueError(f"K-18 sızıntı engeli: kilitli test nesnesi OOD dizininde: {nid}")
+    if val_idler and nid in val_idler:
+        raise ValueError(f"K-18 sızıntı engeli: doğrulama (val) nesnesi OOD dizininde: {nid}")
+
+
+def ood_ornekleri_topla(
+    ood_dizinleri: list[Path],
+    test_idler: set[str],
+    val_idler: set[str] | None = None,
+) -> list[Ornek]:
+    """Outlier Exposure için ayrı OOD eğitim görsellerini toplar; test/val kimliğini engeller (K-18)."""
     ornekler: list[Ornek] = []
     for dizin in ood_dizinleri:
         if not dizin.is_dir():
@@ -201,8 +227,7 @@ def ood_ornekleri_topla(ood_dizinleri: list[Path], test_idler: set[str]) -> list
             if not yol.is_file() or yol.suffix.lower() not in bolme.UZANTILAR:
                 continue
             nid = bolme.nesne_kimligi(yol)
-            if nid in test_idler:
-                raise ValueError(f"K-18 sızıntı engeli: kilitli test nesnesi OOD dizininde: {nid}")
+            _ood_kimlik_denetle(nid, test_idler, val_idler)
             ornekler.append(Ornek(yol=yol, etiket=-1, sinif="ood", kaynak=dizin.name, nesne_id=nid))
     if not ornekler:
         raise ValueError("Verilen OOD dizinlerinde uygun görüntü bulunamadı")
@@ -272,8 +297,7 @@ class _RastgeleDikAciDondur:
     """
 
     def __init__(self, olasilik: float):
-        if not 0.0 <= olasilik <= 1.0:
-            raise ValueError(f"dik_dondurme_olasiligi [0, 1] aralığında olmalı: {olasilik}")
+        _oran_dogrula(ALAN_DIK_DONDURME, olasilik)
         self.olasilik = float(olasilik)
 
     def __call__(self, img: Image.Image) -> Image.Image:
@@ -286,6 +310,8 @@ class _AtikVeriSeti:
     """Windows spawn ve Linux fork DataLoader'ları ile uyumlu hafif veri seti sarmalayıcısı."""
 
     def __init__(self, ornekler: list[Ornek], egitim_mi: bool, dik_dondurme_olasiligi: float = 0.0):
+        # PR #74 inceleme notu: doğrudan sınıf çağrısında da negatif olasılık kontrolü çalışsın.
+        _oran_dogrula(ALAN_DIK_DONDURME, dik_dondurme_olasiligi)
         self.ornekler = ornekler
         self.egitim_mi = egitim_mi
         self._pil_artirma = None
@@ -371,14 +397,20 @@ def _bir_epoch_egit(model, yukleyici, kayip_fn, optimize, cihaz, scaler, ood_dur
         y = y.to(cihaz, non_blocking=True)
         optimize.zero_grad(set_to_none=True)
         with torch.amp.autocast(device_type=cihaz.type, enabled=amp_etkin):
-            logit = model(x)
-            kayip = kayip_fn(logit, y)
             if ood_durum is not None:
+                # PR #74 inceleme notu: BatchNorm2d hareketli ortalamalarının saf OOD geçişiyle
+                # kaymaması için ID + OOD yığınları tek ileri geçişte birleştirilir (Liu et al. 2020).
                 x_dis = _sonraki_ood_yigini(ood_durum).to(cihaz, non_blocking=True)
-                logit_dis = model(x_dis)
-                kayip = kayip + ood_durum.agirlik * enerji_marj_kaybi(
+                n_ic = len(x)
+                logit_birlesik = model(torch.cat([x, x_dis], dim=0))
+                logit = logit_birlesik[:n_ic]
+                logit_dis = logit_birlesik[n_ic:]
+                kayip = kayip_fn(logit, y) + ood_durum.agirlik * enerji_marj_kaybi(
                     logit, logit_dis, ood_durum.marj_ic, ood_durum.marj_dis
                 )
+            else:
+                logit = model(x)
+                kayip = kayip_fn(logit, y)
         if amp_etkin:
             scaler.scale(kayip).backward()
             scaler.step(optimize)
@@ -540,22 +572,34 @@ def _govde_dondur(model, donuk_blok: int | None) -> None:
 
 
 def _ood_yukleyici_hazirla(ood_ornekler: list[Ornek] | None, ayar: EgitimAyari, pin: bool) -> _OodDurum | None:
-    if not ood_ornekler or ayar.ood_agirlik <= 0.0:
+    if ayar.ood_agirlik > 0.0 and not ood_ornekler:
+        raise ValueError("--ood-agirlik > 0 için en az bir --ood-dizinleri verilmelidir")
+    if not ood_ornekler:
+        return None
+    if ayar.ood_agirlik <= 0.0:
+        print(
+            "UYARI: --ood-dizinleri verildi ancak --ood-agirlik=0 olduğu için Outlier Exposure kapalı.",
+            file=sys.stderr,
+        )
         return None
     import torch
     from torch.utils.data import DataLoader
 
+    # PR #74 inceleme notu: küçük son OOD yığınının mean() ile tam yığın ağırlığı almaması için
+    # len(ood) > yigin olduğunda drop_last=True kullanılır.
+    son_at = len(ood_ornekler) > ayar.yigin
     yukleyici = DataLoader(
         _veri_seti_olustur(ood_ornekler, egitim_mi=True, dik_dondurme_olasiligi=ayar.dik_dondurme_olasiligi),
         batch_size=min(ayar.yigin, len(ood_ornekler)),
         shuffle=True,
+        drop_last=son_at,
         num_workers=ayar.isci,
         pin_memory=pin,
         generator=torch.Generator().manual_seed(ayar.tohum + 1),
     )
     print(
         f"Outlier Exposure etkin: ood={len(ood_ornekler)} | "
-        f"agirlik={ayar.ood_agirlik} | marj=({ayar.ood_marj_ic}, {ayar.ood_marj_dis})"
+        f"agirlik={ayar.ood_agirlik} | marj=({ayar.ood_marj_ic}, {ayar.ood_marj_dis}) | drop_last={son_at}"
     )
     return _OodDurum(yukleyici, ayar.ood_agirlik, ayar.ood_marj_ic, ayar.ood_marj_dis)
 
@@ -745,7 +789,7 @@ def main() -> int:
     siniflar, _ = sinif_eslemesi_oku(siniflar_yolu)
     val_idler, test_idler = k2_kimlikleri_oku(rapor_yolu)
     train_ornekler, val_ornekler = ornekleri_ayir(girdiler, siniflar, val_idler, test_idler)
-    ood_ornekler = ood_ornekleri_topla(ood_dizinleri, test_idler) if ood_dizinleri else []
+    ood_ornekler = ood_ornekleri_topla(ood_dizinleri, test_idler, val_idler=val_idler) if ood_dizinleri else []
     ayar = EgitimAyari(
         isima_epoch=a.isima_epoch,
         ince_ayar_epoch=a.ince_ayar_epoch,
