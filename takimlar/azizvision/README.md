@@ -86,6 +86,14 @@ Gerçek **T3 Gemstone O1 (`o1-04`, TI AM67A / J722S, `t3-gem-o1-edgeai 11.0`)** 
 | C · Yalnız 2B DCT-MLP (`simlpe_2d.onnx`) | 0.52525 | 0.97207 | 1.93665 |
 | **D · AzizVision Hibrit (Kalman + DCT-MLP + Kemik)** | **0.22837** | **0.36581** | **0.88625** |
 
+### Ölçüm notları ve sınırlamalar
+
+- **Metrik gerekçesi:** Proje bir yayanın geleceğini öngörür; bu yüzden ana metrik, gövde boyuna göre normalize edilmiş ortalama eklem hatasıdır (`N-MPJPE@1.0s`). Normalizasyon, kameraya yakın ve uzak yayaları aynı ölçekte karşılaştırır. 1,0 s, kentsel hızda bir aracın fren kararı için anlamlı bir uyarı süresidir. 0,5 s ve 2,0 s ufukları ayrıca raporlanır.
+- **`fps` ve gecikme alanları** `degerlendir.sh` içinde yalnızca öngörü aşamasını (`PozOngorucu.ongor`) ölçer. Uçtan uca kamera hattının hızı (YOLOX-Pose + YOLOX-Nano + öngörü, seri) yukarıdaki model bazlı tablodaki toplam satırdır.
+- **Değerlendirme girdisi:** `degerlendir.sh` eklem konumlarını test setinin etiketlerinden okur; YOLOX dedektörleri yalnızca canlı demoda (`src/canli.py`) çalışır. Dolayısıyla tablodaki doğruluk, algılama hatasını içermez.
+- **Test seti:** `test-seti/` sentetik üretilmiştir (`training/sentetik_test_seti_uret.py`, 5 dizi, 30 değerlendirme penceresi). Eğitim verisinden (CMU MoCap, JAAD) tamamen ayrıdır.
+- **Ablasyonda 1,0 s ufku:** Yürüyüş döngüsü yaklaşık 1,0–1,1 s sürdüğü için "son pozu sabit tut" taban modeli tam 1,0 s'de bacakları yine benzer fazda yakalar. Bu nedenle "Yalnız Singer Kalman" satırı 1,0 s'de hibrite yakın ya da ondan iyi çıkabilir; hibritin üstünlüğü 0,5 s ufkunda ve döngüden sapan hareketlerde (durma, dönme) belirgindir.
+
 ## Demo videosu
 
 T3-GEM-O1 kartında kesintisiz 30–90 saniyelik canlı demo videosu saha çekimi tamamlandığında YouTube (liste dışı / herkese açık) bağlantısı olarak eklenecektir.
