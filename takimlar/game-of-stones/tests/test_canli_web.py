@@ -160,6 +160,48 @@ class WebSunucusuTesti(unittest.TestCase):
         temizle = canli.SAYFA.split("function temizle(){", 1)[1].split("}", 1)[0]
         self.assertIn("'alt'", temizle)
 
+    def test_sunum_modu_kisayol_ve_dugmeyle_acilir(self):
+        sayfa = canli.SAYFA
+        self.assertIn('id="sunumDugme"', sayfa)
+        self.assertIn("body.sunum", sayfa)  # sunum modunda teknik ayrıntılar gizlenir
+        self.assertIn("requestFullscreen", sayfa)
+        self.assertIn("t==='f'", sayfa)
+        self.assertIn("'Escape'", sayfa)
+
+    def test_karar_ilerlemesi_gosterilir(self):
+        for parca in ('id="adim1"', 'id="adim2"', 'id="adim3"', "d.sabit_sayac", "d.oy_sayisi", "d.oy_gerekli"):
+            self.assertIn(parca, canli.SAYFA)
+
+    def test_son_kararlar_listesi_ve_kopyalama(self):
+        sayfa = canli.SAYFA
+        self.assertIn('id="gecmis"', sayfa)
+        self.assertIn('id="kopyalaDugme"', sayfa)
+        # http://<kart-ip> güvenli bağlam değildir: navigator.clipboard yoksa eski yöntem
+        self.assertIn("isSecureContext", sayfa)
+        self.assertIn("execCommand('copy')", sayfa)
+
+    def test_referans_dugmesi_geri_bildirim_verir_ve_nesne_varken_sorar(self):
+        sayfa = canli.SAYFA
+        self.assertIn('id="referansDugme"', sayfa)
+        self.assertIn("confirm(", sayfa)
+        self.assertIn("Referans", sayfa.split('id="bildirim"', 1)[1])
+        self.assertIn("t==='r'", sayfa)
+
+    def test_karar_kutusu_neyin_beklendigini_yazar(self):
+        bekleme = canli.SAYFA.split("const BEKLEME=", 1)[1].split(";", 1)[0]
+        self.assertIn('hareketli:"nesne oynuyor"', bekleme)
+        self.assertIn('sabit:"inceleniyor"', bekleme)
+
+    def test_baglanti_gostergesi_var(self):
+        self.assertIn('id="baglanti"', canli.SAYFA)
+        catch = canli.SAYFA.split("catch(e){", 1)[1].split("}", 1)[0]
+        self.assertIn("baglanti(", catch)
+
+    def test_sayfa_dis_kaynak_yuklemez(self):
+        # Kart internetsiz: yazı tipi, betik ya da stil dışarıdan gelmemeli.
+        self.assertNotIn("http://", canli.SAYFA.replace("http://<", ""))
+        self.assertNotIn("https://", canli.SAYFA)
+
     def test_durum_json_doner(self):
         self.yayin.guncelle(JPEG, {"karar": "DOA'ya uygun", "fps": 12.5})
         with urllib.request.urlopen(self.adres + "/durum", timeout=5) as yanit:

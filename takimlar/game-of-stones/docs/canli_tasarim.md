@@ -14,10 +14,21 @@ bir web sayfasında gösterir. Kod: `src/canli.py` (kamera ve web), `src/canli_m
 
 | Uç nokta | İçerik |
 |---|---|
-| `/` | Sayfa: kamera görüntüsü, büyük karar kutusu, ayrıntı tablosu |
+| `/` | Sayfa: kamera görüntüsü, büyük karar kutusu, karar adımları, ayrıntı tablosu, son kararlar |
 | `/akis.mjpg` | MJPEG görüntü akışı (`multipart/x-mixed-replace`) |
-| `/durum` | Son durum, JSON: `durum`, `karar`, `alt_bilgi`, `kesin_sinif`, `anlik_sinif`, `anlik_karar`, `enerji`, `esik`, `guven`, `kutu`, `cikarim_yapildi`, `cikarim_ms`, `ort_cikarim_ms`, `cikarim_sayisi`, `fps`, `saglayici`, `zaman`, `sira` |
+| `/durum` | Son durum, JSON: `durum`, `karar`, `alt_bilgi`, `kesin_sinif`, `anlik_sinif`, `anlik_karar`, `enerji`, `esik`, `guven`, `kutu`, `cikarim_yapildi`, `cikarim_ms`, `ort_cikarim_ms`, `cikarim_sayisi`, `fps`, `saglayici`, `zaman`, `sira`, `sabit_sayac`, `sabit_gerekli`, `oy_sayisi`, `oy_gerekli` |
 | `POST /referans` | Boş kutunun referans karesini yeniden alır |
+
+### Sayfanın kullanımı
+
+| Öğe | Ne işe yarar |
+|---|---|
+| Sunum modu (`F` ya da düğme; çıkış `F`/`Esc`) | Tam ekran: yalnızca görüntü, büyük karar, sınıf ve adımlar. Video çekimi (G-40) ve jüri için |
+| Karar adımları | nesne algılandı → sabitleniyor `2/3` → karar veriliyor `2/3 oy`. "Neden karar gelmedi?" sorusunu yanıtlar |
+| Sınıf satırı | Karar varsa sınıf ve güven ("pet · güven %88"); "emin değilim"de en yakın sınıf |
+| Referans (`R` ya da düğme) | Kutu boşken basılır; nesne varken basılırsa onay ister. Sonuç 3 sn yazılır |
+| Son kararlar (en çok 10) | Saat, sınıf, karar, güven. "Kopyala" sekmeyle ayrılmış (TSV) metin verir: saha tablosuna yapıştırılır. `http://<kart-ip>` güvenli bağlam olmadığı için eski kopyalama yöntemine düşer. Liste yalnızca tarayıcıdadır; sayfa yenilenince sıfırlanır |
+| Bağlantı noktası (sağ üst) | yeşil canlı · turuncu akış durdu · kırmızı bağlantı yok |
 
 ## Karar akışı
 
@@ -35,7 +46,7 @@ oylamasıyla karar titremez.
    kıpırdamazsa başlar. Bulanık, elli kareler modele girmez.
 3. **Çıkarım ve oylama:** Nesne sabitken her karede model çalışır; `karar.karar_ver` (enerji
    eşiği dahil) anlık kararı verir. Son `--pencere` (5) anlık kararın çoğunluğu (en az 3 oy)
-   ekranda gösterilir; çoğunluk yoksa "bekleniyor" yazar.
+   ekranda gösterilir; çoğunluk yoksa "inceleniyor" yazar (nesne oynuyorsa "nesne oynuyor").
 4. **Sıfırlama:** Kutu boşalınca ya da nesne oynayınca oylama ve karar sıfırlanır; böylece
    önceki nesnenin oyları yenisine karışmaz.
 5. **Nesne kutusu (G-32):** Model tüm kareyi değil, nesnenin bölgesini görür. Kapı, boş kutuya
@@ -119,7 +130,7 @@ demoda da cam şişe sıklıkla "pet → DOA'ya uygun" çıkar; bu modelin sın�
 2. Kutu boşken "kutu boş" yazmalı; çerçeve çizilmemeli.
 3. Her sınıftan 2 nesne koy (pet, cam, metal, kağıt-karton) ve bir sınıf dışı nesne (ör. pil,
    kumaş): çerçeve nesneyi sarmalı, karar 1 sn içinde gelmeli. Kararı ve güveni not et.
-4. Elle nesneyi oynatırken karar "bekleniyor"da kalmalı; el çekilince karar gelmeli.
+4. Elle nesneyi oynatırken karar "nesne oynuyor"da kalmalı; el çekilince karar gelmeli.
 5. Işık değişirse "Boş kutuyu referans al"; nesne yokken çerçeve çıkıyorsa `--nesne-orani`
    artırılır, küçük nesne algılanmıyorsa azaltılır.
 

@@ -135,19 +135,58 @@ SAYFA = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DOA ön kabul: canlı</title>
 <style>
- body{margin:0;background:#111;color:#eee;font:16px/1.4 system-ui,sans-serif}
+ :root{--zemin:#111;--kart:#1d1d1d;--cizgi:#2e2e2e;--soluk:#9a9a9a}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--zemin);color:#eee;font:16px/1.4 system-ui,sans-serif}
+ header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--cizgi)}
+ header h1{font-size:17px;font-weight:600;margin:0;flex:1}
+ #baglanti{font-size:14px;color:var(--soluk);white-space:nowrap}
+ #baglanti::before{content:"●";margin-right:6px;color:#666}
+ #baglanti.canli::before{color:#2ecc71}#baglanti.kopuk::before{color:#e74c3c}#baglanti.durgun::before{color:#f39c12}
  .kap{display:flex;flex-wrap:wrap;gap:16px;padding:16px;align-items:flex-start}
- img{max-width:min(100%,720px);border-radius:8px;background:#000}
- .panel{flex:1;min-width:260px}
- #karar{font-size:44px;font-weight:800;padding:18px;border-radius:10px;background:#333;text-align:center}
+ .goruntu{flex:1 1 480px;max-width:760px}
+ img{display:block;width:100%;min-height:200px;border-radius:8px;background:#000}
+ .panel{flex:1 1 300px;min-width:280px;max-width:560px}
+ #karar{font-size:44px;font-weight:800;padding:18px;border-radius:10px;background:#333;text-align:center;transition:background .2s}
  #karar.doa{background:#0a7d3b}#karar.mavi{background:#1450b8}#karar.emin{background:#a86b00}
- #alt{min-height:1.4em;margin-top:8px;font-size:18px;color:#ddd;text-align:center}
- table{margin-top:14px;border-collapse:collapse;width:100%}td{padding:4px 6px;border-bottom:1px solid #333}
- td:first-child{color:#999}button{margin-top:14px;padding:10px 14px;font-size:15px;border-radius:8px}
-</style></head><body><div class="kap">
-<img id="akis" src="/akis.mjpg" alt="Kamera görüntüsü">
-<div class="panel"><div id="karar">bağlanıyor</div><div id="alt"></div>
-<table>
+ #sinif{min-height:1.4em;margin-top:8px;font-size:20px;font-weight:600;text-align:center}
+ #alt{min-height:1.4em;margin-top:2px;font-size:17px;color:#ddd;text-align:center}
+ #adimlar{display:flex;gap:6px;margin:12px 0 0;padding:0;list-style:none}
+ #adimlar li{flex:1;padding:6px 4px;border-radius:6px;background:var(--kart);color:var(--soluk);font-size:13px;text-align:center}
+ #adimlar li.tamam{background:#1f3b2a;color:#bfe8cc}#adimlar li.simdi{background:#3a3220;color:#ffe1a6}
+ table{border-collapse:collapse;width:100%}td{padding:4px 6px;border-bottom:1px solid var(--cizgi)}
+ #ayrintiTablo{margin-top:14px}#ayrintiTablo td:first-child{color:var(--soluk)}
+ .dugmeler{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+ button{padding:9px 13px;font-size:15px;border-radius:8px;border:1px solid #444;background:#2a2a2a;color:#eee;cursor:pointer}
+ button:hover{background:#353535}button:focus-visible{outline:2px solid #6aa3ff;outline-offset:2px}
+ kbd{padding:1px 5px;border:1px solid #555;border-radius:4px;color:#ccc;font:12px ui-monospace,monospace}
+ #bildirim{min-height:1.4em;margin-top:8px;font-size:14px}#bildirim.iyi{color:#7ee2a0}#bildirim.kotu{color:#ff8a80}
+ details{margin-top:12px}summary{cursor:pointer;color:var(--soluk)}
+ #gecmis{margin-top:6px;font-size:14px}#gecmis td{padding:3px 6px}#gecmis td:first-child{color:var(--soluk)}
+ .ipucu{margin-top:12px;font-size:13px;color:var(--soluk)}
+ #cikisIpucu{display:none}
+ /* Sunum modu (video çekimi, jüri): yalnızca görüntü, karar ve adımlar; teknik ayrıntılar gizli */
+ body.sunum header,body.sunum .ayrinti{display:none}
+ body.sunum .kap{flex-wrap:nowrap;align-items:center;height:100vh;padding:2vh 2vw}
+ body.sunum .goruntu{flex:1 1 auto;max-width:none;display:flex;justify-content:center}
+ body.sunum img{width:auto;max-width:100%;max-height:96vh}
+ body.sunum .panel{flex:0 0 34vw;max-width:none}
+ body.sunum #karar{padding:4vh 1vw;font-size:clamp(40px,5vw,84px)}
+ body.sunum #sinif{font-size:clamp(20px,2.2vw,34px)}body.sunum #alt{font-size:clamp(16px,1.6vw,26px)}
+ body.sunum #cikisIpucu{display:block;position:fixed;right:12px;bottom:8px;padding:4px 8px;border:0;
+  background:transparent;color:#777;font-size:12px;opacity:.5}
+ @media (max-width:760px){body.sunum .kap{flex-wrap:wrap;height:auto}body.sunum .panel{flex-basis:100%}}
+</style></head><body>
+<header><h1>DOA ön kabul · canlı</h1><span id="baglanti">bağlanıyor</span>
+<button id="sunumDugme" title="Tam ekran: görüntü ve karar">Sunum modu <kbd>F</kbd></button></header>
+<div class="kap">
+<div class="goruntu"><img id="akis" src="/akis.mjpg" alt="Kamera görüntüsü"></div>
+<div class="panel">
+<div id="karar">bağlanıyor</div><div id="sinif"></div><div id="alt"></div>
+<ol id="adimlar" aria-label="Karar adımları">
+ <li id="adim1">nesne algılandı</li><li id="adim2">sabitleniyor</li><li id="adim3">karar veriliyor</li></ol>
+<div class="ayrinti">
+<table id="ayrintiTablo">
  <tr><td>Kutu</td><td id="durum">-</td></tr>
  <tr><td>Anlık tahmin</td><td id="anlik">-</td></tr>
  <tr><td>Güven (en yüksek olasılık)</td><td id="guven">-</td></tr>
@@ -157,42 +196,137 @@ SAYFA = """<!DOCTYPE html>
  <tr><td>Kare hızı</td><td id="fps">-</td></tr>
  <tr><td>Sağlayıcı</td><td id="saglayici">-</td></tr>
 </table>
-<button onclick="fetch('/referans',{method:'POST'})">Boş kutuyu referans al</button>
-</div></div>
+<div class="dugmeler"><button id="referansDugme" title="Kutu boşken basın">Boş kutuyu referans al <kbd>R</kbd></button></div>
+<div id="bildirim" role="status"></div>
+<details open><summary>Son kararlar (<span id="gecmisSayi">0</span>)</summary>
+<table id="gecmis"><tbody></tbody></table>
+<div class="dugmeler"><button id="kopyalaDugme">Kopyala</button><button id="gecmisSilDugme">Listeyi temizle</button></div>
+</details>
+<p class="ipucu">Kısayollar: <kbd>R</kbd> boş kutu referansı · <kbd>F</kbd> sunum modu (çıkış: <kbd>F</kbd> ya da <kbd>Esc</kbd>)</p>
+</div></div></div>
+<button id="cikisIpucu" title="Sunum modundan çık">çıkış: F / Esc</button>
 <script>
 const KUTU={bos:"boş",hareketli:"nesne oynuyor",sabit:"nesne sabit",bitti:"video bitti",
  yeniden_baglaniyor:"kamera yeniden bağlanıyor",hazirlaniyor:"kamera hazırlanıyor"};
+const BEKLEME={bos:"kutu boş",hareketli:"nesne oynuyor",sabit:"inceleniyor",bitti:"video bitti",
+ yeniden_baglaniyor:"kamera bağlanıyor",hazirlaniyor:"hazırlanıyor"};
 const SINIF={"DOA'ya uygun":"doa","mavi kutuya":"mavi","emin değilim":"emin"};
+const ADIM=["nesne algılandı","sabitleniyor","karar veriliyor"];
 const y=(v,b)=>v==null?"-":v.toFixed(b);
+const yuzde=v=>v==null?"-":"%"+Math.round(100*v);
 const SATIRLAR=__SATIRLAR__;
 const DURGUN_MS=2000;  // bu süre yeni kare gelmezse işleme döngüsü donmuş sayılır
-const img=document.getElementById('akis');
-let kopuk=false,sonSira=null,sonDegisim=Date.now();
-function temizle(){for(const i of SATIRLAR)document.getElementById(i).textContent="-";document.getElementById('alt').textContent="";}
+const GECMIS_EN_FAZLA=10;
+const $=i=>document.getElementById(i);
+const img=$('akis');
+let kopuk=false,sonSira=null,sonDegisim=Date.now(),son=null,sonKayit=null,bildirimZamani=null;
+const gecmis=[];
+function yaz(i,m){const e=$(i);if(e.textContent!==m)e.textContent=m;}
+function temizle(){for(const i of SATIRLAR)yaz(i,"-");yaz('alt',"");yaz('sinif',"");adimlar(0,"");}
+function baglanti(sinif,metin){$('baglanti').className=sinif;yaz('baglanti',metin);}
+// tamam: biten adım sayısı (0-3); ek: süren adımın yanına yazılan ilerleme ("" ise adım sürmüyor)
+function adimlar(tamam,ek){
+ for(let i=0;i<ADIM.length;i++){
+  const e=$('adim'+(i+1)),simdi=i===tamam&&ek!=="";
+  e.className=i<tamam?"tamam":(simdi?"simdi":"");
+  const m=ADIM[i]+(simdi?" "+ek:"");if(e.textContent!==m)e.textContent=m;}
+}
+function bildir(metin,tur){
+ const e=$('bildirim');e.textContent=metin;e.className=tur;clearTimeout(bildirimZamani);
+ bildirimZamani=setTimeout(()=>{e.textContent="";e.className="";},3000);
+}
 // Sunucu yeniden başlar ya da ağ kısa süre koparsa görüntü akışı kendini yeniden açar.
 function akisiAc(){img.src="/akis.mjpg?t="+Date.now();}
 img.onerror=()=>setTimeout(akisiAc,1000);
+function ilerleme(d){
+ if(d.karar)return adimlar(3,"");
+ if(d.durum==="hareketli")return adimlar(1,Math.min(d.sabit_sayac||0,d.sabit_gerekli)+"/"+d.sabit_gerekli);
+ if(d.durum==="sabit")return adimlar(2,(d.oy_sayisi||0)+"/"+d.oy_gerekli+" oy");
+ adimlar(0,"");
+}
+function gecmiseEkle(d){
+ // Aynı nesnenin kararı bir kez yazılır; karar değişir ya da kutu boşalıp yeni nesne gelirse yeni satır.
+ const anahtar=d.karar?d.karar+"|"+(d.kesin_sinif||""):null;
+ if(anahtar&&anahtar!==sonKayit){
+  gecmis.unshift({saat:new Date().toLocaleTimeString("tr-TR",{hour12:false}),
+   sinif:d.kesin_sinif||d.anlik_sinif||"-",karar:d.karar,guven:d.guven});
+  if(gecmis.length>GECMIS_EN_FAZLA)gecmis.pop();
+  gecmisiCiz();}
+ sonKayit=anahtar;
+}
+function gecmisiCiz(){
+ const govde=$('gecmis').tBodies[0];govde.replaceChildren();
+ for(const g of gecmis){const tr=govde.insertRow();
+  for(const v of [g.saat,g.sinif,g.karar,yuzde(g.guven)])tr.insertCell().textContent=v;}
+ yaz('gecmisSayi',String(gecmis.length));
+}
+function gecmisMetni(){
+ return ["saat\\tsınıf\\tkarar\\tgüven",...gecmis.map(g=>[g.saat,g.sinif,g.karar,yuzde(g.guven)].join("\\t"))].join("\\n");
+}
+function eskiKopyala(metin){
+ const t=document.createElement('textarea');t.value=metin;t.setAttribute('readonly','');
+ t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();
+ let ok=false;try{ok=document.execCommand('copy');}catch(h){ok=false;}
+ t.remove();return ok;
+}
+function kopyala(){
+ if(!gecmis.length)return bildir("Listede karar yok","kotu");
+ const metin=gecmisMetni(),tamam=()=>bildir("✓ "+gecmis.length+" karar panoya kopyalandı","iyi");
+ const eski=()=>eskiKopyala(metin)?tamam():bildir("Kopyalanamadı; tabloyu elle seçip kopyalayın","kotu");
+ // http://<kart-ip> güvenli bağlam değildir; orada navigator.clipboard yoktur.
+ if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(metin).then(tamam,eski);
+ else eski();
+}
+async function referansAl(){
+ if(son&&(son.durum==="hareketli"||son.durum==="sabit")&&!confirm(
+  "Kutuda nesne var görünüyor. Referans BOŞ kutudan alınmalı; nesne varken alınırsa nesne zemin sayılır.\\nYine de alınsın mı?"))return;
+ try{const r=await fetch('/referans',{method:'POST'});
+  bildir(r.ok?"✓ Boş kutu referansı alındı":"✗ Referans alınamadı ("+r.status+")",r.ok?"iyi":"kotu");}
+ catch(h){bildir("✗ Referans alınamadı: bağlantı yok","kotu");}
+}
+function sunum(ac){
+ document.body.classList.toggle('sunum',ac);
+ const tam=document.fullscreenElement,kok=document.documentElement;
+ if(ac&&!tam&&kok.requestFullscreen)kok.requestFullscreen().catch(()=>{});
+ if(!ac&&tam&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
+}
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('sunum');});
+document.addEventListener('keydown',ev=>{
+ if(ev.ctrlKey||ev.metaKey||ev.altKey||ev.repeat)return;
+ const t=ev.key.toLowerCase();
+ if(t==='f'){ev.preventDefault();sunum(!document.body.classList.contains('sunum'));}
+ else if(t==='r'){ev.preventDefault();referansAl();}
+ else if(ev.key==='Escape'&&document.body.classList.contains('sunum'))sunum(false);
+});
+$('sunumDugme').onclick=()=>sunum(true);
+$('cikisIpucu').onclick=()=>sunum(false);
+$('referansDugme').onclick=referansAl;
+$('kopyalaDugme').onclick=kopyala;
+$('gecmisSilDugme').onclick=()=>{gecmis.length=0;gecmisiCiz();};
 async function yenile(){
  const ac=new AbortController();const z=setTimeout(()=>ac.abort(),1000);
  try{const d=await (await fetch('/durum',{signal:ac.signal,cache:'no-store'})).json();
+  son=d;
   if(kopuk){kopuk=false;akisiAc();}
   if(d.sira!==sonSira){sonSira=d.sira;sonDegisim=Date.now();}
-  const k=document.getElementById('karar');
+  const k=$('karar');
   if(d.sira&&d.durum!=="bitti"&&Date.now()-sonDegisim>DURGUN_MS){
-   k.textContent="akış durdu";k.className="";temizle();return;}
-  k.textContent=d.karar||({bos:"kutu boş",bitti:"video bitti",yeniden_baglaniyor:"kamera bağlanıyor",
-   hazirlaniyor:"hazırlanıyor"}[d.durum]||"bekleniyor");k.className=SINIF[d.karar]||"";
-  document.getElementById('alt').textContent=d.alt_bilgi||"";
-  document.getElementById('durum').textContent=KUTU[d.durum]||"-";
-  document.getElementById('anlik').textContent=d.anlik_sinif?d.anlik_sinif+" → "+d.anlik_karar:"-";
-  document.getElementById('guven').textContent=d.guven==null?"-":"%"+(100*d.guven).toFixed(0);
-  document.getElementById('enerji').textContent=y(d.enerji,2)+" / "+(d.esik==null?"kapalı":d.esik);
-  document.getElementById('ms').textContent=d.cikarim_ms==null?"-":y(d.cikarim_ms,1)+" ms";
-  document.getElementById('ort_ms').textContent=d.ort_cikarim_ms==null?"-":
-   y(d.ort_cikarim_ms,1)+" ms (n="+d.cikarim_sayisi+")";
-  document.getElementById('fps').textContent=y(d.fps,1)+" FPS";
-  document.getElementById('saglayici').textContent=d.saglayici||"-";
- }catch(e){kopuk=true;const k=document.getElementById('karar');k.textContent="bağlantı yok";k.className="";temizle();}
+   baglanti('durgun',"akış durdu");k.textContent="akış durdu";k.className="";temizle();return;}
+  if(d.durum==="bitti")baglanti('',"video bitti");else baglanti('canli',"canlı");
+  yaz('karar',d.karar||BEKLEME[d.durum]||"bekleniyor");k.className=SINIF[d.karar]||"";
+  yaz('sinif',d.karar&&d.kesin_sinif?d.kesin_sinif+" · güven "+yuzde(d.guven):
+   (d.karar&&d.anlik_sinif?"en yakın sınıf: "+d.anlik_sinif:""));
+  yaz('alt',d.alt_bilgi||"");
+  ilerleme(d);gecmiseEkle(d);
+  yaz('durum',KUTU[d.durum]||"-");
+  yaz('anlik',d.anlik_sinif?d.anlik_sinif+" → "+d.anlik_karar:"-");
+  yaz('guven',yuzde(d.guven));
+  yaz('enerji',y(d.enerji,2)+" / "+(d.esik==null?"kapalı":d.esik));
+  yaz('ms',d.cikarim_ms==null?"-":y(d.cikarim_ms,1)+" ms");
+  yaz('ort_ms',d.ort_cikarim_ms==null?"-":y(d.ort_cikarim_ms,1)+" ms (n="+d.cikarim_sayisi+")");
+  yaz('fps',d.fps==null?"-":y(d.fps,1)+" FPS");
+  yaz('saglayici',d.saglayici||"-");
+ }catch(e){kopuk=true;baglanti('kopuk',"bağlantı yok");const k=$('karar');k.textContent="bağlantı yok";k.className="";temizle();}
  finally{clearTimeout(z);}
 }
 setInterval(yenile,250);yenile();
