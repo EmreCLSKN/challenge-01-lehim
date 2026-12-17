@@ -10,7 +10,7 @@
 |---|---:|
 | 4-Sınıf Top-1 Doğruluk (tümü) | **%60.00** |
 | 4-Sınıf Makro-F1 (tümü) | **%58.17** |
-| 3'lü DOA Karar Doğruluğu (eşiksiz) | **%72.50** |
+| DOA / Mavi Kutu Karar Doğruluğu (2'li, eşiksiz) | **%72.50** |
 | "Emin değilim" Red Oranı | %42.50 (17/40) |
 | Kabul Edilenlerde 4-Sınıf Doğruluk | **%78.26** (23/40) |
 | Kabul Edilenlerde DOA Doğruluğu | **%82.61** |

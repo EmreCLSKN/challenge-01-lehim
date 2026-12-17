@@ -114,13 +114,16 @@ python3 training/tidl_derle.py \
   --artifacts kuru_artifacts \
   --kalibrasyon-karesi 16
 
-# Model B INT8 PTQ derlemesi (yalnızca eğitim split'inden 40 kare; val/test hariç)
+# Model B TIDL 16-bit derlemesi (K-11 ablasyonu sonrası seçilen; yalnızca eğitim split'inden 40 kare)
+# Not: O1 C7x firmware 11_00_00 uyumu için tidl_tools 11_00_06_00 kullanılmalıdır.
 python3 training/tidl_derle.py \
   --model model/model.onnx \
   --kalibrasyon-dizini veri_seti/egitim_havuzu \
   --bolme-raporu docs/bolme_raporu.json \
   --artifacts model/artifacts \
+  --tensor-bits 16 \
   --kalibrasyon-karesi 40 \
+  --kalibrasyon-iterasyonu 15 \
   --rapor docs/tidl_derleme_raporu.json
 ```
 
@@ -140,8 +143,8 @@ python3 training/kalibre.py \
   --esik-cikti model/esik.json \
   --rapor-cikti docs/kalibrasyon_raporu.json
 
-# O1 TIDL val logitleriyle son kalibrasyon (G-34)
-python3 training/kalibre.py --val-logitler tidl_val_logitler.npz --bolme-raporu docs/bolme_raporu.json
+# O1 TIDL val logitleriyle son kalibrasyon (G-34; G-31 o1_dogrula.py çıktısıyla uyumlu yol)
+python3 training/kalibre.py --val-logitler cikti/o1_val_logitler.npz --bolme-raporu docs/bolme_raporu.json
 ```
 
 ## o1_dogrula.py: O1 kartında CPU vs. TIDL ölçümü ve `val` logit çıkarımı (`G-31` / `G-36`)
@@ -176,7 +179,7 @@ python3 training/guvenilirlik_ciz.py \
 
 ## zor_ood_degerlendir.py: zor örnek ve OOD analizi (`G-34` / `K-19`)
 
-`training/zor_ornek_hazirla.py` (`G-19`) ile üretilen zor örnekler ve 4 sınıf dışı OOD klasörleri üzerinde `model/model.onnx` (isteğe bağlı `--artifacts model/artifacts` ile TIDL) + `model/esik.json` başarımını (4-sınıf doğruluk, 3'lü DOA doğruluğu, red oranı, kabul doğruluk artışı, yanlış DOA kabul oranı ve ID-vs-OOD AUROC) ölçerek [docs/zor_ood_raporu.json](../docs/zor_ood_raporu.json) ve [docs/zor_ood_raporu.md](../docs/zor_ood_raporu.md) üretir:
+`training/zor_ornek_hazirla.py` (`G-19`) ile üretilen zor örnekler ve 4 sınıf dışı OOD klasörleri üzerinde `model/model.onnx` (isteğe bağlı `--artifacts model/artifacts` ile TIDL) + `model/esik.json` başarımını (4-sınıf doğruluk, 2'li DOA/mavi kutu doğruluğu, red oranı, kabul doğruluk artışı, yanlış DOA kabul oranı ve ID-vs-OOD AUROC) ölçerek [docs/zor_ood_raporu.json](../docs/zor_ood_raporu.json) ve [docs/zor_ood_raporu.md](../docs/zor_ood_raporu.md) üretir:
 
 ```bash
 python3 training/zor_ood_degerlendir.py \
@@ -186,7 +189,7 @@ python3 training/zor_ood_degerlendir.py \
   --zor-dizin veri_seti/zor_ornekler \
   --ood-dizinleri veri_seti/ood_seti veri_seti/trashnet_ood \
   --manifest veri_seti/manifest.json \
-  --val-logitler val_logitler.npz \
+  --val-logitler cikti/o1_val_logitler.npz \
   --bolme-raporu docs/bolme_raporu.json \
   --cikti-json docs/zor_ood_raporu.json \
   --cikti-md docs/zor_ood_raporu.md
@@ -207,7 +210,3 @@ python3 training/enerji_olcum_raporla.py \
   --cikti-json cikti/enerji_raporu.json \
   --cikti-md cikti/enerji_raporu.md
 ```
-
-## TODO
-
-- O1 TIDL `val` logitleriyle (`#31`) nihai `model/esik.json` doğrulaması ve rapor/grafik yenilemesi (`G-34`)
