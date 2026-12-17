@@ -123,6 +123,7 @@ class KararNanGuvenlikTesti(unittest.TestCase):
         self.assertTrue(karar.emin_degil_mi(float("inf"), -1.0))
         self.assertTrue(karar.emin_degil_mi(float(np.float64(np.nan)), -1.0))
         self.assertIs(karar.emin_degil_mi(np.float64(np.nan), -1.0), True)
+        self.assertIs(karar.emin_degil_mi(-2.0, float("nan")), True)
         self.assertFalse(karar.emin_degil_mi(float("nan"), None))
 
     def test_karar_ver_nan_fail_closed(self) -> None:

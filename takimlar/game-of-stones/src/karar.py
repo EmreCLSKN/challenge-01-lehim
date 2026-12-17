@@ -8,6 +8,7 @@ Model 4 sınıf görür; karar katmanı bunu kullanıcıya dönük kararlara çe
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -47,9 +48,12 @@ def olasilik(logitler: np.ndarray, T: float = 1.0) -> np.ndarray:
 
 
 def emin_degil_mi(e: float, esik) -> bool:
-    # `not (e <= esik)` NaN enerjide fail-closed ("emin değilim") sağlar (Issue #36);
+    # NaN enerjide (veya NaN eşikte) fail-closed ("emin değilim") sağlar (Issue #36);
     # önceki `e > esik` karşılaştırması NaN için False dönüp yanlış DOA kabulüne yol açabilirdi.
-    return esik is not None and not (e <= esik)
+    # Not: `not (e <= esik)` yerine `math.isnan` kullanımı niyeti açıklar ve SonarCloud S1940'tan kaçınır.
+    if esik is None:
+        return False
+    return bool(math.isnan(e) or math.isnan(esik) or e > esik)
 
 
 def karar_ver(sinif_adi: str, e: float, esik) -> str:
