@@ -34,7 +34,6 @@ from __future__ import annotations
 import argparse
 import json
 import secrets
-import socket
 import sys
 import threading
 import time
@@ -428,14 +427,13 @@ def _windows() -> bool:
 
 
 class _Sunucu(ThreadingHTTPServer):
-    def server_bind(self):
+    def __init__(self, adres, isleyici):
         # Windows'ta SO_REUSEADDR, ikinci bir canli.py'nin dolu porta sessizce bağlanmasına izin verir
-        # ("port dolu" yerine yanıltıcı "kamera açılamadı" görülür). Orada kapatılır, port tek sahiplidir.
+        # ("port dolu" yerine yanıltıcı "kamera açılamadı" görülür). Orada kapatılır: ikinci bağlama
+        # WSAEADDRINUSE ile reddedilir. Bağlamadan önce okunduğu için kurucuda ayarlanır.
         if _windows():
             self.allow_reuse_address = False
-            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
-                self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        super().server_bind()
+        super().__init__(adres, isleyici)
 
 
 def sunucu_olustur(host: str, port: int, yayin: Yayin, referans_iste: Callable[[], None]) -> ThreadingHTTPServer:
