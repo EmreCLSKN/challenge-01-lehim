@@ -6,11 +6,11 @@ Atık kabı (pet, cam, metal, kâğıt-karton) fotoğrafını T3 Gemstone O1 üz
 
 Depozito Yönetim Sistemi (DOA) kapsamında geri dönüşüm noktalarında kabın depozitolu ambalaj olup olmadığının hızlı ve internetsiz anlaşılması gerekir. Model 4 sınıf görür: `pet`, `cam`, `metal`, `kagit-karton`. Karar katmanı bunu kullanıcıya dönük üç karara çevirir:
 
-| Model çıktısı | Karar |
-|---|---|
-| pet, cam, metal | DOA'ya uygun |
-| kagit-karton | mavi kutuya |
-| enerji skoru eşiğin üstünde (belirsiz / alışılmadık nesne) | emin değilim |
+| Model çıktısı | Kural (`src/karar.py`) | Karar | Gerekçe |
+|---|---|---|---|
+| `pet`, `cam`, `metal` | `E <= esik` | **DOA'ya uygun** | Depozito iade kapsamındaki ambalaj |
+| `kagit-karton` | `E <= esik` | **mavi kutuya** | Depozitosuz geri dönüştürülebilir kâğıt/karton |
+| Belirsiz / alışılmadık nesne | `E > esik` | **emin değilim** | Hatalı depozito kabulünü önlemek için insan/ikincil kontrol |
 
 Çıkarım uçta yapılır: ağ bağlantısı olmayan toplama noktalarında çalışır, gecikme düşüktür, görüntü cihazdan çıkmaz.
 
@@ -45,7 +45,7 @@ sudo python3 olcum/calistir.py --takim game-of-stones
 - **Model biçimi:** ONNX (`model/model.onnx`, `8,48 MB`, PyTorch–ONNX maksimum fark `6.5e-06`); TI AM67A TIDL ile derlenmiş hızlandırıcı eserleri `model/artifacts/` altında (`5,89 MB`, `1 subgraph`, `tempDir` temiz).
 - **Model dosyaları:** Hem `model/model.onnx` (`8,48 MB`) hem `model/artifacts/` (`5,89 MB`) 50 MB sınırının çok altında olduğu için doğrudan repoda tutulur (`model/indir.txt` gerekmez).
 - **Görev türü:** Görüntü sınıflandırma (4 sınıf) + sıcaklık ölçekleme ve enerji skoruyla belirsizlik reddi.
-- **Başarım metriği ve gerekçesi:** Birincil metrik top-1 doğruluktur (`dogruluk`); kilitli `test-seti/` 4 sınıf × 30 = **120** örnekle tam dengeli olduğu için top-1 doğruluk doğrudan bilgilendiricidir. Buna ek olarak `makro_f1`, sınıf bazlı doğruluk, karışıklık matrisi (`ayrinti.json` ve `ek_metrikler`), 3'lü DOA/mavi kutu karar doğruluğu, `"emin değilim"` oranı ve kabul edilenlerdeki seçici doğruluk raporlanır. Örneği olmayan sınıflar makro-F1 ortalamasına katılmaz; okunamayan görüntüler atlanır ve `okunamayan_goruntu` ile sayılır.
+- **Başarım metriği ve gerekçesi:** Birincil metrik 4-sınıf top-1 doğruluktur (`dogruluk`); kilitli `test-seti/` 4 sınıf × 30 = **120** örnekle tam dengeli olduğu için top-1 doğruluk doğrudan bilgilendiricidir. Tek bir ortalama skorun sınıf içi darboğazları (ör. şeffaf `cam`) gizlememesi için `src/degerlendir.py` (`sonuc.json` / `ayrinti.json`) ek olarak `makro_f1`, sınıf bazlı doğruluk, karışıklık matrisi, `"emin değilim"` oranı ve `kabul_edilenlerde_dogruluk` (seçici doğruluk) üretir. Gerçek depozito riskini ölçen 3'lü DOA/mavi kutu karar doğruluğu ve yanlış DOA kabul oranı ise ayrı analiz raporlarında ([docs/ablasyon_raporu.md](docs/ablasyon_raporu.md), [docs/zor_ood_raporu.md](docs/zor_ood_raporu.md)) raporlanır. Örneği olmayan sınıflar makro-F1 ortalamasına katılmaz; okunamayan görüntüler atlanır ve `okunamayan_goruntu` ile sayılır.
 - **Gecikme tanımı:** `gecikme_ort_ms` ve `gecikme_p95_ms` yalnızca `onnxruntime` `run()` çağrısının süresidir (önişleme ve görüntü okuma dahil değil; 5 ısınma çalıştırması ölçüme girmez); `fps = 1000 / gecikme_ort_ms`. Görüntü okuma + önişleme + çıkarımı kapsayan uçtan uca değerler `ek_metrikler` içinde `gecikme_uctan_uca_ort_ms`, `gecikme_uctan_uca_p95_ms` ve `fps_uctan_uca` olarak verilir. Karar katmanı süresi ölçülmez (ihmal edilebilir).
 - **Eğitim verisi:** TrashNet (`MIT`, 2.390 temiz stüdyo görüntüsü) ve TACO (`CC BY 4.0 / CC`, 227 gerçek saha bbox kırpımı, `ODbL` hariç) — toplam **2.224 eğitim / 393 doğrulama (`val`)** örneği (`docs/bolme_raporu.json`). Üçüncü taraf eğitim verileri repoya kopyalanmaz, `training/acik_veri_hazirla.py` betiğiyle indirilir (`docs/veri_paketi_raporu.json`).
 - **Test verisi:** `test-seti/goruntuler/<sinif>/` (`siniflar.txt` ile 4 sınıf × 30 = **120** kilitli TACO gerçek saha kırpımı: `92` TACO `CC BY 4.0` + `28` `CC (TACO)`, `0` `ODbL` / OpenLitterMap; tüm tekil lisans ve kaynak atıfları [test-seti/README.md](test-seti/README.md) içindedir). Eğitimde kullanılan `TrashNet` ve `taco_ek_egitim` ile `0 image_id` ve `0 dHash` yakın-kopya çakışması doğrulanmıştır.
@@ -63,7 +63,7 @@ sudo python3 olcum/calistir.py --takim game-of-stones
 | **Toplam** | **`0` `ODbL` / `NC` / `SA`** | **602** | **556** | **502** | **1.117** | **197** | **2.974** | — |
 
 - **Doğrulama (`docs/veri_paketi_raporu.json`, `docs/bolme_raporu.json`, `docs/g19_zor_ve_ood_raporu.json`):** `0` `ODbL` / OpenLitterMap görseli, `0` EXIF/GPS üstverisi (`K-45`), `0` dosya adı kuralı hatası (`K-17`), bölmeler arası `0` `image_id` çakışması ve `0` çapraz `dHash <= 5` yakın-kopya çifti (`K-18`). Kilitli test ve zor örnekler görsel gizlilik açısından (`K-46`) incelenmiş; okunabilir kargo etiketi içeren TACO görselleri (`820`, `1151`) betikte kalıcı olarak dışlanmıştır. Çekim ve temizleme sözleşmesi [docs/cekim_protokolu.md](docs/cekim_protokolu.md), saha/O1 kurulum adımları [docs/saha_ve_o1_kurulum.md](docs/saha_ve_o1_kurulum.md), demo akışı [docs/video_senaryosu.md](docs/video_senaryosu.md) içindedir.
-- **Bilinen veri sınırı:** `taco_ek_egitim` içinde `cam` yalnızca `13 train / 2 val` örneğe sahiptir (`0` `Glass jar`). Kendi çekimimiz TR cam şişe/kavanoz (`MIT`) ek paketi `#34` kapsamında hazırlanmakta olup, yalnızca kilitli testte net iyileşme sağlarsa modele dahil edilecektir.
+- **Bilinen veri sınırı:** `taco_ek_egitim` içinde `cam` yalnızca `13 train / 2 val` örneğe sahiptir (`0` `Glass jar`). Kendi çekimimiz TR cam şişe/kavanoz (`MIT`) ek paketi `#34` kapsamında hazırlanmakta olup, yalnızca doğrulama (`val`) ve `cam` kalibrasyonunda net iyileşme sağlarsa (kilitli testte kıyaslanarak, `K-12`) modele dahil edilecektir.
 - **Eğitim süreci:** Nesne-grubu bölme (`training/bolme.py`, `tohum=42`, 0 yakın-kopya) ve `src/onisleme.py` ile bit-birebir önişleme (`K-26 max_fark=0.0`). CUDA GPU ortamında toplam `270 sn` (`training/egit.py`): `5` epoch başlık ısıtma (`lr=1.5e-3`, `yigin=32`) + `16` epoch üst blok ince ayarı (`donuk_blok=10`, `lr_govde=6e-5`, `agirlik_azaltma=5e-4`, `label_smoothing=0.05`, `saha_orani=0.45`). En iyi model (`epoch 11`, `val dogruluk = %93,38`, `val makro_f1 = %92,27`) seçildi; ayrıntılar [docs/egitim_raporu.json](docs/egitim_raporu.json) ve [docs/ablasyon_raporu.md](docs/ablasyon_raporu.md) içindedir.
 - **Belirsizlik:** Sıcaklık ölçekleme (`T = 0.757`, `ECE: 0.0491 -> 0.0284`) ve enerji skoru `E = -T·logsumexp(logit/T)` (`esik = -1.0159`, `%90` kapsam hedefi); yalnızca `val` setinde (`n=393`, `test-seti/` hariç) kalibre edilip `model/esik.json`'da tutulur (`docs/kalibrasyon_raporu.json`, [docs/guvenilirlik_egrisi.png](docs/guvenilirlik_egrisi.png)). O1 donanımında TIDL `val` logitleriyle son doğrulama yapılacaktır.
 - **Hızlandırıcıya derleme:** TI `edgeai-tidl-tools` (`rel_11_00`, `SOC=am67a`, `onnxruntime_tidl 1.15.0`) ve `training/tidl_derle.py` ile `40` eğitim kalibrasyon karesi (`15` iterasyon) kullanılarak derlendi (`435 sn`, [docs/tidl_derleme_raporu.json](docs/tidl_derleme_raporu.json)). Kuantizasyon kıyaslaması (`val n=393`, FP32 `%93,38`):
@@ -75,17 +75,75 @@ sudo python3 olcum/calistir.py --takim game-of-stones
 
 ## Sonuçlar
 
-`olcum/calistir.py` ile `test-seti/` üzerinde elde edilen sonuçlar (`sonuc.json`).
+> **Ölçüm tutarlılığı notu (`K-25`):** Aşağıdaki ilk tablo yalnızca T3 Gemstone O1 kartında `sudo python3 olcum/calistir.py --takim game-of-stones` ile alınacak resmî `sonuc.json` değerlerine ayrılmıştır. PC CPU veya host-emülasyon ön ölçümleri ayrı alt tablolarda ortam etiketiyle verilmiştir.
 
-| | Değer |
+### Resmî O1 ölçümü (`test-seti/`, `n = 120`, `G-36` / `G-41` — şablon)
+
+| Metrik (`sonuc.json`) | Değer |
 |---|---|
-| Doğruluk (top-1) | TODO |
-| Makro-F1 | TODO |
+| Sağlayıcı / `tidl_kullanildi` | TODO *(hedef: `TIDLExecutionProvider` / `1.0`)* |
+| Sıcaklık (`T`) / Enerji eşiği (`esik`) | TODO *(`G-34` final `model/esik.json`)* |
+| Doğruluk (top-1, `metrik_degeri`) | TODO |
+| Makro-F1 (`ek_metrikler.makro_f1`) | TODO |
 | "Emin değilim" oranı / kabul edilenlerde doğruluk | TODO |
-| FPS | TODO |
-| Gecikme ortalama / p95 (ms) | TODO |
+| FPS (`fps`) / Uçtan uca FPS (`fps_uctan_uca`) | TODO |
+| Gecikme ortalama / p95 (ms, `oturum.run`) | TODO |
+| Uçtan uca gecikme ortalama / p95 (ms) | TODO |
 
-TODO: TIDL ve yalnız CPU karşılaştırması (hız kazanımı, int8 doğruluk farkı).
+### Model A vs. Model B ablasyonu (`test-seti/`, `n = 120`, `FP32 CPU`, `esik=null`)
+
+Yalnızca temiz stüdyo verisi (**Model A: TrashNet**) ile gerçek saha kırpımları eklenmiş üretim modeli (**Model B: TrashNet + 193 TACO**) birebir aynı `training/egit.py` kodu, K2 bölmesi ([docs/bolme_raporu.json](docs/bolme_raporu.json)) ve `tohum=42` ile karşılaştırılmıştır (ayrıntılar: [docs/ablasyon_raporu.md](docs/ablasyon_raporu.md)):
+
+| Metrik | Model A *(yalnız TrashNet)* | Model B *(TrashNet + 193 TACO)* | Fark (`B − A`) |
+|---|---:|---:|---:|
+| **Top-1 Doğruluk (`dogruluk`)** | %60,83 *(73/120)* | **%72,50** *(87/120)* | **+11,67 puan** |
+| **Makro-F1 (`makro_f1`)** | %56,34 | **%70,85** | **+14,51 puan** |
+| **3'lü DOA / Mavi Kutu Doğruluğu** | %78,33 *(94/120)* | **%91,67** *(110/120)* | **+13,33 puan** |
+| `pet` / `cam` / `metal` / `kagit-karton` | %70,0 / %13,3 / %70,0 / %90,0 | **%83,3 / %33,3 / %80,0 / %93,3** | +13,3 / +20,0 / +10,0 / +3,3 |
+
+*(Not: `#34` kapsamında hazırlanan kendi çekim TR `cam` ek paketiyle `Model B v3` eğitilirse bu tabloya üçüncü bir sütun olarak eklenecektir.)*
+
+### TIDL vs. yalnız CPU karşılaştırması ve katman ayrımı (`K-14` — şablon)
+
+`training/o1_dogrula.py` (`G-31` / `G-36`) çıktısıyla doldurulmak üzere hazırlanmıştır. Host emülasyonu CPU üzerinde simülasyon yaptığı için gerçek kart gecikmesini yansıtmaz; yalnızca doğruluk ve `C7x` katman ayrımını doğrular ([docs/tidl_derleme_raporu.json](docs/tidl_derleme_raporu.json)):
+
+| Sağlayıcı / Mod | Ortam | Doğruluk | Makro-F1 | Ort. Gecikme (ms) | P95 (ms) | FPS | Katman (`C7x / CPU`) |
+|---|---|---:|---:|---:|---:|---:|---|
+| CPU (`FP32`, `esik=null`) | Host referans | %72,50 | %70,85 | — | — | — | `0 / 100` |
+| TIDL (`16-bit`, `esik=null`) | Host emülasyonu | %72,50 | %70,72 | — | — | — | `100 / 0` (`1` subgraph) |
+| CPU (`CPUExecutionProvider`) | O1 kartı *(G-36)* | TODO | TODO | TODO | TODO | TODO | `0 / 100` |
+| TIDL (`TIDLExecutionProvider`) | O1 kartı *(G-36)* | TODO | TODO | TODO | TODO | TODO | `100 / 0` (`1` subgraph) |
+
+- **O1 hız kazanımı (TIDL / CPU):** TODO *(`G-36` `o1_dogrula.py` sonrası eklenecek)*
+
+### Kalibrasyon ve risk–kapsam eğrisi (`K2 val`, `n = 393`, `K-12`)
+
+Kilitli `test-seti/`'ne dokunulmadan yalnızca `val` logitleriyle (`training/kalibre.py`, FP32 taslak) sıcaklık `T = 1,00 → 0,757`, `ECE = %4,91 → %2,84` (`-%42`), `NLL = 0,2384 → 0,2240` değerlerine indirilmiştir. Seçilen çalışma noktasında (`esik = -1,0159`, `%89,82` kapsam / `%10,18` red) kabul doğruluğu `%93,38 → %95,47` yükselmiştir (`AURC = 0,0129`, `Hata AUROC = 0,8577`; ayrıntılar: [docs/kalibrasyon_raporu.json](docs/kalibrasyon_raporu.json)). O1 TIDL `val` logitleriyle (`#31`) nihai doğrulama sonrası grafik aynı `training/guvenilirlik_ciz.py` betiğiyle yenilenecektir.
+
+![Model B sıcaklık kalibrasyonu ve risk–kapsam eğrisi](docs/guvenilirlik_egrisi.png)
+
+### Zor örnek ve 4 sınıf dışı (OOD) analizi (`K-19`, `FP32 CPU`, `T=0,757`, `esik=-1,0159`)
+
+Tüm örnekler `test-seti/goruntuler/` dışındadır ([docs/zor_ood_raporu.md](docs/zor_ood_raporu.md), [docs/zor_ood_raporu.json](docs/zor_ood_raporu.json)):
+
+| Küme | Adet | Ham 4-Sınıf Doğruluk | Red (`emin değilim`) | Kabul Doğruluğu | Yanlış DOA Kabulü | AUROC |
+|---|---:|---:|---:|---:|---:|---:|
+| G-19 Zor Örnekler *(TACO)* | 40 | %60,00 *(DOA %72,50)* | %42,50 *(17/40)* | **%78,26** *(DOA %82,61)* | — | `0,8125` *(hata)* |
+| `ood_seti` *(saf TACO OOD)* | 60 | — | %25,00 *(15/60)* | — | %16,67 *(10/60)* | `0,6688` *(ID/OOD)* |
+| `trashnet_ood` *(TrashNet `trash`)* | 137 | — | %37,96 *(52/137)* | — | %16,79 *(23/137)* | `0,7532` *(ID/OOD)* |
+| **Birleşik OOD** | **197** | — | **%34,01** *(67/197)* | — | **%16,75** *(33/197)* | **`0,7275`** *(ID/OOD)* |
+
+- Kırık cam (`Broken glass`, `n=2`) örneklerinin **`%100`'ü (`2/2`)** güvenli biçimde `"emin değilim"` olarak reddedilmiştir; en riskli OOD kategorisi `Aluminium foil` (`%66,7` yanlış DOA kabulü), `Plastic straw` / `Rope & strings` / `Foam cup` / `Squeezable tube` için yanlış DOA kabulü **`%0,0`**'dır.
+
+### Çıkarım başına enerji ölçümü (`G-35` / `K-30` — şablon)
+
+USB-C güç ölçer verisi `training/enerji_olcum_raporla.py` ile işlenip doldurulacaktır:
+
+| Mod | Ort. Güç (W) | Net Güç (W) | Ort. Gecikme (ms) | FPS | Toplam (mJ/çıkarım) | Net (mJ/çıkarım) | 1.000 Çıkarım (mWh) | FPS/W |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Boşta *(referans)* | TODO | — | — | — | — | — | — | — |
+| CPU (`CPUExecutionProvider`) | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| TIDL (`TIDLExecutionProvider`) | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
 
 ## Demo videosu
 
