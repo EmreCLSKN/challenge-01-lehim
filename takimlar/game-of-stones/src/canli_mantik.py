@@ -250,6 +250,12 @@ class Oylama:
         kazanan, sayi = Counter(self.oylar).most_common(1)[0]
         return kazanan if sayi >= self.cogunluk else None
 
+    def onde_giden(self) -> tuple[str | None, int]:
+        """En çok oy alan karar ve oy sayısı (henüz oy yoksa (None, 0))."""
+        if not self.oylar:
+            return None, 0
+        return Counter(self.oylar).most_common(1)[0]
+
     def sifirla(self) -> None:
         self.oylar.clear()
 
@@ -276,7 +282,10 @@ class CanliKarar:
         durum = {"durum": self.kapi.guncelle(kare), "karar": None, "anlik_sinif": None,
                  "anlik_karar": None, "enerji": None, "guven": None, "cikarim_yapildi": False,
                  "cikarim_ms": None, "kutu": None, "ort_cikarim_ms": self.istatistik.ortalama(),
-                 "cikarim_sayisi": self.istatistik.sayi, "kesin_sinif": None, "alt_bilgi": None}
+                 "cikarim_sayisi": self.istatistik.sayi, "kesin_sinif": None, "alt_bilgi": None,
+                 # ilerleme (sayfa "bekleniyor" yerine ne beklendiğini gösterir)
+                 "sabit_sayac": self.kapi.sabit_sayac, "sabit_gerekli": self.kapi.sabit_kare,
+                 "oy_sayisi": 0, "oy_gerekli": self.oylama.cogunluk}
         if durum["durum"] != SABIT:
             self.oylama.sifirla()
             self.sinif_oylari.clear()
@@ -304,5 +313,5 @@ class CanliKarar:
         guven = float(np.max(karar.olasilik(logit, self.T)))  # sıcaklık ölçekli en yüksek olasılık
         durum.update(karar=self.kesin, anlik_sinif=sinif, anlik_karar=anlik, enerji=e, guven=guven,
                      cikarim_yapildi=True, kesin_sinif=kesin_sinif,
-                     alt_bilgi=alt_bilgi(self.kesin, kesin_sinif))
+                     alt_bilgi=alt_bilgi(self.kesin, kesin_sinif), oy_sayisi=self.oylama.onde_giden()[1])
         return durum

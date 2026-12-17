@@ -443,5 +443,35 @@ class AltBilgiTesti(unittest.TestCase):
         self.assertIsNone(durum["alt_bilgi"])
 
 
+class IlerlemeTesti(unittest.TestCase):
+    """Sayfa 'bekleniyor' yerine neyin beklendiğini gösterir: sabitlenme ve oy sayısı."""
+
+    def test_sabitlenirken_sayac_ilerler(self):
+        ck, model = yeni_karar(sabit_kare=3), SayanModel(logit("pet"))
+        ilk = ck.isle(nesneli(), model)
+        self.assertEqual((ilk["durum"], ilk["sabit_sayac"], ilk["sabit_gerekli"]), ("hareketli", 0, 3))
+        self.assertEqual(ck.isle(nesneli(), model)["sabit_sayac"], 1)
+
+    def test_oylarken_oy_sayisi_ilerler(self):
+        ck, model = yeni_karar(sabit_kare=3, pencere=5), SayanModel(logit("pet"))
+        for _ in range(3):
+            durum = ck.isle(nesneli(), model)
+        self.assertEqual((durum["oy_sayisi"], durum["oy_gerekli"]), (0, 3))
+        sayilar = [ck.isle(nesneli(), model)["oy_sayisi"] for _ in range(3)]
+        self.assertEqual(sayilar, [1, 2, 3])
+
+    def test_titreyen_oylarda_onde_gidenin_sayisi(self):
+        o = Oylama(5)
+        for oy in ("a", "b", "a"):
+            o.ekle(oy)
+        self.assertEqual(o.onde_giden(), ("a", 2))
+        o.sifirla()
+        self.assertEqual(o.onde_giden(), (None, 0))
+
+    def test_bos_kutuda_oy_yok(self):
+        durum = yeni_karar().isle(BOS, SayanModel(logit("pet")))
+        self.assertEqual(durum["oy_sayisi"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
