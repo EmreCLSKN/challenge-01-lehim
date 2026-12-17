@@ -131,6 +131,43 @@ def kirp(kare: np.ndarray, kutu, en_kucuk: int = 32) -> np.ndarray:
     return kare[y0:y1, x0:x1]
 
 
+def dosya_fps(deger, varsayilan: float = 30.0) -> float:
+    """Video dosyasının bildirdiği FPS; bildirmezse ya da anlamsızsa (0, NaN, >240) varsayılan."""
+    try:
+        fps = float(deger)
+    except (TypeError, ValueError):
+        return varsayilan
+    return fps if math.isfinite(fps) and 1.0 <= fps <= 240.0 else varsayilan
+
+
+class OynatmaSaati:
+    """Video dosyasını duvar saatine göre, kendi FPS'inde oynatır (kamera gibi davranır).
+
+    Her kareden sonra `sonraki(simdi)` çağrılır ve (bekleme_sn, atlanacak_kare) döner:
+    erken kalınca sonraki karenin hedef zamanına kadar beklenir; işleme yavaş kalıp geride
+    kalınca zamanı geçmiş kareler atlanır. Hedef zaman başlangıçtan hesaplandığı için sabit
+    1/fps uykusunun aksine işleme süresi birikmez.
+    """
+
+    def __init__(self, fps: float, baslangic: float):
+        self.fps = fps
+        self.sifirla(baslangic)
+
+    def sifirla(self, simdi: float) -> None:
+        self.t0 = simdi
+        self.sira = 0  # son okunan karenin sırası (0: ilk kare, t0'da)
+
+    def sonraki(self, simdi: float) -> tuple[float, int]:
+        hedef = self.sira + 1
+        gecikme = simdi - (self.t0 + hedef / self.fps)
+        if gecikme < 0:
+            self.sira = hedef
+            return -gecikme, 0
+        atla = int(gecikme * self.fps)  # zamanı tümüyle geçmiş kare sayısı
+        self.sira = hedef + atla
+        return 0.0, atla
+
+
 class Oylama:
     """Son `pencere` kararın çoğunluğu; çoğunluk (pencere // 2 + 1 oy) yoksa None."""
 

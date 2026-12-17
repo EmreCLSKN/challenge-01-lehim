@@ -14,7 +14,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import karar  # noqa: E402
-from canli_mantik import CanliKarar, KareKapisi, Oylama, kirp  # noqa: E402
+from canli_mantik import CanliKarar, KareKapisi, OynatmaSaati, Oylama, dosya_fps, kirp  # noqa: E402
 
 SINIFLAR = ["pet", "cam", "metal", "kagit-karton"]
 BOS = np.full((120, 160), 40.0, dtype=np.float32)  # boş ışık kutusu: koyu, düz zemin
@@ -314,6 +314,45 @@ class CanliKararTesti(unittest.TestCase):
         kare = nesneli()
         with self.assertRaises(ValueError):
             ck.isle(kare, model)  # ilk sabit kare: model çağrılır, çıktı 1000 değer
+
+
+class OynatmaSaatiTesti(unittest.TestCase):
+    """Video dosyası duvar saatine göre oynar: erken kalınca bekler, geride kalınca kare atlar."""
+
+    def test_erken_kalinca_sonraki_kareye_kadar_bekler(self):
+        saat = OynatmaSaati(fps=10.0, baslangic=0.0)
+        bekle, atla = saat.sonraki(simdi=0.03)  # 1. kare 0,1 sn'de gösterilmeli
+        self.assertAlmostEqual(bekle, 0.07)
+        self.assertEqual(atla, 0)
+
+    def test_bekleme_birikmez_hedef_zamana_gore_hesaplanir(self):
+        # Sabit 1/fps uyku işleme süresini eklerdi; hedef zaman ise kaymaz.
+        saat = OynatmaSaati(fps=10.0, baslangic=0.0)
+        saat.sonraki(simdi=0.03)
+        bekle, _ = saat.sonraki(simdi=0.15)  # 2. kare 0,2 sn'de
+        self.assertAlmostEqual(bekle, 0.05)
+
+    def test_geride_kalinca_kare_atlar(self):
+        saat = OynatmaSaati(fps=10.0, baslangic=0.0)
+        bekle, atla = saat.sonraki(simdi=0.35)  # 1, 2, 3. karelerin zamanı geçti
+        self.assertEqual(bekle, 0.0)
+        self.assertEqual(atla, 2)  # 1 ve 2 atlanır, 3 okunur
+        bekle, atla = saat.sonraki(simdi=0.36)  # 4. kare 0,4 sn'de
+        self.assertAlmostEqual(bekle, 0.04)
+        self.assertEqual(atla, 0)
+
+    def test_sifirla_basa_sarar(self):
+        saat = OynatmaSaati(fps=10.0, baslangic=0.0)
+        saat.sonraki(simdi=5.0)
+        saat.sifirla(simdi=10.0)
+        bekle, atla = saat.sonraki(simdi=10.0)
+        self.assertAlmostEqual(bekle, 0.1)
+        self.assertEqual(atla, 0)
+
+    def test_gecersiz_fps_yerine_30_kullanilir(self):
+        for deger in (0.0, -5.0, float("nan"), float("inf"), 1000.0, None):
+            self.assertEqual(dosya_fps(deger), 30.0, deger)
+        self.assertEqual(dosya_fps(25.0), 25.0)
 
 
 if __name__ == "__main__":

@@ -66,6 +66,13 @@ class KareYardimcilariTesti(unittest.TestCase):
             self.assertFalse(canli.model_uygun_mu(SahteOturum(), 4, "model.onnx"))
         self.assertIn("giris_boyutu", hata_akisi.getvalue())
 
+    def test_kaynak_turu_dosyayi_canli_kaynaktan_ayirir(self):
+        self.assertEqual(canli.kaynak_turu(0), "kamera")
+        self.assertEqual(canli.kaynak_turu("/dev/video2"), "kamera")
+        self.assertEqual(canli.kaynak_turu("v4l2src device=/dev/video2 ! videoconvert ! appsink"), "kamera")
+        self.assertEqual(canli.kaynak_turu("rtsp://kamera/akis"), "kamera")
+        self.assertEqual(canli.kaynak_turu("demo_ham.mp4"), "dosya")
+
     def test_kutu_yoksa_kare_degismez(self):
         kare = self.bgr.copy()
         canli.kutu_ciz(kare, None)

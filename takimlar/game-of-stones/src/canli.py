@@ -16,7 +16,9 @@ Kullanım (takım klasöründen):
   python3 src/canli.py                         # kamera 0, port 8080
   python3 src/canli.py --kamera /dev/video2    # V4L2 aygıtı
   python3 src/canli.py --kamera "v4l2src device=/dev/video2 ! videoconvert ! appsink"  # GStreamer
-  python3 src/canli.py --kamera deneme.mp4 --dongu  # kamerasız deneme
+  python3 src/canli.py --kamera deneme.mp4         # video dosyası: kendi FPS'inde oynar,
+                                                  # bitince son kareyle yayında kalır
+  python3 src/canli.py --kamera deneme.mp4 --dongu  # bitince başa sar
 
 Uygulama boş ışık kutusuyla başlatılmalıdır: ilk kare "boş kutu" referansı olur. Işık ya da
 kamera değişirse web sayfasındaki "Boş kutuyu referans al" düğmesine basın.
@@ -40,7 +42,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import karar  # noqa: E402
 import onisleme  # noqa: E402
-from canli_mantik import CanliKarar, KareKapisi, Oylama, kirp, kutu_pikselleri  # noqa: E402
+from canli_mantik import (CanliKarar, KareKapisi, OynatmaSaati, Oylama, dosya_fps,  # noqa: E402
+                          kirp, kutu_pikselleri)
 
 SINIR = b"kare"
 DUZ_METIN = "text/plain; charset=utf-8"
@@ -150,7 +153,7 @@ SAYFA = """<!DOCTYPE html>
 <button onclick="fetch('/referans',{method:'POST'})">Boş kutuyu referans al</button>
 </div></div>
 <script>
-const KUTU={bos:"boş",hareketli:"nesne oynuyor",sabit:"nesne sabit"};
+const KUTU={bos:"boş",hareketli:"nesne oynuyor",sabit:"nesne sabit",bitti:"video bitti"};
 const SINIF={"DOA'ya uygun":"doa","mavi kutuya":"mavi","emin değilim":"emin"};
 const y=(v,b)=>v==null?"-":v.toFixed(b);
 const SATIRLAR=__SATIRLAR__;
@@ -158,7 +161,7 @@ function temizle(){for(const i of SATIRLAR)document.getElementById(i).textConten
 async function yenile(){
  try{const d=await (await fetch('/durum')).json();
   const k=document.getElementById('karar');
-  k.textContent=d.karar||(d.durum==="bos"?"kutu boş":"bekleniyor");k.className=SINIF[d.karar]||"";
+  k.textContent=d.karar||({bos:"kutu boş",bitti:"video bitti"}[d.durum]||"bekleniyor");k.className=SINIF[d.karar]||"";
   document.getElementById('durum').textContent=KUTU[d.durum]||"-";
   document.getElementById('anlik').textContent=d.anlik_sinif?d.anlik_sinif+" → "+d.anlik_karar:"-";
   document.getElementById('guven').textContent=d.guven==null?"-":"%"+(100*d.guven).toFixed(0);
@@ -236,7 +239,29 @@ def kaynak_coz(kamera: str):
     return int(kamera) if kamera.isdigit() else kamera
 
 
-def main() -> int:
+def kaynak_turu(kaynak) -> str:
+    """'kamera' (canlı kaynak: aygıt no, /dev/videoN, GStreamer, ağ akışı) ya da 'dosya'.
+
+    Dosya kendi FPS'inde oynatılır ve sonu vardır; kamera kendi hızında kare verir.
+    """
+    if isinstance(kaynak, int):
+        return "kamera"
+    metin = str(kaynak)
+    if "!" in metin or metin.startswith("/dev/") or "://" in metin:
+        return "kamera"
+    return "dosya"
+
+
+def _bekle(sure: float, durdur: threading.Event | None) -> bool:
+    """`sure` saniye bekler; beklerken durdurulursa True döner."""
+    if durdur is None:
+        time.sleep(max(0.0, sure))
+        return False
+    return durdur.wait(max(0.0, sure))
+
+
+def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -> int:
+    """`durdur` (testler için): kurulunca döngü Ctrl+C'ye basılmış gibi temizce biter."""
     import cv2  # yalnızca canlı demo için; degerlendir.sh OpenCV istemez
 
     from degerlendir import oturum_ac
@@ -260,9 +285,11 @@ def main() -> int:
     ap.add_argument("--pencere", type=int, default=5, help="oylama penceresi (kare)")
     ap.add_argument("--jpeg-kalite", type=int, default=70)
     ap.add_argument("--dongu", action="store_true", help="video dosyası bitince başa sar (deneme için)")
+    ap.add_argument("--bitince-cik", action="store_true",
+                    help="video dosyası bitince çık (varsayılan: son kareyle yayında kal, Ctrl+C ile çık)")
     ap.add_argument("--tam-kare", action="store_true",
                     help="modele nesne kutusu yerine tüm kareyi ver (karşılaştırma için; doğruluk düşer)")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
 
     siniflar = [s.strip() for s in a.siniflar.read_text(encoding="utf-8").splitlines() if s.strip()]
     ayar = karar.esik_yukle(a.esik)
@@ -286,14 +313,20 @@ def main() -> int:
     print(f"saglayici={saglayici} T={ayar['T']} esik={ayar['esik']} kirpma={'acik' if kirpma else 'kapali'} "
           f"web: http://<kart-ip>:{sunucu.server_address[1]}/ (Ctrl+C ile çık)", flush=True)
 
+    # Video dosyası kendi FPS'inde oynatılır (hızlı işlenip saniyeler içinde bitmesin).
+    dosya = kaynak_turu(kaynak) == "dosya"
+    saat = OynatmaSaati(dosya_fps(kap.get(cv2.CAP_PROP_FPS)), time.perf_counter()) if dosya else None
     fps, onceki_zaman = None, time.perf_counter()
+    son_jpeg, dosya_bitti = None, False
     try:
-        while True:
+        while durdur is None or not durdur.is_set():
             ok, kare = kap.read()
             if not ok:
-                if a.dongu and kap.set(cv2.CAP_PROP_POS_FRAMES, 0):
+                if dosya and a.dongu and kap.set(cv2.CAP_PROP_POS_FRAMES, 0):
+                    saat.sifirla(time.perf_counter())
                     continue
-                print("Kamera akışı bitti.", file=sys.stderr)
+                dosya_bitti = dosya
+                print("Video bitti." if dosya else "Kamera akışı bitti.", file=sys.stderr)
                 break
             kucuk = cv2.resize(kare, (160, 120))  # renkli: gri, zeminle aynı parlaklıktaki nesneyi kaçırır
             if referans_istegi.is_set():
@@ -311,9 +344,22 @@ def main() -> int:
             durum.update(fps=fps, saglayici=saglayici, esik=ayar["esik"], zaman=time.time())
             ok, jpeg = cv2.imencode(".jpg", kare, [cv2.IMWRITE_JPEG_QUALITY, a.jpeg_kalite])
             if ok:
-                yayin.guncelle(jpeg.tobytes(), durum)
-            if a.dongu and isinstance(kaynak, str) and "!" not in kaynak:
-                time.sleep(1 / 30)  # video dosyasını gerçek zamanlı hızda oynat
+                son_jpeg = jpeg.tobytes()
+                yayin.guncelle(son_jpeg, durum)
+            if saat is not None:
+                bekleme, atla = saat.sonraki(time.perf_counter())
+                for _ in range(atla):  # işleme yavaş kaldı: zamanı geçmiş kareleri atla
+                    if not kap.grab():
+                        break
+                if _bekle(bekleme, durdur):
+                    break
+        if dosya_bitti and not a.bitince_cik and son_jpeg is not None:
+            # Sayfa "bağlantı yok"a düşmesin: son kare ve "video bitti" durumu yayında kalır.
+            yayin.guncelle(son_jpeg, {"durum": "bitti", "karar": None, "fps": None,
+                                      "saglayici": saglayici, "esik": ayar["esik"], "zaman": time.time()})
+            print("Yayın açık; çıkmak için Ctrl+C.", file=sys.stderr, flush=True)
+            while not _bekle(0.5, durdur):
+                pass
     except KeyboardInterrupt:
         pass
     finally:
