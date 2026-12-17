@@ -82,13 +82,31 @@ class KareYardimcilariTesti(unittest.TestCase):
 
         for hatali in (["--pencere", "0"], ["--sabit-kare", "0"], ["--jpeg-kalite", "0"],
                        ["--jpeg-kalite", "101"], ["--nesne-orani", "0"], ["--hareket-orani", "1"],
-                       ["--piksel-esigi", "-1"], ["--isinma-kare", "-1"], ["--port", "70000"]):
+                       ["--piksel-esigi", "-1"], ["--isinma-kare", "-1"], ["--port", "70000"],
+                       ["--kutu-alan-siniri", "0"], ["--kutu-alan-siniri", "1.5"]):
             with self.subTest(hatali=hatali), contextlib.redirect_stderr(io.StringIO()) as hata, \
                     self.assertRaises(SystemExit) as cikis:
                 canli.argumanlar(hatali)
             self.assertEqual(cikis.exception.code, 2)
             self.assertIn(hatali[0], hata.getvalue())
         self.assertEqual(canli.argumanlar([]).pencere, 5)  # varsayılanlar geçerli
+        self.assertEqual(canli.argumanlar([]).kutu_alan_siniri, 0.8)
+        self.assertEqual(canli.argumanlar(["--kutu-alan-siniri", "1"]).kutu_alan_siniri, 1.0)  # 1 = kapalı
+
+    def test_turkce_cikti_cp1252_akista_cokmez(self):
+        # Windows'ta çıktı dosyaya yönlendirilince akış cp1252 olabilir; "çık"taki ı çökertiyordu.
+        import io
+
+        akis = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+        canli.konsolu_guvenli_yap(akis)
+        print("web: http://<kart-ip>:8080/ (Ctrl+C ile çık)", file=akis)
+        akis.flush()
+        self.assertIn(b"ile \xe7?k", akis.buffer.getvalue())
+
+    def test_sayfa_buyuk_degisimi_gosterir(self):
+        for ad in ("const KUTU=", "const BEKLEME="):
+            satir = canli.SAYFA.split(ad, 1)[1].split(";", 1)[0]
+            self.assertIn("buyuk_degisim:", satir)
 
     def test_gstreamer_destegi_derleme_bilgisinden_okunur(self):
         self.assertTrue(canli.gstreamer_destekli("Video I/O:\n    GStreamer:   YES (1.20.3)\n"))

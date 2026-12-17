@@ -205,7 +205,9 @@ class AnaDonguTesti(unittest.TestCase):
         def kare(sira):
             return np.full((120, 160, 3), 20 if sira < 10 else 90, dtype=np.uint8)
 
-        for isinma, beklenen in ((10, {"bos"}), (0, {"hareketli", "sabit"})):
+        # Isınmasız: karanlık kare referans olur, sonra tüm kare değişir. Bu artık modele gitmez,
+        # "büyük değişim" olarak gösterilir (kutu alanı sınırı); yine de "boş" denmez.
+        for isinma, beklenen in ((10, {"bos"}), (0, {"hareketli", "buyuk_degisim"})):
             with self.subTest(isinma=isinma):
                 durdur, durumlar = threading.Event(), []
 
@@ -354,6 +356,18 @@ class AnaDonguTesti(unittest.TestCase):
                                    "--port", "0")
         self.assertEqual(kod, 0)
         self.assertGreater(float(self.ozet()["ort_fps"]), 20.0, self.cikti)
+
+    def test_gurultulu_bos_kutu_bos_kalir(self):
+        # Karanlıkta yüksek kazanç: 640x480 karede piksel başına σ=16 gürültü. Kapı için küçültme
+        # blok ortalaması almazsa (INTER_LINEAR) gürültü eşiği aşıp boş kutuyu "nesne var" yapıyordu.
+        def gurultulu(sira):
+            rng = np.random.default_rng(sira)
+            return np.clip(90 + rng.normal(0, 16, (480, 640, 3)), 0, 255).astype(np.uint8)
+
+        kod, _ = self.kayitla([SahteKamera(12, kare_uret=gurultulu)], "--kamera", "video.mp4",
+                              "--port", "0", "--bitince-cik")
+        self.assertEqual(kod, 0)
+        self.assertEqual({d["durum"] for d in self.durumlar}, {"bos"})
 
     def test_video_kare_hizi_dosya_fps_ini_asmaz(self):
         # R11: ilk aralık döngüden önceki ana göre ölçülünce FPS ilk saniyelerde yüzlerce çıkıyordu.

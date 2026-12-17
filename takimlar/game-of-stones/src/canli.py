@@ -270,9 +270,9 @@ function gecmisIslemi(son,d){
 }
 </script>
 <script>
-const KUTU={bos:"boş",hareketli:"nesne oynuyor",sabit:"nesne sabit",bitti:"video bitti",
+const KUTU={bos:"boş",hareketli:"nesne oynuyor",sabit:"nesne sabit",buyuk_degisim:"büyük değişim",bitti:"video bitti",
  yeniden_baglaniyor:"kamera yeniden bağlanıyor",hazirlaniyor:"kamera hazırlanıyor"};
-const BEKLEME={bos:"kutu boş",hareketli:"nesne oynuyor",sabit:"inceleniyor",bitti:"video bitti",
+const BEKLEME={bos:"kutu boş",hareketli:"nesne oynuyor",sabit:"inceleniyor",buyuk_degisim:"kadrajda büyük değişim",bitti:"video bitti",
  yeniden_baglaniyor:"kamera bağlanıyor",hazirlaniyor:"hazırlanıyor"};
 const SINIF={"DOA'ya uygun":"doa","mavi kutuya":"mavi","emin değilim":"emin"};
 const KISA={"DOA'ya uygun":"DOA","mavi kutuya":"mavi","emin değilim":"emin değil"};
@@ -543,6 +543,9 @@ def argumanlar(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--dongu", action="store_true", help="video dosyası bitince başa sar (deneme için)")
     ap.add_argument("--bitince-cik", action="store_true",
                     help="video dosyası bitince çık (varsayılan: son kareyle yayında kal, Ctrl+C ile çık)")
+    ap.add_argument("--kutu-alan-siniri", type=float, default=0.8,
+                    help="nesne kutusu karenin bu oranından büyükse modele verilmez: kadrajda kişi, ışık "
+                         "değişimi ya da gürültü (1 = kapalı)")
     ap.add_argument("--tam-kare", action="store_true",
                     help="modele nesne kutusu yerine tüm kareyi ver (karşılaştırma için; doğruluk düşer)")
     a = ap.parse_args(argv)
@@ -555,11 +558,20 @@ def argumanlar(argv: list[str] | None = None) -> argparse.Namespace:
         (a.piksel_esigi > 0, "--piksel-esigi pozitif olmalı"),
         (a.isinma_kare is None or a.isinma_kare >= 0, "--isinma-kare negatif olamaz"),
         (0 <= a.port <= 65535, "--port 0-65535 arasında olmalı"),
+        (0 < a.kutu_alan_siniri <= 1, "--kutu-alan-siniri 0'dan büyük, en çok 1 olmalı"),
     ]
     for gecerli, mesaj in kurallar:
         if not gecerli:
             ap.error(mesaj)
     return a
+
+
+def konsolu_guvenli_yap(*akislar) -> None:
+    """Windows'ta çıktı dosyaya/boruya yönlendirilince akış cp1252 olabilir; Türkçe harfler (ı, ş, ğ)
+    UnicodeEncodeError ile demoyu çökertmesin: kodlanamayan harf '?' yazılır."""
+    for akis in akislar:
+        if hasattr(akis, "reconfigure"):
+            akis.reconfigure(errors="replace")
 
 
 def _cv2_yukle():
@@ -725,7 +737,9 @@ class CanliDongu:
             self.yayin.guncelle(self.son_jpeg, durum)
 
     def _modelden_gecir(self, kare: np.ndarray) -> dict:
-        kucuk = self.cv2.resize(kare, (160, 120))  # renkli: gri, zeminle aynı parlaklıktaki nesneyi kaçırır
+        # Renkli kalır (gri, zeminle aynı parlaklıktaki nesneyi kaçırır). INTER_AREA blok ortalaması alır:
+        # karanlıkta kamera kazancının gürültüsünü INTER_LINEAR'dan ~2 kat fazla bastırır, daha da hızlıdır.
+        kucuk = self.cv2.resize(kare, (160, 120), interpolation=self.cv2.INTER_AREA)
         if self.referans_istegi.is_set():
             self.referans_istegi.clear()
             self.ck.kapi.referans_al(kucuk)
@@ -764,6 +778,7 @@ class CanliDongu:
 
 def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -> int:
     """`durdur` (testler için): kurulunca döngü Ctrl+C'ye basılmış gibi temizce biter."""
+    konsolu_guvenli_yap(sys.stdout, sys.stderr)
     a = argumanlar(argv)
     cv2 = _cv2_yukle()
     if cv2 is None:
@@ -798,7 +813,8 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
     def cikarim(bgr: np.ndarray, kutu) -> np.ndarray:
         return oturum.run(None, {girdi: model_girdisi(bgr, kutu, kirpma)})[0]
 
-    ck = CanliKarar(siniflar, ayar, KareKapisi(a.piksel_esigi, a.nesne_orani, a.hareket_orani, a.sabit_kare), Oylama(a.pencere))
+    ck = CanliKarar(siniflar, ayar, KareKapisi(a.piksel_esigi, a.nesne_orani, a.hareket_orani, a.sabit_kare),
+                    Oylama(a.pencere), kutu_alan_siniri=a.kutu_alan_siniri)
     threading.Thread(target=sunucu.serve_forever, daemon=True).start()
     print(f"saglayici={saglayici} T={ayar['T']} esik={ayar['esik']} kirpma={'acik' if kirpma else 'kapali'} "
           f"web: http://<kart-ip>:{sunucu.server_address[1]}/ (Ctrl+C ile çık)", flush=True)
