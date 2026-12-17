@@ -1,4 +1,4 @@
-# Deprem Canlı: uçta insan ve araç tespiti, insan görülünce SOS Wi-Fi
+# Deprem Yardım Ağı: uçta insan ve araç tespiti, insan görülünce SOS Wi-Fi
 
 T3 Gemstone O1'e bağlı kamera, afet bölgesindeki sokakları yüksekten izler. YOLOX-nano-lite modeli insanları
 ve araçları kartın yapay zekâ hızlandırıcısında (TIDL, C7x/MMA) gerçek zamanlı tespit eder. Bir insan
@@ -36,11 +36,11 @@ Bu proje, bir çatıya, direğe ya da araca bağlanan küçük bir birimle bu ik
 | Parça | Ayrıntı | Bağlantı |
 |---|---|---|
 | T3 Gemstone O1 | TI AM67A (J722S): 4× Cortex-A53, 2× C7x DSP + MMA yapay zekâ hızlandırıcısı, VPAC (ISP, ölçekleyici), donanım H.264 kodlayıcı | USB-C: hem güç hem USB ağı (`192.168.7.2`) |
-| Raspberry Pi Camera V2 | Sony IMX219, 8 MP; 1920×1080 @ 30 FPS ham Bayer olarak kullanılır | MIPI CSI-2, "Camera Cable Standard-Mini" kablo, kartta **J11** soketi (CSI0) |
+| Raspberry Pi Camera Module V2 | Sony IMX219, 8 MP; 1920×1080 @ 30 FPS ham Bayer olarak kullanılır | MIPI CSI-2, "Camera Cable Standard-Mini" kablo, kartta **J11** soketi (CSI0). Çalıştırma: `sudo ./calistir.sh --kaynak csi0` (CSI1'e takılıysa `csi1`) |
 | Bilgisayar (Mac) | Karta güç verir, canlı görüntüyü tarayıcıda gösterir | USB-C |
 | Wi-Fi (isteğe bağlı) | `wlan0` arayüzü varsa SOS erişim noktası gerçekten açılır; yoksa simüle edilir | kart üstü / USB |
 
-Düzenek demoda bir binanın çatısına, sokağı yukarıdan görecek şekilde kuruldu:
+Canlı test T3 binasında yapıldı; düzenek sokağı yukarıdan görecek şekilde kuruldu:
 
 ![Düzenek](docs/duzenek.jpg)
 
@@ -62,7 +62,7 @@ Kablo takma adımları ve sorun giderme: [docs/canli-demo.md](docs/canli-demo.md
    ▼
  Ön işleme: 416×416'ya oran korunarak küçültme, gri dolgu, BGR→RGB                      [CPU]
    ▼
- YOLOX-nano-lite: tüm ağ + kutu çözümleme + NMS (tek TIDL alt-grafı, 1,46 GMAC, 8 bit)  [C7x/MMA]
+ YOLOX-nano-lite: tüm ağ + kutu çözme + NMS (tek TIDL alt grafiği, 1,46 GMAC, 8 bit)     [C7x/MMA]
    ▼
  Sınıf bazlı NMS, koordinatları kareye geri çevirme                                      [CPU]
    ▼
@@ -186,51 +186,69 @@ Canlı uygulamanın tüm seçenekleri (elle pozlama, kayıt, eşik, CPU karşıl
 
 ## Model
 
-- **Mimari:** YOLOX-nano-lite (TI'nin TIDL için uyarladığı YOLOX-nano: SiLU yerine ReLU vb.), giriş boyutu
-  416×416, 1,46 GMAC.
+- **Mimari:** YOLOX-nano-lite (TI'nin TIDL için uyarladığı YOLOX-nano: SiLU yerine ReLU vb.), giriş
+  416×416, yaklaşık 2,24 milyon parametre, 1,46 GMAC.
 - **Model biçimi:** ONNX (opset 17) + TIDL derleme çıktısı (`artifacts/`).
 - **Model dosyaları:** [`model/yolox-nano-lite-person-vehicle/`](model/) altında, repoda (~16 MB).
-- **Görev türü:** nesne tespiti, 2 sınıf: `person` (insan), `vehicle` (araç).
+- **Görev türü:** nesne tespiti, 2 sınıf: `person` (0), `vehicle` (1). SOS paylaşımını `person` sınıfı
+  tetikler; `vehicle` ekranda gösterilir.
 - **Başarım metriği ve gerekçesi:** **mAP@0.5**: sınıf başına AP@0.5'in ortalaması (COCO yöntemi,
   101 noktalı ara değerleme).
-  - Tek bir güven eşiğine bağlı değildir; modelin tüm eşiklerdeki kesinlik-duyarlılık dengesini ölçer.
-  - IoU eşiği 0,5 seçildi, çünkü yüksekten bakan kamerada insanlar birkaç on piksellik küçük nesnelerdir.
-    Bu görevde önemli olan, kişinin bulunması ve yaklaşık yerinin bilinmesidir; kutunun sınırının
-    piksel piksel doğru olması kararı değiştirmez.
+  - Kurtarmada asıl hata insanı kaçırmaktır. Ama her şeyi insan sanan bir model de ağı boşuna açar.
+    mAP@0.5, tek bir güven eşiğine bağlı kalmadan kaçırmayı (duyarlılık) ve yanlış alarmı (kesinlik)
+    birlikte ölçer.
+  - IoU eşiği 0,5 seçildi. Yüksekten bakan kamerada insanlar birkaç on piksellik küçük nesnelerdir.
+    Enkazda kısmen görünen bir insanın kutu sınırı da zaten belirsizdir. Bu görevde önemli olan,
+    kişinin bulunması ve yaklaşık yerinin bilinmesidir; daha sıkı bir IoU eşiği, karar açısından önemsiz
+    kutu farklarını cezalandırırdı.
   - Ek metrik olarak, canlı uygulamanın çalıştığı 0,4 eşiğinde **insan duyarlılığı (recall)** raporlanır.
-    Bu senaryoda bir insanı kaçırmak (ağ açılmaz), yanlış alarmdan (ağ boşuna açılır) daha pahalıdır.
   - Ayrıca mAP@0.5:0.95, sınıf başına AP, uçtan uca ve yalnız model gecikmesi raporlanır.
   - `src/degerlendir.py`'nin AP@0.5 hesabı, aynı tahminler üzerinde `pycocotools` ile aynı sonucu verdi.
-- **Eğitim verisi:** Roboflow'dan COCO biçiminde dışa aktarılan, `person` ve `vehicle` kutularıyla
-  etiketlenmiş veri seti (sürüm 4, 13 Aralık 2026). ⚠ *Görüntü sayısı (eğitim/doğrulama), görüntülerin
-  kaynağı ve veri setinin lisansı eklenecek.*
+- **Eğitim verisi:** Takımımızın Havacılıkta Yapay Zekâ yarışması için hazırladığı RGB hava görüntüsü
+  veri seti (Roboflow: `golden-hawks/train-jttoi`, sürüm 4). Veri seti repoda paylaşılmaz.
+  - **Kaynak:** VALID, VisDrone, DOTA ve Maurer UAV Multispectral veri setlerinden seçilen görüntüler;
+    bir bölümünün etiketlemesini takım yaptı.
+  - **Seçim gerekçesi:** VisDrone nesne ve sahne çeşitliliği, DOTA tepeden bakışta farklı açılardaki
+    araçlar, VALID yere 90 derece dik çekimler, Maurer ise eşlenmiş RGB ve termal görüntüler sunar. Bu
+    projede yalnızca RGB görüntüler kullanıldı.
+  - **Temizleme:** Gereksiz ve kalitesiz görüntüler çıkarıldı. Aşırı öğrenmeyi (overfitting) önlemek
+    için bazı örnekler azaltılıp farklı görüntülerle çeşitlendirildi.
+  - **Boyut:** eğitim kümesi yaklaşık 55 bin, doğrulama kümesi 2730 görüntü. Roboflow projesinin
+    genelinde 148.915 insan ve 252.843 araç kutusu vardır (17 Aralık 2026).
+  - **Etiketleme biçimi:** sınırlayıcı kutu, COCO JSON.
+  - **Sınıf süzme:** Yalnızca `person` ve `vehicle` tutuldu. Diğer sınıfların kutuları silindi, o
+    görüntüler negatif örnek olarak kaldı.
 - **Test verisi:** `test-seti/` altında, [Test Seti Biçimleri](https://docs.t3gemstone.org/tr/competitions/t3-gemstone-challenge/edge-ai/test-set-formats)'ne
   göre (YOLO etiketleri). Kaynağı, demo düzeneğindeki kameradan `--ham-kaydet` ile alınan, üstüne kutu
   çizilmemiş ve eğitimde kullanılmamış karelerdir. Kareler elle etiketlenir ve
   [`src/test_seti_hazirla.py`](src/test_seti_hazirla.py) ile klasöre alınır (adımlar:
   [test-seti/README.md](test-seti/README.md)). ⚠ *Örnek ve nesne sayısı, çekim yeri/tarihi eklenecek.*
-- **Eğitim süreci:** TI EdgeAI-ModelMaker ile Google Colab'da, TI'nin COCO'da önceden eğittiği
-  `yolox-nano-lite-mmdet-coco-416x416` ağırlıklarından ince ayar (fine-tuning). Ayrıntılar ve yeniden
-  üretme: [training/README.md](training/README.md). ⚠ *Epoch sayısı ve eğitim süresi eklenecek.*
-- **Hızlandırıcıya derleme:** ModelMaker'ın derleme adımı (edgeai-benchmark + TIDL araçları 11.1,
-  hedef `AM67A`). 8 bit niceleme, eğitim verisinden 50 kare ile kalibrasyon. Tespit başlığının son
-  evrişimleri (`cls`, `reg`, `obj`; 3 ölçek) doğruluk kaybını azaltmak için 16 bit bırakıldı. Modelin
-  kartta Edge AI 11.0 ile `TIDLExecutionProvider` üzerinde çalıştığı canlı demoda doğrulandı.
-- **Hızlandırıcıda / CPU'da çalışan kısım:**
-  - **C7x/MMA (TIDL):** ağın tamamı tek bir alt-graf (`subgraph_0`, 271 ONNX düğümünün hepsi, 122 TIDL
-    katmanı). YOLOX kutu çözümleme ve NMS de buna dahildir (`TIDL_DetectionOutputLayer`). CPU'ya düşen
-    ağ katmanı yoktur.
-  - **CPU (Cortex-A53):** 416×416'ya oran korunarak küçültme ve float'a çevirme; çıkıştan sonra sınıf
-    bazlı NMS (`cv2.dnn.NMSBoxes`) ve kutuları kare koordinatına geri çevirme; takipçi, çizim, JPEG.
-  - **Diğer donanım blokları (canlı uygulamada):** ISP ve ölçekleme VPAC'ta, video kaydı donanım H.264
-    kodlayıcıda yapılır. NV12→BGR çevirme CPU'dadır.
-- **Hazır model kullanıldıysa:** Başlangıç ağırlıkları TI edgeai-tensorlab model zoo'sundaki
-  YOLOX-nano-lite (COCO). Kodu edgeai-mmdetection (BSD-3-Clause + Apache-2.0) ve YOLOX'a (Apache-2.0)
-  dayanır.
+- **Eğitim süreci:** TI'nin COCO'da önceden eğittiği `yolox-nano-lite-mmdet-coco-416x416`
+  ağırlıklarından başlanarak, TI EdgeAI-ModelMaker (`t3gemstone/edgeai-tensorlab`) ile ince ayar.
+  10 epoch, batch 8, öğrenme oranı 0,002, tek GPU (Google Colab), yaklaşık 4 saat. Ayrıntılar:
+  [training/README.md](training/README.md).
+- **Hızlandırıcıya derleme:**
+  1. Eğitilen model ONNX'e aktarıldı.
+  2. EdgeAI-ModelMaker'ın derleme adımı `target_device: AM67A` ile çalıştırıldı (TIDL araçları 11.1).
+  3. Model 8 bite nicemlendi. Tespit başının 9 çıkış katmanı (`cls`, `reg`, `obj` × 3 ölçek), doğruluk
+     kaybını azaltmak için 16 bit bırakıldı.
+  4. Kalibrasyon, eğitim kümesinden 50 görüntü × 50 tur ile yapıldı.
+  5. Çıkan `artifacts/` kartta ONNX Runtime ve `TIDLExecutionProvider` ile yüklenir
+     ([`src/dedektor.py`](src/dedektor.py)). Kartta Edge AI 11.0 ile çalıştığı canlı testte doğrulandı.
+- **Hızlandırıcıda çalışan kısım:** Sinir ağının tamamı tek bir TIDL alt grafiği (`subgraph_0`, 122 TIDL
+  katmanı) olarak C7x/MMA'da çalışır: 84 evrişimin hepsi, ReLU, MaxPool, Resize ve Concat katmanları.
+  Kutu çözme ve ağın NMS adımı da `TIDL_DetectionOutputLayer` katmanı olarak bu alt grafiğin içindedir.
+- **CPU'da kalan kısım:** Modelden CPU'ya kalan katman yoktur. CPU'da (Cortex-A53) ön işleme
+  (yeniden boyutlandırma, dolgu, kanal sırası), skor eşiği, [`src/dedektor.py`](src/dedektor.py) içindeki
+  sınıf bazlı NMS ve kutuların kare koordinatına geri çevrilmesi çalışır; canlı uygulamada bunlara
+  takipçi, çizim ve JPEG eklenir. Canlı uygulamada ISP ve ölçekleme VPAC'ta, video kaydı donanım H.264
+  kodlayıcıda yapılır; NV12→BGR çevirme CPU'dadır.
+- **Hazır model kullanıldıysa:** Başlangıç ağırlıkları YOLOX-nano-lite COCO, Texas Instruments
+  edgeai-modelzoo (BSD-3-Clause).
 
 ## Sonuçlar
 
-`olcum/calistir.py` ile `test-seti/` üzerinde elde edilen sonuçlar (`sonuc.json`), TIDL hızlandırıcısında:
+`olcum/calistir.py` ile `test-seti/` üzerinde elde edilen sonuçlar (`sonuc.json`), kartta TIDL hızlandırıcısında:
 
 | | Değer |
 |---|---|
@@ -240,14 +258,31 @@ Canlı uygulamanın tüm seçenekleri (elle pozlama, kayıt, eşik, CPU karşıl
 | Gecikme ortalama / p95 (ms) | ⚠ |
 | Yalnız model gecikmesi (`session.run`) | ⚠ |
 
-**Canlı demo ölçümü** (kartın ekran kaydından; 1280×720 kamera, TIDL, aynı anda yayın ve kayıt açık):
+**Eğitimdeki doğrulama sonuçları** (bilgisayarda ölçüldü; test seti ya da kart ölçümü değildir):
+
+Float model, doğrulama kümesi, 2730 görüntü, `person` + `vehicle`:
+
+| Epoch | mAP@0.5 | mAP@0.5:0.95 | Küçük | Orta | Büyük |
+|---|---|---|---|---|---|
+| 8 | %49,0 | %27,1 | %19,3 | %54,2 | %49,8 |
+| 9 | %49,4 | %27,4 | %19,6 | %54,5 | %50,2 |
+| **10 (son)** | **%49,8** | **%27,6** | **%19,9** | **%54,8** | **%50,2** |
+
+Küçük, orta ve büyük sütunları, nesne boyutuna göre mAP@0.5:0.95 değeridir.
+
+Karta derlenmiş model (8 bit, TIDL emülasyonu, 500 görüntü): mAP@0.5 %44,1 · mAP@0.5:0.95 %17,9
+(küçük %11,7 · orta %39,2 · büyük %41,3). İki ölçümün görüntü sayısı farklı olduğu için aradaki fark
+yalnızca nicemleme kaybı sayılamaz.
+
+**Canlı test ölçümü** (T3 binasında; kartın kendi kaydından, 1280×720 kamera, TIDL, aynı anda yayın ve
+kayıt açık):
 
 | | Değer |
 |---|---|
 | Dedektör adımı (ön işleme + TIDL + NMS) | 63–65 ms (15–16 FPS) |
 | Tüm döngü (kamera → çizim → JPEG → kayıt) | 8,7–9,2 FPS |
 
-Canlı demodaki dedektör süresi yalnız hızlandırıcının süresi değildir. 1280×720 karenin CPU'da
+Canlı testteki dedektör süresi yalnız hızlandırıcının süresi değildir. 1280×720 karenin CPU'da
 küçültülmesini, NMS'yi ve o sırada aynı CPU'yu paylaşan görüntü çevirme, JPEG ve kayıt işlerinin etkisini
 de içerir. `degerlendir.sh` bu yüzden yalnız `session.run` süresini ayrıca raporlar.
 
@@ -261,38 +296,45 @@ karelerden farklı bir sahneye çevrilerek modelin test verisinden avantaj almad
 
 ## Bu yarışmadaki katkı
 
-Model, takımın daha önce eğittiği YOLOX-nano-lite modelidir (ModelMaker çalıştırması 13 Aralık 2026).
-Bu yarışma kapsamında yapılanlar:
+Veri seti, takımımızın Havacılıkta Yapay Zekâ yarışması için hazırladığı veri setidir. Bu yarışma
+kapsamında yapılanlar:
 
-- Modelin O1'in TIDL hızlandırıcısında çalıştırılması (`src/dedektor.py`, TI model paketini doğrudan okur).
-- IMX219 kamera hattının ISP ve donanım ölçekleyiciyle kurulması, güneş altı için elle pozlama.
-- Takipçi ve insan görülünce açılan SOS Wi-Fi paylaşımı mantığı.
-- Tarayıcıda canlı izleme, donanım H.264 kaydı, Mac'ten tek komutla çalıştırma.
+- Veri setinin insan ve araç sınıflarına indirilmesi.
+- YOLOX-nano-lite modelinin eğitilmesi.
+- Modelin nicemlenmesi ve O1'in AM67A hızlandırıcısı için derlenmesi.
+- Kart üzerinde çalışan tespit uygulaması: IMX219 kamera hattı (ISP, donanım ölçekleyici, güneş altı için
+  elle pozlama), takipçi, insan görülünce açılan SOS Wi-Fi ağı, tarayıcıdan izlenen canlı panel ve
+  donanım H.264 kaydı.
 - Jüri değerlendirmesi için `degerlendir.sh`, mAP@0.5 ölçümü ve test seti hazırlama aracı.
 
 ## Kullanılan yapay zekâ araçları
 
-- **Claude (Anthropic):** repoyu şablona göre düzenleme, bu README ve `degerlendir.py` /
-  `test_seti_hazirla.py` betiklerinin yazımı.
-- ⚠ *Geliştirmede kullanılan diğer yapay zekâ araçları eklenecek.*
+Claude (Anthropic): uygulama kodunun, değerlendirme betiğinin ve belge taslaklarının hazırlanmasında
+kullanıldı.
 
 ## Takım ve lisans
 
-- **Takım:** Golden Hawks Gemstone (5 kişi)
-- **Takım Kaptanı:** ⚠ *GitHub kullanıcı adı*
-- **Üyeler:** [@Mangan61](https://github.com/Mangan61), ⚠ *diğer üç üyenin GitHub kullanıcı adları*
-- **Danışman:** ⚠ *var / yok*
+- **Takım:** Golden Hawks Gemstone
+- **Takım Kaptanı:** [@yusufmervan19](https://github.com/yusufmervan19)
+- **Üyeler:** [@fatih-top](https://github.com/fatih-top), [@Mangan61](https://github.com/Mangan61),
+  [@mcaner27](https://github.com/mcaner27), [@ahmeterenyvs](https://github.com/ahmeterenyvs)
+- **Danışman:** yok
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
 - **Üçüncü taraf model, veri seti ve kütüphaneler:**
 
-| Bileşen | Kullanım | Lisans |
+| Bileşen | Kullanım | Lisans / kullanım koşulu |
 |---|---|---|
-| [YOLOX](https://github.com/Megvii-BaseDetection/YOLOX) | model mimarisi | Apache-2.0 |
-| [TI edgeai-tensorlab](https://github.com/TexasInstruments/edgeai-tensorlab) (ModelMaker, edgeai-mmdetection, model zoo) | eğitim, başlangıç ağırlıkları, derleme | BSD-3-Clause; edgeai-mmdetection'da mmdetection'dan gelen kısımlar Apache-2.0 |
-| COCO veri seti | başlangıç ağırlıklarının ön eğitimi (TI) | etiketler CC BY 4.0, görüntüler Flickr kullanım koşulları |
-| Roboflow veri seti (`deprem_person_vehicle`) | ince ayar | ⚠ *eklenecek* |
-| TI Edge AI SDK (TIDL, ONNX Runtime TIDL sağlayıcısı, GStreamer eklentileri) | kartta çıkarım, kamera hattı | TI lisansları; `t3-gem-o1-edgeai` paketiyle gelir, repoya dahil değildir |
-| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | çıkarım | MIT |
-| [OpenCV](https://opencv.org) | görüntü işleme, GStreamer | Apache-2.0 |
-| [NumPy](https://numpy.org) | dizi işlemleri | BSD-3-Clause |
-| [PyYAML](https://pyyaml.org) | model ayarlarını okuma | MIT |
+| YOLOX-nano-lite ([TI edgeai-modelzoo](https://github.com/TexasInstruments/edgeai-tensorlab)) | başlangıç ağırlıkları | BSD-3-Clause |
+| [YOLOX](https://github.com/Megvii-BaseDetection/YOLOX) | model mimarisinin özgün hâli | Apache-2.0 |
+| TI edgeai-tensorlab (ModelMaker, edgeai-mmdetection) | eğitim ve derleme | BSD-3-Clause; edgeai-mmdetection'da mmdetection'dan gelen kısımlar Apache-2.0 |
+| COCO 2017 | başlangıç ağırlıklarının ön eğitimi (TI) | CC BY 4.0 |
+| [DOTA](https://captain-whu.github.io/DOTA/dataset.html) | eğitim verisi | Yalnızca akademik kullanım, ticari kullanım yasak; Google Earth görüntülerinde Google koşulları geçerli |
+| VisDrone | eğitim verisi | CC BY-NC-SA 3.0 (ikincil kaynağa göre: [veri seti kartı](https://huggingface.co/datasets/Voxel51/VisDrone2019-DET)) |
+| [VALID](https://sites.google.com/view/valid-dataset) | eğitim verisi | Proje sayfasında lisans belirtilmemiş |
+| Maurer UAV Multispectral | eğitim verisi | Lisansı bulunamadı ⚠ *kaynak bağlantısı eklenecek* |
+| TI Edge AI SDK (TIDL, ONNX Runtime TIDL sağlayıcısı, GStreamer eklentileri) | kartta çıkarım, kamera hattı | `t3-gem-o1-edgeai` paketiyle gelir, repoya dahil değildir |
+| [OpenCV](https://opencv.org) · [NumPy](https://numpy.org) · [PyYAML](https://pyyaml.org) | görüntü işleme, dizi işlemleri, ayar okuma | Apache-2.0 · BSD-3-Clause · MIT |
+| NetworkManager ve dnsmasq | SOS Wi-Fi erişim noktası | GPL, imajla gelir |
+
+Eğitim verisi repoda paylaşılmaz. DOTA ve VisDrone ticari olmayan kullanım koşuluna tabidir; model
+yarışma ve araştırma amacıyla eğitilmiştir.
