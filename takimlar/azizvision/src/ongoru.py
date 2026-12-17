@@ -175,6 +175,20 @@ class SingerKalman2D:
             return (0.0, 0.0)
         return (self._fx.hiz, self._fy.hiz)
 
+    def donustur(self, M: np.ndarray) -> None:
+        """Kamera hareketi telafisi: durumu (konum, hiz, ivme) 2x3 afin M ile yeni kare koordinatlarina tasir.
+
+        Konum afin, hiz ve ivme dogrusal kisimla donusur; kovaryans kucuk donmelerde korunur.
+        """
+        if self._fx is None or self._fy is None:
+            return
+        A = np.asarray(M, dtype=np.float64)[:, :2]
+        t = np.asarray(M, dtype=np.float64)[:, 2]
+        S = np.stack([self._fx.x, self._fy.x])  # (2 eksen, 3 durum)
+        yeni = A @ S
+        yeni[:, 0] += t
+        self._fx.x, self._fy.x = yeni[0].copy(), yeni[1].copy()
+
     def ongor(self, dt: float) -> Tuple[Tuple[float, float], Tuple[float, float]]:
         """dt sn sonraki ((x, y), (sigma_x, sigma_y)) tahminini dondurur."""
         if self._fx is None or self._fy is None:
@@ -346,6 +360,120 @@ def kemik_uzunlugu_projeksiyonu(
     return out
 
 
+def singer_kok_ongor_toplu(
+    olcumler: np.ndarray,
+    dt: float,
+    N: int,
+    alpha: float,
+    sigma_a: np.ndarray,
+    r: np.ndarray,
+    hiz_belirsizligi: float = 100.0,
+) -> np.ndarray:
+    """``singer_kok_ongor``un B kisilik toplu (vektorize) surumu: (B, T, 2) -> (B, N, 2).
+
+    Her kisinin kendi sigma_a ve R degeri vardir; F tum kisilerde ortaktir, Q sigma_a^2 ile
+    dogrusal olceklenir. Dongu T adim surer ve kisi sayisindan bagimsizdir.
+    """
+    a = max(float(alpha), 1e-3)
+    z = np.asarray(olcumler, dtype=np.float64)
+    B = z.shape[0]
+    sig = np.asarray(sigma_a, dtype=np.float64).reshape(B)
+    rr = np.asarray(r, dtype=np.float64).reshape(B)
+    F = _singer_F(a, dt)
+    Q = _singer_Q(a, 1.0, dt)[None] * (sig ** 2)[:, None, None]
+    X = np.zeros((B, 3, 2), dtype=np.float64)
+    X[:, 0] = z[:, 0]
+    P = np.zeros((B, 3, 3), dtype=np.float64)
+    P[:, 0, 0] = rr
+    P[:, 1, 1] = float(hiz_belirsizligi)
+    P[:, 2, 2] = sig ** 2
+    I3 = np.eye(3)[None]
+    FT = F.T
+    for i in range(1, z.shape[1]):
+        X = F @ X
+        P = F @ P @ FT + Q
+        K = P[:, :, 0] / (P[:, 0, 0] + rr)[:, None]  # (B, 3)
+        X = X + K[:, :, None] * (z[:, i] - X[:, 0])[:, None, :]
+        I_KH = I3.repeat(B, 0)
+        I_KH[:, :, 0] -= K
+        P = I_KH @ P @ I_KH.transpose(0, 2, 1) + K[:, :, None] * K[:, None, :] * rr[:, None, None]
+    anahtar = (a, round(float(dt), 9), int(N))
+    Fs = _SINGER_ILERI_ONBELLEK.get(anahtar)
+    if Fs is None:
+        Fs = np.stack([_singer_F(a, (j + 1) * dt) for j in range(N)], axis=0)
+        _SINGER_ILERI_ONBELLEK[anahtar] = Fs
+    return np.einsum("nk,bkm->bnm", Fs[:, 0, :], X).astype(np.float32)  # yalniz konum satiri
+
+
+def _kemikleri_kilitle_toplu(out: np.ndarray, ref: np.ndarray, eps: float) -> None:
+    """(B, F, 17, 2) uzerinde KEMIK_AGACI sirali kilitleme; ref (B, len(KEMIK_AGACI)), yerinde."""
+    for i, (ebeveyn, cocuk) in enumerate(KEMIK_AGACI):
+        r_b = ref[:, i]
+        gecerli = r_b > eps
+        if not gecerli.any():
+            continue
+        vektor = out[:, :, cocuk, :] - out[:, :, ebeveyn, :]
+        uzun = np.sqrt((vektor * vektor).sum(axis=-1))  # (B, F)
+        olcek = r_b[:, None] / np.maximum(uzun, eps)
+        yeni = out[:, :, ebeveyn, :] + vektor * olcek[..., None]
+        kucuk = uzun <= eps
+        if kucuk.any():
+            dik = np.zeros_like(yeni)
+            dik[..., 1] = r_b[:, None]
+            yeni = np.where(kucuk[..., None], out[:, :, ebeveyn, :] + dik, yeni)
+        out[:, :, cocuk, :] = np.where(gecerli[:, None, None], yeni, out[:, :, cocuk, :])
+
+
+def kemik_uzunlugu_projeksiyonu_toplu(
+    poz: np.ndarray,
+    gecmis_norm: np.ndarray,
+    max_eklem_hiz: Optional[float] = None,
+    eps: float = 1e-6,
+) -> np.ndarray:
+    """``kemik_uzunlugu_projeksiyonu``nun B kisilik toplu surumu.
+
+    poz: (B, F, 17, 2) ongorulen lokal poz; gecmis_norm: (B, T, 17, 2) referans uzunluklarin
+    alindigi normalize gecmis (``medyan_kemik_uzunluklari`` ile ayni tanim).
+    """
+    out = np.asarray(poz, dtype=np.float32).copy()
+    g = np.asarray(gecmis_norm, dtype=np.float32)
+    d = np.linalg.norm(g[:, :, _KEMIK_B, :] - g[:, :, _KEMIK_A, :], axis=-1)  # (B, T, kemik)
+    med = np.maximum(np.median(d, axis=1), eps).astype(np.float32)  # (B, kemik)
+    kalca_ref = med[:, 0]
+    agac_ref = med[:, 2:]  # COCO_KEMIKLER = (kalca, omuz, *KEMIK_AGACI)
+
+    kalca_var = kalca_ref > eps
+    if kalca_var.any():
+        orta = 0.5 * (out[:, :, 11, :] + out[:, :, 12, :])
+        yon = out[:, :, 12, :] - out[:, :, 11, :]
+        uzun = np.sqrt((yon * yon).sum(axis=-1))
+        birim = yon / np.maximum(uzun, eps)[..., None]
+        birim[uzun <= eps] = (1.0, 0.0)
+        yari = (0.5 * kalca_ref)[:, None, None]
+        m = kalca_var[:, None, None]
+        out[:, :, 11, :] = np.where(m, orta - yari * birim, out[:, :, 11, :])
+        out[:, :, 12, :] = np.where(m, orta + yari * birim, out[:, :, 12, :])
+
+    _kemikleri_kilitle_toplu(out, agac_ref, eps)
+
+    Fk = out.shape[1]
+    if max_eklem_hiz is not None and max_eklem_hiz > 0 and Fk > 1:
+        mh = float(max_eklem_hiz)
+        ham = np.diff(out, axis=1)
+        asan = (np.sqrt((ham * ham).sum(axis=-1)) > mh).any(axis=(1, 2))
+        if asan.any():
+            idx = np.nonzero(asan)[0]
+            alt = out[idx]
+            for t in range(1, Fk):
+                delta = alt[:, t] - alt[:, t - 1]
+                norm = np.sqrt((delta * delta).sum(axis=-1))
+                katsayi = np.minimum(1.0, mh / np.maximum(norm, eps))
+                alt[:, t] = alt[:, t - 1] + delta * katsayi[..., None]
+            _kemikleri_kilitle_toplu(alt, agac_ref[idx], eps)
+            out[idx] = alt
+    return out
+
+
 class PozOngorucu:
     """AzizVision Hibrit 2B Poz Ongorucusu (2B DCT-MLP + Singer Kalman + Kemik Korumasi)."""
 
@@ -487,6 +615,51 @@ class PozOngorucu:
         lokal_proj = kemik_uzunlugu_projeksiyonu(lokal_ml, ref_kemikler, max_eklem_hiz=0.65)
         gelecek = kok_gel[:, None, :] + lokal_proj * olcek
         return gelecek.astype(np.float32), self._belirsizlik_piksel(olcek)
+
+    def ongor_toplu(
+        self,
+        gecmisler: Sequence[np.ndarray],
+        fps: Optional[float] = None,
+    ) -> List[Tuple[np.ndarray, Dict[str, float]]]:
+        """Birden cok yaya icin "hibrit" ongoru; ``ongor(.., mod="hibrit")`` ile ayni sonuc.
+
+        Kalman, medyanlar ve kemik projeksiyonu kisi ekseninde vektorize edilir; yalniz DCT-MLP
+        (TIDL derlemesi sabit batch=1) kisi basina cagrilir. Kalabalikta CPU suresi kisi
+        sayisiyla neredeyse sabit kalir.
+        """
+        if len(gecmisler) == 0:
+            return []
+        if len(gecmisler) == 1:  # tek kiside vektorizasyonun sabit maliyeti kazanci asar
+            return [self.ongor(gecmisler[0], mod="hibrit", fps=fps)]
+        k = np.stack([np.asarray(g, dtype=np.float32) for g in gecmisler])
+        if k.shape[1:] != (self.T, 17, 2):
+            raise ValueError(f"Beklenen sekil (B, {self.T}, 17, 2), gelen: {k.shape}")
+        dt_kare = 1.0 / float(fps or self.fps)
+        kok = 0.5 * (k[:, :, 11, :] + k[:, :, 12, :])  # (B, T, 2)
+        omuz = 0.5 * (k[:, :, 5, :] + k[:, :, 6, :])
+        olcek = np.maximum(np.median(np.linalg.norm(omuz - kok, axis=-1), axis=1), 1e-6)  # (B,)
+        p_norm = (k - kok[:, :, None, :]) / olcek[:, None, None, None]
+
+        alpha = float(self.kalibrasyon.get("singer_alpha_s_inv", 2.0))
+        if bool(self.kalibrasyon.get("singer_r_uyarlanir", True)):
+            carpan = float(self.kalibrasyon.get("singer_r_carpan", 2.0))
+            taban = float(self.kalibrasyon.get("singer_r_taban_px2", 0.25))
+            z = kok.astype(np.float64)
+            if z.shape[1] < 4:
+                r_kok = np.full(len(k), taban * carpan)
+            else:
+                d2 = np.diff(z, n=2, axis=1)
+                s = 1.4826 * np.median(np.abs(d2 - np.median(d2, axis=1, keepdims=True)), axis=1)  # (B, 2)
+                r_kok = carpan * np.maximum(np.mean(s ** 2, axis=1) / 6.0, taban)
+        else:
+            r_kok = np.maximum((olcek * 0.04) ** 2, 1.0)
+        sigma = np.maximum(olcek * float(self.kalibrasyon.get("singer_sigma_olcek", 0.4)), 2.0)
+        kok_gel = singer_kok_ongor_toplu(kok, dt_kare, self.N, alpha, sigma, r_kok)  # (B, N, 2)
+
+        lokal_ml = np.stack([self._ml_lokal_ongor(p) for p in p_norm])  # (B, N, 17, 2)
+        lokal_proj = kemik_uzunlugu_projeksiyonu_toplu(lokal_ml, p_norm, max_eklem_hiz=0.65)
+        gelecek = kok_gel[:, :, None, :] + lokal_proj * olcek[:, None, None, None].astype(np.float32)
+        return [(gelecek[b].astype(np.float32), self._belirsizlik_piksel(float(olcek[b]))) for b in range(len(k))]
 
     def _belirsizlik_piksel(self, olcek: float) -> Dict[str, float]:
         q90 = self.kalibrasyon.get("q90_govde_olcek", {"0.5": 0.25, "1.0": 0.45, "2.0": 0.75})

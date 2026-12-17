@@ -30,10 +30,17 @@ pip install -r takimlar/azizvision/requirements.txt
 # İsteğe bağlı: T3-GEM-O1 üzerinde TIDL 11.0 (11_00_06_00) derlemesi
 python3 takimlar/azizvision/training/tidl_derle.py \
   --onnx takimlar/azizvision/model/simlpe_2d.onnx \
-  --cikti-dir takimlar/azizvision/model/simlpe_2d_tidl
+  --cikti-dir takimlar/azizvision/model/simlpe_2d_tidl --tensor-bits 16
 
-# Canlı uygulamayı çalıştırma
-cd takimlar/azizvision && python3 src/canli.py --kaynak 0 --model-dir model
+# Canlı uygulamayı çalıştırma (C7x için root gerekir)
+# Varsayılanlar: titreme telafisi otomatik, araç tespiti 2 karede bir, iki aşamalı boru hattı
+cd takimlar/azizvision && sudo python3 src/canli.py --kaynak 0 --model-dir model
+#   --seri                     en düşük gecikme (boru hattı kapalı)
+#   --titreme-telafi kapali    kamera hareketi telafisini kapat
+#   --arac-aralik 1            araç tespiti her karede
+
+# Uzun süreli uçtan uca stres testi (4 yaya, tam sistem)
+sudo python3 src/stres_testi.py --kare 2000 --yaya 4 --arac-aralik 2 --boru --titreme
 
 # test-seti/ ile çevrimdışı değerlendirme (repo kök dizininden; degerlendir.sh'ı çalıştırır)
 sudo python3 olcum/calistir.py --takim azizvision
@@ -92,6 +99,33 @@ Gerçek **T3 Gemstone O1 (`o1-04`, TI AM67A / J722S, `t3-gem-o1-edgeai 11.0`)** 
 | İlk 200 kare / son 200 kare ortalaması (ısıl kısma) | 89,25 / 89,85 ms |
 | SoC sıcaklığı başı → sonu (en yüksek bölge) | 60,80 → 66,40 °C |
 | Bellek (RSS) başı → sonu | 563,20 → 563,60 MB |
+
+**Kalabalık, hız ve titreme iyileştirmeleri — kart ölçümü** (`src/stres_testi.py`, T3-GEM-O1, üç model C7x; 1–5. satırlar 400 kare, 6. satır 2.000 kare; `--yaya 4`: öngörü aşaması aynı anda 4 yayayı izler):
+
+| Yapılandırma | Uçtan uca FPS | Gecikme ort. / p99 | Öngörü aşaması |
+|---|---:|---:|---:|
+| 1 · Önceki hat, 1 yaya | 11,19 | 89,3 / 92,7 ms | 13,7 ms |
+| 2 · Önceki hat, 4 yaya (kişi başına `ongor`) | 7,73 | 129,4 / 138,9 ms | 52,9 ms |
+| 3 · + toplu öngörü (`ongor_toplu`) | 10,01 | 99,9 / 104,9 ms | 24,4 ms |
+| 4 · + araç tespiti 2 karede bir (`--arac-aralik 2`) | 11,05 | 90,5 / 106,1 ms | 24,6 ms |
+| 5 · + iki aşamalı boru hattı | 13,18 | 151,6 / 193,5 ms | 45,8 ms |
+| **6 · + titreme telafisi (tam sistem, 2.000 kare)** | **13,38** | 149,5 / 159,6 ms | 54,6 ms |
+
+- **Toplu öngörü:** Singer Kalman, medyanlar ve kemik projeksiyonu kişi ekseninde vektörleşir; yalnız DCT-MLP kişi başına C7x'te çalışır, çünkü TIDL derlemesi sabit tek örneklidir (batch=1). Kartın CPU'sunda öngörü süresi 1 yaya 14,8 → 13,7 ms, 4 yaya 55,0 → 26,5 ms, 8 yaya 110,9 → 43,3 ms (2,6×). Sonuçlar kişi başına `ongor` ile aynıdır; `tests/test_ongor_toplu.py` bunu doğrular. 4 yayalı sahnede uçtan uca hız %29,5 artar (7,73 → 10,01 FPS).
+- **Araç tespiti atlama:** Tespit yapılmayan karelerde araç kutusu Singer Kalman ile şimdiki zamana ilerletilir. Aynı kutuyu tekrar ölçüm olarak vermek Kalman'a sahte "durdu" bilgisi olurdu; bu yüzden takipçi o karede araç izlerine dokunmaz.
+- **Boru hattı ödünleşimi:** C7x bir sonraki karenin tespitini yaparken CPU bu karenin takip, öngörü ve çizimini yapar. Verim 4 yayada 7,73'ten 13,38 FPS'e çıkar (+%73). Kare başına gecikme ise iki aşama süresine uzar (~150 ms). Öngörü 1–2 s ileriye baktığı için bu gecikme uyarı süresinin küçük bir kısmıdır. En düşük gecikme için `src/canli.py --seri` kullanılabilir. Öngörü aşamasının boru hattında uzaması, tespit iş parçacığının ön/son işlemesiyle CPU paylaşımından gelir.
+- **Kararlılık:** 2.000 karede ilk ve son 200 kare ortalaması 150,0 / 149,4 ms, yani ısıl kısma yok. En yüksek SoC sıcaklığı 68,5 °C. Bellek ilk karelerde ~15 MB artıp sabitlenir (400 karede +12 MB, 2.000 karede +15 MB), doğrusal sızıntı yok.
+
+**Kamera titremesi telafisi** (`src/kamera_hareketi.py`, ek donanım gerektirmez): Her karede yaya ve araç kutuları maskelenir, arka plandaki köşe noktaları Lucas–Kanade optik akışla izlenir ve RANSAC ile benzerlik dönüşümü (öteleme + dönme + ölçek) kestirilir. Telafi uyarlamalıdır: son 10 karedeki RMS kamera hareketi görüntü genişliğinin %0,08'ini (1920 px'te ~1,5 px) aşarsa, takipçideki tüm geçmiş ve Kalman durumları şimdiki kare koordinatlarına taşınır. Eşik JAAD sabit kamera karelerinde ölçülen dağılımdan seçilmiştir: sabit kamerada kare başına hareket p50 0,51 px, p90 1,04 px; hafif titremede ~2,6 px. Doğrulama `training/titreme_dogrula.py` ile yapılır. JAAD resmî test bölümünün 109 sabit kamera penceresinde video karelerine ve eklemlere gerçekçi direk sallanması + titreme eklenir; kestirici yalnız bozulmuş görüntüyü görür:
+
+| Titreme senaryosu (1920 px) | Telafisiz `N-MPJPE@1.0s` | Uyarlamalı telafi | Kusursuz telafi (üst sınır) | Değişim |
+|---|---:|---:|---:|---:|
+| Titreme yok | 0.49178 | 0.48877 (pencerelerin %0,9'unda devreye girdi) | — | maliyet yok |
+| Hafif (±4 px sallanma, 1 px titreme, ±0,1°) | 0.54621 | 0.50786 | 0.49176 | **−%7,0** |
+| Orta (±10 px, 2 px, ±0,3°) | 0.79333 | 0.50406 | 0.49175 | **−%36,5** |
+| Şiddetli (±20 px, 4 px, ±0,6°) | 0.72789 | 0.50365 | 0.49180 | **−%30,8** |
+
+Telafili sonuç ~0,504'te sabitlenir; kusursuz telafiye göre kalan ~%2,5'lik fark kestirim hatasından gelir. Bunun büyük kısmı, JAAD'de "duran" aracın kamerasının kendi küçük hareketinin de telafi edilmesidir. Kartta kestirim, boru hattında CPU paylaşımıyla birlikte kare başına 17,5 ms sürer ve ana iş parçacığında tespitle paralel çalışır.
 
 **T3-GEM-O1 Donanım Hız Karşılaştırması — C7x DSP (`TIDLExecutionProvider`) vs Cortex-A53 CPU (`CPUExecutionProvider`):**
 

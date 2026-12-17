@@ -12,6 +12,7 @@ import argparse
 import json
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Tuple
 
@@ -20,6 +21,7 @@ import numpy as np
 
 from arac_motoru import AracMotoru
 from guvenlik import GuvenlikMotoru
+from kamera_hareketi import KameraHareketi
 from ongoru import COCO_KEMIKLER, PozOngorucu
 from poz_motoru import PozMotoru
 from takipci import CokluTakipci
@@ -219,7 +221,19 @@ def _hud_ve_panel_isle(
     fps: float,
     kaynak_etiketi: str,
     t0: float,
+    kamera: Optional[KameraHareketi] = None,
+    arac_aralik: int = 1,
 ) -> Tuple[np.ndarray, Dict[str, object]]:
+    """arac_list None ise bu karede arac tespiti calistirilmamistir (``arac_aralik`` > 1)."""
+    # Kamera titremesi telafisi: arka plan optik akisindan onceki->simdiki donusum; yalniz
+    # titreme algilandiginda (uyarlamali esik) izler simdiki kare koordinatlarina tasinir.
+    titreme_px = 0.0
+    if kamera is not None:
+        kutular = [p[0] for p in poz_list] + [a[0] for a in (arac_list or [])]
+        M = kamera.guncelle(kare, kutular)
+        titreme_px = kamera.titreme_rms_px
+        if kamera.titreme_var:
+            takipci.kamera_hareketi_uygula(M)
     y_izler, a_izler = takipci.guncelle(t_sn, kare_no, poz_list, arac_list)
 
     ham_kare = kare.copy()
@@ -228,6 +242,10 @@ def _hud_ve_panel_isle(
     dt_kare = 1.0 / max(fps, 1.0)
     ufuk_05s_idx = min(max(int(round(0.5 * fps)) - 1, 0), ongorucu.N - 1)
     ufuk_1s_idx = min(max(int(round(fps)) - 1, 1), ongorucu.N - 1)
+
+    # 1. gecis: aktif izleri ve gecmislerini topla; tum yayalar tek toplu ongoru cagrisinda
+    #    islenir (Kalman/medyan/kemik projeksiyonu kisi ekseninde vektorize).
+    adaylar = []
     for yid, iz in y_izler.items():
         kayip = kare_no - iz.son_gorulme
         if kayip > 3:
@@ -235,57 +253,66 @@ def _hud_ve_panel_isle(
             continue
         if kayip == 0:
             aktif_yaya += 1
+        if len(iz.poz_tampon) >= 5:
+            adaylar.append((yid, iz, kayip, iz.gecmis_dizi() if iz.hazir_mi else iz.gecmis_dizi_doldur()))
+    toplu_sonuc = ongorucu.ongor_toplu([a[3] for a in adaylar], fps=fps)
+
+    for (yid, iz, kayip, _), (gel_poz, bel) in zip(adaylar, toplu_sonuc):
         mevcut_poz = iz.poz_tampon[-1]
         # 1-3 karelik kisa tespit kacirmasinda konumu Singer Kalman ile yumusak surdur (flicker yok)
         if kayip > 0:
             (cx, cy), _ = iz.kok_filtre.ongor(kayip * dt_kare)
             eski_kok = 0.5 * (mevcut_poz[11] + mevcut_poz[12])
             mevcut_poz = mevcut_poz + (np.array([cx, cy], dtype=np.float32) - eski_kok)
-        if len(iz.poz_tampon) >= 5:
-            gecmis = iz.gecmis_dizi() if iz.hazir_mi else iz.gecmis_dizi_doldur()
-            gel_poz, bel = ongorucu.ongor(gecmis, mod="hibrit", fps=fps)
-            # Kisa gecmiste (5..19 kare) canli Singer Kalman hizini koru
-            if not iz.hazir_mi:
-                for j in range(ongorucu.N):
-                    (rx, ry), _ = iz.kok_filtre.ongor((j + 1 + kayip) * dt_kare)
-                    gel_kok = 0.5 * (gel_poz[j, 11] + gel_poz[j, 12])
-                    gel_poz[j] = gel_poz[j] + (np.array([rx, ry], dtype=np.float32) - gel_kok)
+        # Kisa gecmiste (5..19 kare) canli Singer Kalman hizini koru
+        if not iz.hazir_mi:
+            for j in range(ongorucu.N):
+                (rx, ry), _ = iz.kok_filtre.ongor((j + 1 + kayip) * dt_kare)
+                gel_kok = 0.5 * (gel_poz[j, 11] + gel_poz[j, 12])
+                gel_poz[j] = gel_poz[j] + (np.array([rx, ry], dtype=np.float32) - gel_kok)
 
-            # Zamansal EMA yumusatma: kareler arasi hayalet sicramasini/titremesini bastirir
-            if iz.yumusak_gel_poz is None or iz.yumusak_gel_poz.shape != gel_poz.shape:
-                iz.yumusak_gel_poz = gel_poz.copy()
-            else:
-                iz.yumusak_gel_poz = 0.28 * gel_poz + 0.72 * iz.yumusak_gel_poz
-            gel_ciz = iz.yumusak_gel_poz
-            yaya_ong[yid] = (gel_ciz, bel)
+        # Zamansal EMA yumusatma: kareler arasi hayalet sicramasini/titremesini bastirir
+        if iz.yumusak_gel_poz is None or iz.yumusak_gel_poz.shape != gel_poz.shape:
+            iz.yumusak_gel_poz = gel_poz.copy()
+        else:
+            iz.yumusak_gel_poz = 0.28 * gel_poz + 0.72 * iz.yumusak_gel_poz
+        gel_ciz = iz.yumusak_gel_poz
+        yaya_ong[yid] = (gel_ciz, bel)
 
-            # Yumusak belirme/sonme alfasi (ani belirip kaybolma yok)
-            hedef_alfa = 1.0 if kayip == 0 else max(0.25, 1.0 - 0.25 * kayip)
-            iz.yumusak_alfa = 0.25 * hedef_alfa + 0.75 * iz.yumusak_alfa if iz.yumusak_alfa > 0.0 else 0.25 * hedef_alfa
-            a_carpan = float(np.clip(iz.yumusak_alfa, 0.0, 1.0))
+        # Yumusak belirme/sonme alfasi (ani belirip kaybolma yok)
+        hedef_alfa = 1.0 if kayip == 0 else max(0.25, 1.0 - 0.25 * kayip)
+        iz.yumusak_alfa = 0.25 * hedef_alfa + 0.75 * iz.yumusak_alfa if iz.yumusak_alfa > 0.0 else 0.25 * hedef_alfa
+        a_carpan = float(np.clip(iz.yumusak_alfa, 0.0, 1.0))
 
-            # Kisinin kendi goruntusunden yari seffaf hayalet/halusinasyon (+0.5s iz + +1.0s ana hayalet)
-            ayak_mevcut = 0.5 * (mevcut_poz[15] + mevcut_poz[16])
-            ayak_1s = 0.5 * (gel_ciz[ufuk_1s_idx, 15] + gel_ciz[ufuk_1s_idx, 16])
-            if float(np.linalg.norm(ayak_1s - ayak_mevcut)) >= 6.0:
-                p_m = (int(round(ayak_mevcut[0])), int(round(ayak_mevcut[1])))
-                p_g = (int(round(ayak_1s[0])), int(round(ayak_1s[1])))
-                cv2.line(kare, p_m, p_g, (70, 240, 110), 2, cv2.LINE_AA)
-                cv2.circle(kare, p_g, 4, (70, 240, 110), -1, cv2.LINE_AA)
+        # Kisinin kendi goruntusunden yari seffaf hayalet/halusinasyon (+0.5s iz + +1.0s ana hayalet)
+        ayak_mevcut = 0.5 * (mevcut_poz[15] + mevcut_poz[16])
+        ayak_1s = 0.5 * (gel_ciz[ufuk_1s_idx, 15] + gel_ciz[ufuk_1s_idx, 16])
+        if float(np.linalg.norm(ayak_1s - ayak_mevcut)) >= 6.0:
+            p_m = (int(round(ayak_mevcut[0])), int(round(ayak_mevcut[1])))
+            p_g = (int(round(ayak_1s[0])), int(round(ayak_1s[1])))
+            cv2.line(kare, p_m, p_g, (70, 240, 110), 2, cv2.LINE_AA)
+            cv2.circle(kare, p_g, 4, (70, 240, 110), -1, cv2.LINE_AA)
 
-            _hayalet_kisi_ciz(kare, ham_kare, mevcut_poz, gel_ciz[ufuk_05s_idx], alpha=0.20 * a_carpan)
-            _hayalet_kisi_ciz(kare, ham_kare, mevcut_poz, gel_ciz[ufuk_1s_idx], alpha=0.52 * a_carpan)
+        _hayalet_kisi_ciz(kare, ham_kare, mevcut_poz, gel_ciz[ufuk_05s_idx], alpha=0.20 * a_carpan)
+        _hayalet_kisi_ciz(kare, ham_kare, mevcut_poz, gel_ciz[ufuk_1s_idx], alpha=0.52 * a_carpan)
 
     arac_fn = {}
     aktif_arac = 0
     for aid, aiz in a_izler.items():
-        if aiz.son_gorulme != kare_no:
+        a_kayip = kare_no - aiz.son_gorulme
+        if a_kayip > arac_aralik - 1:
             continue
         aktif_arac += 1
-        x1, y1, x2, y2 = [int(round(v)) for v in aiz.son_bbox]
+        # Arac tespiti atlanan karede kutu Singer Kalman ile simdiki zamana ilerletilir
+        a_off = a_kayip * dt_kare
+        if a_kayip > 0:
+            mevcut_kutu, _ = aiz.gelecek_kutu(a_off)
+        else:
+            mevcut_kutu = aiz.son_bbox
+        x1, y1, x2, y2 = [int(round(v)) for v in mevcut_kutu]
         cv2.rectangle(kare, (x1, y1), (x2, y2), (255, 160, 40), 2)
-        arac_fn[aid] = aiz.gelecek_kutu
-        (gx1, gy1, gx2, gy2), _ = aiz.gelecek_kutu(1.0)
+        arac_fn[aid] = (lambda dt, _a=aiz, _o=a_off: _a.gelecek_kutu(dt + _o))
+        (gx1, gy1, gx2, gy2), _ = arac_fn[aid](1.0)
         cv2.arrowedLine(
             kare,
             (int(0.5 * (x1 + x2)), y2),
@@ -331,6 +358,8 @@ def _hud_ve_panel_isle(
             for u in uyarilar[:5]
         ],
         "kaynak": kaynak_etiketi,
+        "kamera_titreme_px": round(titreme_px, 2),
+        "titreme_telafisi": bool(kamera is not None and kamera.titreme_var),
     }
     return kare, durum
 
@@ -348,7 +377,18 @@ def main() -> None:
     ap.add_argument("--web-port", type=int, default=0, help="Canli MJPEG web panel portu (orn. 8080; 0=kapali)")
     ap.add_argument("--web-host", default="0.0.0.0", help="Web panel dinleme adresi (varsayilan: 0.0.0.0)")
     ap.add_argument("--yukleme-dir", type=Path, default=None, help="Opsiyonel web panelinden video yukleme dizini")
+    ap.add_argument("--titreme-telafi", choices=["otomatik", "kapali"], default="otomatik",
+                    help="Kamera titremesi telafisi (otomatik: yalniz titreme algilaninca devreye girer)")
+    ap.add_argument("--arac-aralik", type=int, default=2,
+                    help="Arac tespiti her N karede bir (aradaki karelerde Singer Kalman ilerletir)")
+    ap.add_argument("--seri", action="store_true",
+                    help="Iki asamali boru hattini kapat (tespit ile ongoru/cizim ayni is parcaciginda)")
+    ap.add_argument("--max-kare", type=int, default=0, help="Test icin: bu kadar kareden sonra dur (0=sinirsiz)")
     args = ap.parse_args()
+    args.arac_aralik = max(1, int(args.arac_aralik))
+
+    def _yeni_kamera() -> Optional[KameraHareketi]:
+        return KameraHareketi() if args.titreme_telafi == "otomatik" else None
 
     headless = args.headless or args.web_port > 0
 
@@ -425,7 +465,10 @@ def main() -> None:
                 tidl_dizin=args.model_dir / "yolox_veh_tidl",
                 cpu_only=args.cpu,
             )
+            # cikarim_kilidi: C7x tespit modelleri; ongoru_kilidi: takip/ongoru/cizim. Web istemci yolu
+            # ikisini de (sirayla) alir; video yolu boru hattinda tespit ile ongoruyu ayri tutar.
             cikarim_kilidi = threading.Lock()
+            ongoru_kilidi = threading.RLock()
             if panel is not None:
                 istemciler: Dict[str, Dict[str, object]] = {}
 
@@ -450,7 +493,7 @@ def main() -> None:
                                 "bas_t": simdi,
                                 "son_t": simdi,
                                 "fps": 10.0,
-                                "araclar": [],
+                                "kamera": _yeni_kamera(),
                             }
                             istemciler[istemci_id] = st
                         dt = max(simdi - float(st["son_t"]), 1e-3)
@@ -459,23 +502,24 @@ def main() -> None:
                         st["fps"] = 0.3 * anlik_fps + 0.7 * float(st["fps"])
                         k_no = int(st["kare_no"])
                         t0_c = time.perf_counter()
-                        pozlar_c = poz_motor.tespit_et(bgr)
-                        if not args.cpu or (k_no % 2 == 0):
-                            st["araclar"] = arac_motor.tespit_et(bgr)
-                        araclar_c = st["araclar"]
-                        out_kare, out_durum = _hud_ve_panel_isle(
-                            bgr,
-                            k_no,
-                            simdi - float(st["bas_t"]),
-                            [(p.bbox, p.eklemler, p.eklem_guven) for p in pozlar_c],
-                            [(a.bbox, a.sinif_adi) for a in araclar_c],
-                            st["takipci"],
-                            ongorucu,
-                            guvenlik,
-                            float(st["fps"]),
-                            "canli-kamera",
-                            t0_c,
-                        )
+                        with ongoru_kilidi:
+                            pozlar_c = poz_motor.tespit_et(bgr)
+                            araclar_c = arac_motor.tespit_et(bgr) if k_no % args.arac_aralik == 0 else None
+                            out_kare, out_durum = _hud_ve_panel_isle(
+                                bgr,
+                                k_no,
+                                simdi - float(st["bas_t"]),
+                                [(p.bbox, p.eklemler, p.eklem_guven) for p in pozlar_c],
+                                None if araclar_c is None else [(a.bbox, a.sinif_adi) for a in araclar_c],
+                                st["takipci"],
+                                ongorucu,
+                                guvenlik,
+                                float(st["fps"]),
+                                "canli-kamera",
+                                t0_c,
+                                kamera=st["kamera"],
+                                arac_aralik=args.arac_aralik,
+                            )
                         st["kare_no"] = k_no + 1
                         return out_kare, out_durum
 
@@ -488,7 +532,28 @@ def main() -> None:
             vid_fps = float(cap.get(cv2.CAP_PROP_FPS) or args.fps)
             if vid_fps < 5.0 or vid_fps > 120.0:
                 vid_fps = float(args.fps)
-            son_araclar = []
+            kamera = _yeni_kamera()
+
+            def _tespit(k_bgr: np.ndarray, k_no: int):
+                """C7x asamasi: poz + (her arac_aralik karede bir) arac tespiti."""
+                with cikarim_kilidi:
+                    pz = poz_motor.tespit_et(k_bgr)
+                    ar = arac_motor.tespit_et(k_bgr) if k_no % args.arac_aralik == 0 else None
+                return pz, ar
+
+            # Iki asamali boru hatti: C7x sonraki karenin tespitini yaparken CPU bu karenin
+            # takip + ongoru + cizimini yapar (verim ~max(asama) olur, toplam yerine).
+            havuz = None if args.seri else ThreadPoolExecutor(max_workers=1, thread_name_prefix="tespit")
+            bekleyen = None  # (kare, kare_no, etkin_fps, gelecek_tespit)
+            son_cikis_t = time.perf_counter()
+
+            def _sifirla() -> None:
+                nonlocal takipci, kare_no, bekleyen, kamera
+                takipci = CokluTakipci(pencere=20, iou_esigi=0.18)
+                kamera = _yeni_kamera()
+                kare_no = 0
+                bekleyen = None
+
             try:
                 while True:
                     if panel is not None:
@@ -503,19 +568,17 @@ def main() -> None:
                                 vid_fps = float(cap.get(cv2.CAP_PROP_FPS) or args.fps)
                                 if vid_fps < 5.0 or vid_fps > 120.0:
                                     vid_fps = float(args.fps)
-                                takipci = CokluTakipci(pencere=20, iou_esigi=0.18)
-                                son_araclar = []
-                                kare_no = 0
+                                _sifirla()
                     adim = 2 if (args.cpu and panel is not None and not isinstance(kaynak, int) and vid_fps >= 24.0) else 1
                     ok, kare = cap.read()
+                    if args.max_kare and kare_no >= args.max_kare:
+                        ok = False
                     if ok and adim > 1:
                         cap.grab()
                     if not ok:
                         if args.dongu and not isinstance(kaynak, int):
                             cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                            takipci = CokluTakipci(pencere=20, iou_esigi=0.18)
-                            son_araclar = []
-                            kare_no = 0
+                            _sifirla()
                             continue
                         break
                     if panel is not None and kare.shape[1] > 720:
@@ -526,38 +589,48 @@ def main() -> None:
                             interpolation=cv2.INTER_AREA,
                         )
                     etkin_fps = vid_fps / float(adim)
-                    t0 = time.perf_counter()
-                    with cikarim_kilidi:
-                        pozlar = poz_motor.tespit_et(kare)
-                        if not (args.cpu and panel is not None) or (kare_no % 2 == 0):
-                            son_araclar = arac_motor.tespit_et(kare)
-                        araclar = son_araclar
-                        kare, durum = _hud_ve_panel_isle(
-                            kare,
-                            kare_no,
-                            kare_no / max(etkin_fps, 1.0),
+                    is_ = havuz.submit(_tespit, kare, kare_no) if havuz is not None else _tespit(kare, kare_no)
+                    simdiki = (kare, kare_no, etkin_fps, is_)
+                    kare_no += 1
+                    if havuz is not None:
+                        onceki, bekleyen = bekleyen, simdiki
+                        if onceki is None:
+                            continue  # boru hatti doluyor
+                    else:
+                        onceki = simdiki
+                    o_kare, o_no, o_fps, o_is = onceki
+                    pozlar, araclar = o_is.result() if havuz is not None else o_is
+                    with ongoru_kilidi:
+                        o_kare, durum = _hud_ve_panel_isle(
+                            o_kare,
+                            o_no,
+                            o_no / max(o_fps, 1.0),
                             [(p.bbox, p.eklemler, p.eklem_guven) for p in pozlar],
-                            [(a.bbox, a.sinif_adi) for a in araclar],
+                            None if araclar is None else [(a.bbox, a.sinif_adi) for a in araclar],
                             takipci,
                             ongorucu,
                             guvenlik,
-                            etkin_fps,
+                            o_fps,
                             aktif_kaynak_adi,
-                            t0,
+                            son_cikis_t,  # HUD FPS = cikis verimi (boru hattinda gecikme degil)
+                            kamera=kamera,
+                            arac_aralik=args.arac_aralik,
                         )
+                    son_cikis_t = time.perf_counter()
                     if panel is not None:
-                        panel.guncelle(kare, durum)
+                        panel.guncelle(o_kare, durum)
                     if args.cikti is not None:
                         if yazici is None:
-                            h, w = kare.shape[:2]
+                            h, w = o_kare.shape[:2]
                             yazici = cv2.VideoWriter(str(args.cikti), cv2.VideoWriter_fourcc(*"mp4v"), args.fps, (w, h))
-                        yazici.write(kare)
+                        yazici.write(o_kare)
                     if not headless:
-                        cv2.imshow("AzizVision — Proaktif TTC", kare)
+                        cv2.imshow("AzizVision — Proaktif TTC", o_kare)
                         if cv2.waitKey(1) & 0xFF == 27:
                             break
-                    kare_no += 1
             finally:
+                if havuz is not None:
+                    havuz.shutdown(wait=True)
                 cap.release()
     except KeyboardInterrupt:
         pass

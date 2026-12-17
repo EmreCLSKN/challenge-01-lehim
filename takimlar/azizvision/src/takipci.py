@@ -11,6 +11,17 @@ import numpy as np
 from ongoru import SingerKalman2D
 
 
+def _afin(M: np.ndarray, p: np.ndarray) -> np.ndarray:
+    """(..., 2) noktalara 2x3 afin donusum (kamera hareketi telafisi)."""
+    p = np.asarray(p, dtype=np.float32)
+    return (p @ M[:, :2].T.astype(np.float32) + M[:, 2].astype(np.float32)).astype(np.float32)
+
+
+def _kutu_afin(M: np.ndarray, k: Tuple[float, float, float, float]) -> Tuple[float, float, float, float]:
+    kose = _afin(M, np.array([[k[0], k[1]], [k[2], k[1]], [k[0], k[3]], [k[2], k[3]]], dtype=np.float32))
+    return (float(kose[:, 0].min()), float(kose[:, 1].min()), float(kose[:, 0].max()), float(kose[:, 1].max()))
+
+
 def kutu_iou(a: Tuple[float, float, float, float], b: Tuple[float, float, float, float]) -> float:
     ix1 = max(a[0], b[0])
     iy1 = max(a[1], b[1])
@@ -58,6 +69,14 @@ class YayaIzi:
         kok = 0.5 * (p[11] + p[12])
         self.kok_filtre.guncelle(t, float(kok[0]), float(kok[1]))
 
+    def donustur(self, M: np.ndarray) -> None:
+        """Kamera hareketi telafisi: tum gecmisi simdiki kare koordinatlarina tasir."""
+        self.poz_tampon = deque((_afin(M, p) for p in self.poz_tampon), maxlen=self.pencere_uzunlugu)
+        if self.yumusak_gel_poz is not None:
+            self.yumusak_gel_poz = _afin(M, self.yumusak_gel_poz)
+        self.son_bbox = _kutu_afin(M, self.son_bbox)
+        self.kok_filtre.donustur(M)
+
     @property
     def hazir_mi(self) -> bool:
         return len(self.poz_tampon) == self.pencere_uzunlugu
@@ -89,6 +108,10 @@ class AracIzi:
         cy = float(bbox[3])
         self.filtre.guncelle(t, cx, cy)
 
+    def donustur(self, M: np.ndarray) -> None:
+        self.son_bbox = _kutu_afin(M, self.son_bbox)
+        self.filtre.donustur(M)
+
     def gelecek_kutu(self, dt: float) -> Tuple[Tuple[float, float, float, float], Tuple[float, float]]:
         (px, py), (sx, sy) = self.filtre.ongor(dt)
         w = self.son_bbox[2] - self.son_bbox[0]
@@ -107,6 +130,16 @@ class CokluTakipci:
         self.araclar: Dict[int, AracIzi] = {}
         self._sonraki_yaya_id = 1
         self._sonraki_arac_id = 1
+
+    def kamera_hareketi_uygula(self, M: np.ndarray) -> None:
+        """Onceki->simdiki kare 2x3 afin donusumle tum izleri simdiki kare koordinatlarina tasir.
+
+        Boylece kamera titremesi/sallanmasi yaya ve arac hizlarina sahte hareket olarak girmez.
+        """
+        for iz in self.yayalar.values():
+            iz.donustur(M)
+        for aiz in self.araclar.values():
+            aiz.donustur(M)
 
     def _eslestir(
         self,
@@ -144,7 +177,7 @@ class CokluTakipci:
         t: float,
         kare: int,
         yaya_tespitleri: Sequence[Tuple[Tuple[float, float, float, float], np.ndarray, np.ndarray]],
-        arac_tespitleri: Sequence[Tuple[Tuple[float, float, float, float], str]],
+        arac_tespitleri: Optional[Sequence[Tuple[Tuple[float, float, float, float], str]]],
     ) -> Tuple[Dict[int, YayaIzi], Dict[int, AracIzi]]:
         # Yayalar
         es_y, yeni_y = self._eslestir(
@@ -164,7 +197,10 @@ class CokluTakipci:
             k: v for k, v in self.yayalar.items() if (kare - v.son_gorulme) <= self.max_kayip_kare
         }
 
-        # Araclar
+        # Araclar (None: bu karede arac tespiti calistirilmadi; izler dokunulmadan korunur,
+        # ayni kutuyu tekrar vermek Kalman'a sahte "durdu" olcumu olurdu)
+        if arac_tespitleri is None:
+            return self.yayalar, self.araclar
         es_a, yeni_a = self._eslestir(
             {k: v.son_bbox for k, v in self.araclar.items()},
             [x[0] for x in arac_tespitleri],
