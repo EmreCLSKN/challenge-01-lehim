@@ -22,11 +22,11 @@ TODO: kamera modeli ve bağlantısı (USB / MIPI CSI), ışık kutusu ölçüler
 
 Referans ortam: T3 Gemstone OS Minimal v2026.1 (Ubuntu 22.04) + t3-gem-o1-edgeai 11.0.
 
-Kurulum tamamlandıktan sonra uygulama internet bağlantısı olmadan çalışır. `numpy`, `Pillow` ve `onnxruntime` (TIDL destekli) referans ortamda hazır gelir; `requirements.txt` ek paket gerektirmediği için boştur.
+Kurulum tamamlandıktan sonra uygulama internet bağlantısı olmadan çalışır. `numpy` ve `onnxruntime` (TIDL destekli) referans ortamda hazır gelir. O1 imajında `Pillow` olmadığı için `requirements.txt` yalnızca `pillow==12.3.0` kurar.
 
 ```bash
 # Kurulum
-pip install -r requirements.txt   # ek paket yok
+pip install -r requirements.txt   # pillow==12.3.0
 # model/model.onnx ve model/artifacts/ (TIDL) doğrudan repoda hazırdır
 
 # Yerel deneme (kök dizinden değil, takım klasöründen)
@@ -68,7 +68,7 @@ sudo python3 olcum/calistir.py --takim game-of-stones
 - **Bilinen veri sınırı:** `taco_ek_egitim` içinde `cam` yalnızca `13 train / 2 val` örneğe sahiptir (`0` `Glass jar`). Kendi çekimimiz TR cam şişe/kavanoz (`MIT`) ek paketi `#34` kapsamında hazırlanmakta olup, yalnızca doğrulama (`val`) ve `cam` kalibrasyonunda net iyileşme sağlarsa (kilitli testte kıyaslanarak, `K-12`) modele dahil edilecektir.
 - **Eğitim süreci:** Nesne-grubu bölme (`training/bolme.py`, `tohum=42`, 0 yakın-kopya) ve `src/onisleme.py` ile bit-birebir önişleme (`K-26 max_fark=0.0`). CUDA GPU ortamında toplam `270 sn` (`training/egit.py`): `5` epoch başlık ısıtma (`lr=1.5e-3`, `yigin=32`) + `16` epoch üst blok ince ayarı (`donuk_blok=10`, `lr_govde=6e-5`, `agirlik_azaltma=5e-4`, `label_smoothing=0.05`, `saha_orani=0.45`). En iyi model (`epoch 11`, `val dogruluk = %93,38`, `val makro_f1 = %92,27`) seçildi; ayrıntılar [docs/egitim_raporu.json](docs/egitim_raporu.json) ve [docs/ablasyon_raporu.md](docs/ablasyon_raporu.md) içindedir.
 - **Belirsizlik:** Sıcaklık ölçekleme (`T = 0.757`, `ECE: 0.0491 -> 0.0284`) ve enerji skoru `E = -T·logsumexp(logit/T)` (`esik = -1.0159`, `%90` kapsam hedefi); yalnızca `val` setinde (`n=393`, `test-seti/` hariç) kalibre edilip `model/esik.json`'da tutulur (`docs/kalibrasyon_raporu.json`, [docs/guvenilirlik_egrisi.png](docs/guvenilirlik_egrisi.png)). O1 donanımında TIDL `val` logitleriyle son doğrulama yapılacaktır.
-- **Hızlandırıcıya derleme:** TI `edgeai-tidl-tools` (`rel_11_00`, `SOC=am67a`, `onnxruntime_tidl 1.15.0`) ve `training/tidl_derle.py` ile `40` eğitim kalibrasyon karesi (`15` iterasyon) kullanılarak derlendi (`435 sn`, [docs/tidl_derleme_raporu.json](docs/tidl_derleme_raporu.json)). Kuantizasyon kıyaslaması (`val n=393`, FP32 `%93,38`):
+- **Hızlandırıcıya derleme:** TI `edgeai-tidl-tools` (`rel_11_00`, `SOC=am67a`, `onnxruntime_tidl 1.15.0`; O1'deki C7x firmware `11_00_00` ile uyum için **`11_00_06_00` araçları**, `11_00_08_00` ile derlenen ağ kartta reddedilir) ve `training/tidl_derle.py` ile `40` eğitim kalibrasyon karesi (`15` iterasyon) kullanılarak derlendi (`434 sn`, [docs/tidl_derleme_raporu.json](docs/tidl_derleme_raporu.json)). Kuantizasyon kıyaslaması (`val n=393`, FP32 `%93,38`):
   - Saf INT8 (`tensor_bits=8`, `50` iter): `%87,79` (`-5,60` puan kayıp, `3,80 MB`) — iç kapı (`≤%1,50`) dışı.
   - Karma INT8 + 11 hassas katman 16-bit (`15` iter): `%91,86` (`-1,53` puan kayıp, `4,94 MB`) — iç kapı sınırında red.
   - **Tam 16-bit TI yedek modu (`tensor_bits=16`, `15` iter, seçilen):** **`%93,38`** (**`0,00` puan kayıp**, `%100,0` FP32 top-1 uyumu, `5,89 MB`).

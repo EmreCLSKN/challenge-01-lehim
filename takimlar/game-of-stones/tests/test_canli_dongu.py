@@ -406,8 +406,11 @@ class AnaDonguTesti(unittest.TestCase):
         self.assertEqual(kod, 0)
         ozet = [s for s in self.cikti.splitlines() if s.startswith("Özet:")]
         self.assertEqual(len(ozet), 1, self.cikti)
-        for alan in ("kare=10", "cikarim=", "ort_ms=", "p95_ms=", "ort_fps=", "saglayici="):
+        for alan in ("kare=", "cikarim=", "ort_ms=", "p95_ms=", "ort_fps=", "saglayici="):
             self.assertIn(alan, ozet[0])
+        # 200 FPS'lik videoda işleme yavaş kalırsa (O1'de TIDL ilk kareleri) gecikmiş kareler bilerek atlanır.
+        kare = int(ozet[0].split("kare=")[1].split()[0])
+        self.assertTrue(1 <= kare <= 10, ozet[0])
 
 
 if __name__ == "__main__":

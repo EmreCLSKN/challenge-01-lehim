@@ -7,28 +7,16 @@
   "kalibrasyon_karesi": 40,
   "kalibrasyon_iterasyonu": 15,
   "hassas_katmanlar": "",
-  "derleme_suresi_sn": 435.04,
+  "derleme_suresi_sn": 434.41,
   "subgraph_sayisi": 1,
   "io_dosya_sayisi": 1,
   "dosya_sayisi": 4,
-  "toplam_bayt": 6174839,
+  "toplam_bayt": 6140983,
   "temp_dir_temiz": true,
   "elli_mb_ustunde": [],
   "net_dosyalari": [
     "subgraph_0_tidl_net.bin"
   ],
-  "host_emulasyon": {
-    "ornek_sayisi": 393,
-    "tidl_saglayici": "TIDLExecutionProvider",
-    "top1_uyum_orani": 1.0,
-    "maks_logit_farki": 2.945176601409912,
-    "ort_logit_farki": 0.045844498206120764,
-    "cpu_ort_ms": 3.494887793936966,
-    "tidl_host_ort_ms": 213.94344613968164,
-    "fp32_dogruluk": 0.9338422391857506,
-    "tidl_dogruluk": 0.9338422391857506,
-    "dogruluk_farki": 0.0
-  },
   "test_seti_host_emulasyon": {
     "ornek_sayisi": 120,
     "saglayici": "TIDLExecutionProvider",
@@ -60,5 +48,29 @@
       "toplam_bayt": 6174839,
       "k11_uygun": true
     }
-  ]
+  ],
+  "model_sha256": "3aa68aaa761ce159007aca6cfda25c67bd76e34018af7876bf950e6d7ff97e77",
+  "tidl_tools_surumu": "11_00_06_00",
+  "c7x_firmware_surumu": "11_00_00_00",
+  "o1_gercek_kart": {
+    "tidl_saglayici": "TIDLExecutionProvider",
+    "subgraph_sayisi": 1,
+    "offload_dugum": "100/100",
+    "val": {
+      "ornek_sayisi": 393,
+      "dogruluk": 0.9338,
+      "makro_f1": 0.9227,
+      "cpu_ort_ms": 172.1,
+      "tidl_ort_ms": 7.6,
+      "top1_uyum_orani": 1.0
+    },
+    "test": {
+      "ornek_sayisi": 120,
+      "dogruluk": 0.725,
+      "makro_f1": 0.7072,
+      "cpu_ort_ms": 170.34,
+      "tidl_ort_ms": 7.62,
+      "top1_uyum_orani": 1.0
+    }
+  }
 }
