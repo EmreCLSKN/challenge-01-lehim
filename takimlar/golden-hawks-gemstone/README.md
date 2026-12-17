@@ -135,7 +135,7 @@ kart yeniden başlatılmadan model açılmıyor. Bu yüzden:
 ### Klasör yapısı
 
 ```
-takimlar/deprem-canli/
+takimlar/golden-hawks-gemstone/
 ├── README.md              bu dosya
 ├── LICENSE                MIT (referans repodaki lisans)
 ├── degerlendir.sh         Jüri betiği: test-seti/ ile mAP@0.5 ve hız ölçer, sonuc.json yazar
@@ -174,11 +174,11 @@ git clone https://github.com/<kullanici-adi>/<fork-adi>.git && cd <fork-adi>
 # Ek paket yok: requirements.txt ve apt.txt boş, model repoda (indirme yok), kurulum.sh yok.
 
 # Uygulamayı çalıştırma (kamera J11/CSI0'da; tarayıcıda http://192.168.7.2:8000)
-cd takimlar/deprem-canli && sudo ./calistir.sh
+cd takimlar/golden-hawks-gemstone && sudo ./calistir.sh
 # ya da Mac'ten tek komutla, takım klasöründe: bash mac-izle.sh --kaydet
 
 # test-seti/ ile değerlendirme (repo kök dizininden; degerlendir.sh'ı çalıştırır)
-sudo python3 olcum/calistir.py --takim deprem-canli
+sudo python3 olcum/calistir.py --takim golden-hawks-gemstone
 ```
 
 Canlı uygulamanın tüm seçenekleri (elle pozlama, kayıt, eşik, CPU karşılaştırması, USB kamera):
@@ -278,9 +278,9 @@ Bu yarışma kapsamında yapılanlar:
 
 ## Takım ve lisans
 
-- **Takım:** ⚠ *takım adı*
+- **Takım:** Golden Hawks Gemstone (5 kişi)
 - **Takım Kaptanı:** ⚠ *GitHub kullanıcı adı*
-- **Üyeler:** ⚠ *GitHub kullanıcı adları*
+- **Üyeler:** [@Mangan61](https://github.com/Mangan61), ⚠ *diğer üç üyenin GitHub kullanıcı adları*
 - **Danışman:** ⚠ *var / yok*
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
 - **Üçüncü taraf model, veri seti ve kütüphaneler:**

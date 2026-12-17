@@ -16,7 +16,7 @@ Kartta `t3-gem-o1-edgeai` paketi kurulu olmalıdır. Bilgisayar şarja takılı 
 
 ## Yol A: tek komutla, Mac'te http://localhost:8000 (önerilen)
 
-Takım klasöründe (`takimlar/deprem-canli/`) Terminal'de:
+Takım klasöründe (`takimlar/golden-hawks-gemstone/`) Terminal'de:
 
 ```bash
 bash mac-izle.sh --kaydet
