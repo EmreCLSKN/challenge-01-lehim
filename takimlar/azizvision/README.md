@@ -59,11 +59,11 @@ Gerçek **T3 Gemstone O1 (`o1-04`, TI AM67A / J722S, `t3-gem-o1-edgeai 11.0`)** 
 
 | Metrik | Değer (T3-GEM-O1 `TIDLExecutionProvider` — Resmî `olcum/calistir.py`) |
 |---|---|
-| `N-MPJPE@1.0s` (AzizVision Hibrit, INT8 C7x) | **0.36581** (FP32 CPU: 0.36418) |
-| `N-MPJPE@0.5s` / `@2.0s` (INT8 C7x) | **0.22837** / **0.88625** |
+| `N-MPJPE@1.0s` (AzizVision Hibrit, INT8 C7x) | **0.33588** (FP32 CPU: 0.33197) |
+| `N-MPJPE@0.5s` / `@2.0s` (INT8 C7x) | **0.21618** / **0.84490** |
 | Kemik uzunluğu hatası (`bone_len_err_pct`) | **0.00003%** (~%0,0) |
-| TTC Erken Uyarı F1 / Ortalama Erken Uyarı Süresi | **0.9164** / **0.409 s** |
-| Resmî `olcum/calistir.py` FPS / Ort. / p95 (4-mod değerlendirme) | **21.73 FPS** / **46.01 ms** / **64.28 ms** |
+| TTC Erken Uyarı F1 / Ortalama Erken Uyarı Süresi | **0.9164** / **0.411 s** |
+| Resmî `olcum/calistir.py` öngörü aşaması FPS / Ort. / p95 (bkz. Ölçüm notları) | **74.71 FPS** / **13.39 ms** / **14.34 ms** |
 | CMU MoCap Doğrulama `N-MPJPE@1.0s` (20.928 pencere) | **0.2470** (Zero-Vel: 0.2884, **-%14,4**) |
 
 **T3-GEM-O1 Donanım Hız Karşılaştırması — C7x DSP (`TIDLExecutionProvider`) vs Cortex-A53 CPU (`CPUExecutionProvider`):**
@@ -82,9 +82,9 @@ Gerçek **T3 Gemstone O1 (`o1-04`, TI AM67A / J722S, `t3-gem-o1-edgeai 11.0`)** 
 | Yöntem | N-MPJPE @ 0.5s | N-MPJPE @ 1.0s | N-MPJPE @ 2.0s |
 |---|---:|---:|---:|
 | A · Sabit Konum (Zero-Velocity) | 0.59238 | 1.00036 | 1.95649 |
-| B · Yalnız Singer Kalman | 0.31124 | 0.35540 | 0.88246 |
+| B · Yalnız Singer Kalman | 0.29581 | 0.31710 | 0.81989 |
 | C · Yalnız 2B DCT-MLP (`simlpe_2d.onnx`) | 0.52525 | 0.97207 | 1.93665 |
-| **D · AzizVision Hibrit (Kalman + DCT-MLP + Kemik)** | **0.22837** | **0.36581** | **0.88625** |
+| **D · AzizVision Hibrit (Kalman + DCT-MLP + Kemik)** | **0.21618** | **0.33588** | **0.84490** |
 
 ### Ölçüm notları ve sınırlamalar
 
