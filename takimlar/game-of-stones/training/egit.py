@@ -576,7 +576,7 @@ def _ood_yukleyici_hazirla(ood_ornekler: list[Ornek] | None, ayar: EgitimAyari, 
         raise ValueError("--ood-agirlik > 0 için en az bir --ood-dizinleri verilmelidir")
     if not ood_ornekler:
         return None
-    if ayar.ood_agirlik == 0.0:
+    if ayar.ood_agirlik <= 0.0:
         print(
             "UYARI: --ood-dizinleri verildi ancak --ood-agirlik=0 olduğu için Outlier Exposure kapalı.",
             file=sys.stderr,
