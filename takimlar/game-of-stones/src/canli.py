@@ -20,8 +20,12 @@ Kullanım (takım klasöründen):
                                                   # bitince son kareyle yayında kalır
   python3 src/canli.py --kamera deneme.mp4 --dongu  # bitince başa sar
 
-Uygulama boş ışık kutusuyla başlatılmalıdır: ilk kare "boş kutu" referansı olur. Işık ya da
-kamera değişirse web sayfasındaki "Boş kutuyu referans al" düğmesine basın.
+Uygulama boş ışık kutusuyla başlatılmalıdır: kamera pozlamayı ayarlarken geçen ısınma karelerinden
+(--isinma-kare, kamerada 30) sonraki ilk kare "boş kutu" referansı olur. Işık ya da kamera
+değişirse web sayfasındaki "Boş kutuyu referans al" düğmesine basın.
+
+O1'de TIDL ile (root ve Edge AI ortamı gerekir; video çekiminde CPU'ya düşmesin diye --tidl-zorunlu):
+  sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py --kamera /dev/video2 --tidl-zorunlu'
 
 Web uç noktaları: /  (sayfa), /akis.mjpg (MJPEG görüntü), /durum (JSON), POST /referans.
 """
@@ -154,7 +158,8 @@ SAYFA = """<!DOCTYPE html>
 <button onclick="fetch('/referans',{method:'POST'})">Boş kutuyu referans al</button>
 </div></div>
 <script>
-const KUTU={bos:"boş",hareketli:"nesne oynuyor",sabit:"nesne sabit",bitti:"video bitti",yeniden_baglaniyor:"kamera yeniden bağlanıyor"};
+const KUTU={bos:"boş",hareketli:"nesne oynuyor",sabit:"nesne sabit",bitti:"video bitti",
+ yeniden_baglaniyor:"kamera yeniden bağlanıyor",hazirlaniyor:"kamera hazırlanıyor"};
 const SINIF={"DOA'ya uygun":"doa","mavi kutuya":"mavi","emin değilim":"emin"};
 const y=(v,b)=>v==null?"-":v.toFixed(b);
 const SATIRLAR=__SATIRLAR__;
@@ -173,7 +178,8 @@ async function yenile(){
   const k=document.getElementById('karar');
   if(d.sira&&d.durum!=="bitti"&&Date.now()-sonDegisim>DURGUN_MS){
    k.textContent="akış durdu";k.className="";temizle();return;}
-  k.textContent=d.karar||({bos:"kutu boş",bitti:"video bitti",yeniden_baglaniyor:"kamera bağlanıyor"}[d.durum]||"bekleniyor");k.className=SINIF[d.karar]||"";
+  k.textContent=d.karar||({bos:"kutu boş",bitti:"video bitti",yeniden_baglaniyor:"kamera bağlanıyor",
+   hazirlaniyor:"hazırlanıyor"}[d.durum]||"bekleniyor");k.className=SINIF[d.karar]||"";
   document.getElementById('durum').textContent=KUTU[d.durum]||"-";
   document.getElementById('anlik').textContent=d.anlik_sinif?d.anlik_sinif+" → "+d.anlik_karar:"-";
   document.getElementById('guven').textContent=d.guven==null?"-":"%"+(100*d.guven).toFixed(0);
@@ -273,12 +279,17 @@ def _bekle(sure: float, durdur: threading.Event | None) -> bool:
     return durdur.wait(max(0.0, sure))
 
 
-def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -> int:
-    """`durdur` (testler için): kurulunca döngü Ctrl+C'ye basılmış gibi temizce biter."""
-    import cv2  # yalnızca canlı demo için; degerlendir.sh OpenCV istemez
+def gstreamer_destekli(derleme_bilgisi: str) -> bool:
+    """cv2.getBuildInformation() metninde GStreamer desteği var mı ('GStreamer: YES ...')."""
+    for satir in derleme_bilgisi.splitlines():
+        ad, _, deger = satir.partition(":")
+        if ad.strip() == "GStreamer":
+            return deger.strip().upper().startswith("YES")
+    return False
 
-    from degerlendir import oturum_ac
 
+def argumanlar(argv: list[str] | None = None) -> argparse.Namespace:
+    """Komut satırını okur ve değerleri sınar (hatalı değerde anlaşılır mesajla 2 koduyla çıkar)."""
     kok = Path(__file__).resolve().parent.parent
     ap = argparse.ArgumentParser(description="Canlı DOA ön kabul demosu (yerel web ekranı)")
     ap.add_argument("--kamera", default="0", help="aygıt numarası, /dev/videoN, GStreamer boru hattı ya da video dosyası")
@@ -297,36 +308,87 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
     ap.add_argument("--sabit-kare", type=int, default=3, help="çıkarımdan önce kaç kare sabit kalmalı")
     ap.add_argument("--pencere", type=int, default=5, help="oylama penceresi (kare)")
     ap.add_argument("--jpeg-kalite", type=int, default=70)
+    ap.add_argument("--isinma-kare", type=int, default=None,
+                    help="açılışta atlanacak kare (kamera pozlamayı ayarlarken boş kutu referansı alınmasın); "
+                         "varsayılan: kamerada 30, video dosyasında 0")
+    ap.add_argument("--tidl-zorunlu", action="store_true",
+                    help="TIDL hızlandırıcısı açılamazsa CPU'ya düşme, hatayla çık (O1'de video çekimi için)")
     ap.add_argument("--dongu", action="store_true", help="video dosyası bitince başa sar (deneme için)")
     ap.add_argument("--bitince-cik", action="store_true",
                     help="video dosyası bitince çık (varsayılan: son kareyle yayında kal, Ctrl+C ile çık)")
     ap.add_argument("--tam-kare", action="store_true",
                     help="modele nesne kutusu yerine tüm kareyi ver (karşılaştırma için; doğruluk düşer)")
     a = ap.parse_args(argv)
+    kurallar = [
+        (a.pencere >= 1, "--pencere en az 1 olmalı"),
+        (a.sabit_kare >= 1, "--sabit-kare en az 1 olmalı"),
+        (1 <= a.jpeg_kalite <= 100, "--jpeg-kalite 1-100 arasında olmalı"),
+        (0 < a.nesne_orani < 1, "--nesne-orani 0 ile 1 arasında olmalı"),
+        (0 < a.hareket_orani < 1, "--hareket-orani 0 ile 1 arasında olmalı"),
+        (a.piksel_esigi > 0, "--piksel-esigi pozitif olmalı"),
+        (a.isinma_kare is None or a.isinma_kare >= 0, "--isinma-kare negatif olamaz"),
+        (0 <= a.port <= 65535, "--port 0-65535 arasında olmalı"),
+    ]
+    for gecerli, mesaj in kurallar:
+        if not gecerli:
+            ap.error(mesaj)
+    return a
+
+
+def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -> int:
+    """`durdur` (testler için): kurulunca döngü Ctrl+C'ye basılmış gibi temizce biter."""
+    a = argumanlar(argv)
+    try:
+        import cv2  # yalnızca canlı demo için; degerlendir.sh OpenCV istemez
+    except ImportError:
+        print("HATA: OpenCV (cv2) yok; canlı demo için gerekir (degerlendir.sh istemez).\n"
+              "  Denetim: python3 -c 'import cv2; print(cv2.__version__)'\n"
+              "  O1'de kurulum (karttaki numpy/TIDL bozulmasın): docs/canli_tasarim.md, 'O1'de çalıştırma'",
+              file=sys.stderr)
+        return 1
+
+    from degerlendir import oturum_ac
 
     siniflar = [s.strip() for s in a.siniflar.read_text(encoding="utf-8").splitlines() if s.strip()]
     ayar = karar.esik_yukle(a.esik)
     oturum, saglayici = oturum_ac(a.model, a.artifacts)
+    if a.tidl_zorunlu and saglayici != "TIDLExecutionProvider":
+        print(f"HATA: --tidl-zorunlu verildi ama sağlayıcı {saglayici}; TIDLExecutionProvider açılamadı.\n"
+              "  O1'de: sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py ...' "
+              f"ve {a.artifacts} klasörünü denetleyin.", file=sys.stderr)
+        return 1
     if not model_uygun_mu(oturum, len(siniflar), a.model):
         return 1
     girdi = oturum.get_inputs()[0].name
     kirpma = not a.tam_kare
     kaynak = kaynak_coz(a.kamera)
+    gstreamer = isinstance(kaynak, str) and "!" in kaynak
+    if gstreamer and not gstreamer_destekli(cv2.getBuildInformation()):
+        print("HATA: bu OpenCV GStreamer desteği olmadan derlenmiş; boru hattı açılamaz.\n"
+              "  /dev/videoN deneyin ya da GStreamer'lı OpenCV kullanın (pip paketi GStreamer içermez).",
+              file=sys.stderr)
+        return 1
+
+    # Web sunucusu kameradan önce kurulur: port doluysa kamera hiç açılmaz.
+    yayin = Yayin()
+    referans_istegi = threading.Event()
+    try:
+        sunucu = sunucu_olustur(a.host, a.port, yayin, referans_istegi.set)
+    except OSError as hata:
+        print(f"HATA: {a.host}:{a.port} dinlenemiyor ({hata.strerror or hata}); "
+              "başka bir port verin: --port 8081", file=sys.stderr)
+        return 1
 
     def kamera_ac():
-        if isinstance(kaynak, str) and "!" in kaynak:
-            return cv2.VideoCapture(kaynak, cv2.CAP_GSTREAMER)
-        return cv2.VideoCapture(kaynak)
+        return cv2.VideoCapture(kaynak, cv2.CAP_GSTREAMER) if gstreamer else cv2.VideoCapture(kaynak)
 
     kap = kamera_ac()
     if not kap.isOpened():
         print(f"HATA: kamera açılamadı: {a.kamera}", file=sys.stderr)
+        sunucu.server_close()
         return 1
 
     ck = CanliKarar(siniflar, ayar, KareKapisi(a.piksel_esigi, a.nesne_orani, a.hareket_orani, a.sabit_kare), Oylama(a.pencere))
-    yayin = Yayin()
-    referans_istegi = threading.Event()
-    sunucu = sunucu_olustur(a.host, a.port, yayin, referans_istegi.set)
     threading.Thread(target=sunucu.serve_forever, daemon=True).start()
     print(f"saglayici={saglayici} T={ayar['T']} esik={ayar['esik']} kirpma={'acik' if kirpma else 'kapali'} "
           f"web: http://<kart-ip>:{sunucu.server_address[1]}/ (Ctrl+C ile çık)", flush=True)
@@ -336,6 +398,7 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
     saat = OynatmaSaati(dosya_fps(kap.get(cv2.CAP_PROP_FPS)), time.perf_counter()) if dosya else None
     fps, onceki_zaman = None, time.perf_counter()
     son_jpeg, dosya_bitti, cikis = None, False, 0
+    isinma = a.isinma_kare if a.isinma_kare is not None else (0 if dosya else 30)
     okuma = OkumaDenetimi()  # canlı kamerada anlık okuma hatası demoyu kapatmasın
     try:
         while durdur is None or not durdur.is_set():
@@ -365,14 +428,19 @@ def main(argv: list[str] | None = None, durdur: threading.Event | None = None) -
                     break
                 continue
             okuma.basarili()
-            kucuk = cv2.resize(kare, (160, 120))  # renkli: gri, zeminle aynı parlaklıktaki nesneyi kaçırır
-            if referans_istegi.is_set():
-                referans_istegi.clear()
-                ck.kapi.referans_al(kucuk)
-            # Model yalnızca nesne sabitken, isle() içinde bu karede ve nesne kutusunda çağrılır.
-            durum = ck.isle(kucuk, lambda kutu, bgr=kare: oturum.run(
-                None, {girdi: model_girdisi(bgr, kutu, kirpma)})[0])
-            kutu_ciz(kare, durum["kutu"] if kirpma else None)
+            if isinma > 0:
+                # Kamera pozlama/beyaz dengesini ayarlarken: kapıya verilmez, referans olmaz.
+                isinma -= 1
+                durum = {"durum": "hazirlaniyor", "karar": None}
+            else:
+                kucuk = cv2.resize(kare, (160, 120))  # renkli: gri, zeminle aynı parlaklıktaki nesneyi kaçırır
+                if referans_istegi.is_set():
+                    referans_istegi.clear()
+                    ck.kapi.referans_al(kucuk)
+                # Model yalnızca nesne sabitken, isle() içinde bu karede ve nesne kutusunda çağrılır.
+                durum = ck.isle(kucuk, lambda kutu, bgr=kare: oturum.run(
+                    None, {girdi: model_girdisi(bgr, kutu, kirpma)})[0])
+                kutu_ciz(kare, durum["kutu"] if kirpma else None)
 
             simdi = time.perf_counter()
             anlik_fps = 1.0 / max(simdi - onceki_zaman, 1e-6)

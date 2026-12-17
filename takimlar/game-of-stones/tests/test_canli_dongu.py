@@ -36,9 +36,10 @@ class SahteKamera:
     """
 
     def __init__(self, kare_sayisi: int, fps: float = 30.0, hatalar=(), sonsuz: bool = False,
-                 okununca=None):
+                 okununca=None, kare_uret=None):
         self.kare_sayisi, self.fps, self.hatalar = kare_sayisi, fps, set(hatalar)
         self.sonsuz, self.okununca = sonsuz, okununca
+        self.kare_uret = kare_uret or (lambda sira: BOS_KARE.copy())
         self.okuma = 0  # read() çağrısı sayısı
         self.konum = 0  # sıradaki kare
         self.acik = True
@@ -75,7 +76,7 @@ class SahteKamera:
         if self.konum >= self.kare_sayisi and not self.sonsuz:
             return False, None
         self.konum += 1
-        return True, BOS_KARE.copy()
+        return True, self.kare_uret(self.konum - 1)
 
     def release(self):
         self.acik = False
@@ -99,7 +100,13 @@ class AnaDonguTesti(unittest.TestCase):
         import canli
 
         sira = iter(kameralar)
-        with mock.patch("cv2.VideoCapture", side_effect=lambda *a, **k: next(sira)), \
+        self.acilan = 0
+
+        def ac(*_a, **_k):
+            self.acilan += 1
+            return next(sira)
+
+        with mock.patch("cv2.VideoCapture", side_effect=ac), \
                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as hata:
             kod = canli.main(["--host", "127.0.0.1", *argumanlar], durdur=durdur)
         return kod, hata.getvalue()
@@ -160,6 +167,50 @@ class AnaDonguTesti(unittest.TestCase):
         self.assertFalse(ilk.acik)  # yeniden açmadan önce bırakıldı
         self.assertGreater(ikinci.okuma, 0)  # yeniden açılan kamera denendi
         self.assertIn("kamera yanıt vermiyor", hata)
+
+    def test_tidl_zorunluyken_cpu_ile_baslamaz(self):
+        import onnxruntime
+
+        if "TIDLExecutionProvider" in onnxruntime.get_available_providers():
+            self.skipTest("bu ortamda TIDL var")
+        kod, hata = self.calistir([SahteKamera(5)], "--kamera", "0", "--port", "0", "--tidl-zorunlu")
+        self.assertEqual(kod, 1)
+        self.assertIn("TIDLExecutionProvider", hata)
+        self.assertEqual(self.acilan, 0)  # kamera hiç açılmadı
+
+    def test_dolu_port_anlasilir_hatayla_kamerasiz_cikar(self):
+        with socket.socket() as dolu:
+            dolu.bind(("127.0.0.1", 0))
+            dolu.listen(1)
+            port = dolu.getsockname()[1]
+            kod, hata = self.calistir([SahteKamera(5)], "--kamera", "0", "--port", str(port))
+        self.assertEqual(kod, 1)
+        self.assertIn("--port", hata)
+        self.assertEqual(self.acilan, 0)
+
+    def test_isinma_karelerinden_sonra_referans_alinir(self):
+        # Kamera açılışta pozlamayı ayarlarken ilk kareler karanlık gelir; bunlar boş kutu
+        # referansı olursa boş kutu "nesne var" sayılır.
+        import canli
+
+        def kare(sira):
+            return np.full((120, 160, 3), 20 if sira < 10 else 90, dtype=np.uint8)
+
+        for isinma, beklenen in ((10, {"bos"}), (0, {"hareketli", "sabit"})):
+            with self.subTest(isinma=isinma):
+                durdur, durumlar = threading.Event(), []
+
+                def kaydet(_yayin, _jpeg, durum, durumlar=durumlar):
+                    durumlar.append(durum["durum"])
+
+                kamera = SahteKamera(0, sonsuz=True, kare_uret=kare,
+                                     okununca=lambda k: k.okuma >= 30 and durdur.set())
+                with mock.patch.object(canli.Yayin, "guncelle", autospec=True, side_effect=kaydet):
+                    kod, _ = self.calistir([kamera], "--kamera", "0", "--port", "0",
+                                           "--isinma-kare", str(isinma), durdur=durdur)
+                self.assertEqual(kod, 0)
+                self.assertEqual(durumlar[:isinma], ["hazirlaniyor"] * isinma)
+                self.assertTrue(set(durumlar[12:]) <= beklenen, durumlar)
 
 
 if __name__ == "__main__":

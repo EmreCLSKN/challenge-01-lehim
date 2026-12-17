@@ -73,6 +73,25 @@ class KareYardimcilariTesti(unittest.TestCase):
         self.assertEqual(canli.kaynak_turu("rtsp://kamera/akis"), "kamera")
         self.assertEqual(canli.kaynak_turu("demo_ham.mp4"), "dosya")
 
+    def test_hatali_argumanlar_anlasilir_mesajla_reddedilir(self):
+        import contextlib
+        import io
+
+        for hatali in (["--pencere", "0"], ["--sabit-kare", "0"], ["--jpeg-kalite", "0"],
+                       ["--jpeg-kalite", "101"], ["--nesne-orani", "0"], ["--hareket-orani", "1"],
+                       ["--piksel-esigi", "-1"], ["--isinma-kare", "-1"], ["--port", "70000"]):
+            with self.subTest(hatali=hatali), contextlib.redirect_stderr(io.StringIO()) as hata, \
+                    self.assertRaises(SystemExit) as cikis:
+                canli.argumanlar(hatali)
+            self.assertEqual(cikis.exception.code, 2)
+            self.assertIn(hatali[0], hata.getvalue())
+        self.assertEqual(canli.argumanlar([]).pencere, 5)  # varsayılanlar geçerli
+
+    def test_gstreamer_destegi_derleme_bilgisinden_okunur(self):
+        self.assertTrue(canli.gstreamer_destekli("Video I/O:\n    GStreamer:   YES (1.20.3)\n"))
+        self.assertFalse(canli.gstreamer_destekli("Video I/O:\n    GStreamer:   NO\n"))
+        self.assertFalse(canli.gstreamer_destekli("Video I/O:\n    FFMPEG:   YES\n"))
+
     def test_kutu_yoksa_kare_degismez(self):
         kare = self.bgr.copy()
         canli.kutu_ciz(kare, None)
