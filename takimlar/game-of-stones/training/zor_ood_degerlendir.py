@@ -3,8 +3,8 @@
 
 `model/model.onnx` (isteğe bağlı olarak TIDL `model/artifacts/` ile) ve `model/esik.json`
 kullanarak:
-  - G-19 zor örnekleri (`zor_ornekler/`, sınıf bazlı + TACO kategori bazlı + DOA 3'lü karar
-    + enerji reddi / seçici doğruluk),
+  - G-19 zor örnekleri (`zor_ornekler/`, sınıf bazlı + TACO kategori bazlı + 2'li DOA/mavi kutu
+    kararı + enerji reddi / seçici doğruluk),
   - 4 sınıf dışı OOD setlerini (`ood_seti/`, `trashnet_ood/`, red oranı + yanlış DOA kabul
     oranı + ID-vs-OOD AUROC + TACO OOD kategori dökümü)
 ölçer; makine-okunur JSON ve README'ye hazır Türkçe Markdown rapor üretir.
@@ -378,7 +378,9 @@ def _md_zor_bolumu(zor: dict) -> list[str]:
         "|---|---:|",
         f"| 4-Sınıf Top-1 Doğruluk (tümü) | **{_yuzde(zor[K_DOGRULUK])}** |",
         f"| 4-Sınıf Makro-F1 (tümü) | **{_yuzde(zor['makro_f1'])}** |",
-        f"| 3'lü DOA Karar Doğruluğu (eşiksiz) | **{_yuzde(zor['doa_3lu_dogruluk'])}** |",
+        # Issue #42 inceleme notu: eşiksiz ölçüm yalnız DOA vs. mavi kutu (2'li) karşılaştırır;
+        # JSON anahtarı (`doa_3lu_dogruluk`) geriye dönük uyumluluk için korunmuştur.
+        f"| DOA / Mavi Kutu Karar Doğruluğu (2'li, eşiksiz) | **{_yuzde(zor['doa_3lu_dogruluk'])}** |",
         f"| \"Emin değilim\" Red Oranı | {_yuzde(zor['emin_degilim_orani'])} ({zor['red_sayisi']}/{zor['ornek_sayisi']}) |",
         f"| Kabul Edilenlerde 4-Sınıf Doğruluk | **{_yuzde(zor['kabul_edilenlerde_dogruluk'])}** ({zor['kabul_sayisi']}/{zor['ornek_sayisi']}) |",
         f"| Kabul Edilenlerde DOA Doğruluğu | **{_yuzde(zor['kabul_edilenlerde_doa_dogruluk'])}** |",
