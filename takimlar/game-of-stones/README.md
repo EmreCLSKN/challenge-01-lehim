@@ -44,10 +44,10 @@ sudo python3 olcum/calistir.py --takim game-of-stones
 ## Model
 
 - **Mimari:** `MobileNetV2` (`Dropout(0.3) -> Linear(1280, 4)`), giriş `224×224` (`NCHW float32`), 4 sınıf (`pet`, `cam`, `metal`, `kagit-karton`), Softmax'sız ham logit (`opset=13`).
-- **Model biçimi:** ONNX (`model/model.onnx`, `8,48 MB`, PyTorch–ONNX maksimum fark `6.5e-06`); TI AM67A TIDL ile derlenmiş hızlandırıcı eserleri `model/artifacts/` altında (`5,89 MB`, `1 subgraph`, `tempDir` temiz).
-- **Model dosyaları:** Hem `model/model.onnx` (`8,48 MB`) hem `model/artifacts/` (`5,89 MB`) 50 MB sınırının çok altında olduğu için doğrudan repoda tutulur (`model/indir.txt` gerekmez).
+- **Model biçimi:** ONNX (`model/model.onnx`, `8,48 MB`, PyTorch–ONNX maksimum fark `6.5e-06`); TI AM67A TIDL ile derlenmiş hızlandırıcı eserleri `model/artifacts/` altında (`5,86 MB`, `1 subgraph`, `tempDir` temiz).
+- **Model dosyaları:** Hem `model/model.onnx` (`8,48 MB`) hem `model/artifacts/` (`5,86 MB`) 50 MB sınırının çok altında olduğu için doğrudan repoda tutulur (`model/indir.txt` gerekmez).
 - **Görev türü:** Görüntü sınıflandırma (4 sınıf) + sıcaklık ölçekleme ve enerji skoruyla belirsizlik reddi.
-- **Başarım metriği ve gerekçesi:** Birincil metrik 4-sınıf top-1 doğruluktur (`dogruluk`); kilitli `test-seti/` 4 sınıf × 30 = **120** örnekle tam dengeli olduğu için top-1 doğruluk doğrudan bilgilendiricidir. Tek bir ortalama skorun sınıf içi darboğazları (ör. şeffaf `cam`) gizlememesi için `src/degerlendir.py` (`sonuc.json` / `ayrinti.json`) ek olarak `makro_f1`, sınıf bazlı doğruluk, karışıklık matrisi, `"emin değilim"` oranı ve `kabul_edilenlerde_dogruluk` (seçici doğruluk) üretir. Gerçek depozito riskini ölçen 3'lü DOA/mavi kutu karar doğruluğu ve yanlış DOA kabul oranı ise ayrı analiz raporlarında ([docs/ablasyon_raporu.md](docs/ablasyon_raporu.md), [docs/zor_ood_raporu.md](docs/zor_ood_raporu.md)) raporlanır. Örneği olmayan sınıflar makro-F1 ortalamasına katılmaz; okunamayan görüntüler atlanır ve `okunamayan_goruntu` ile sayılır.
+- **Başarım metriği ve gerekçesi:** Birincil metrik 4-sınıf top-1 doğruluktur (`dogruluk`); kilitli `test-seti/` 4 sınıf × 30 = **120** örnekle tam dengeli olduğu için top-1 doğruluk doğrudan bilgilendiricidir. Tek bir ortalama skorun sınıf içi darboğazları (ör. şeffaf `cam`) gizlememesi için `src/degerlendir.py` (`sonuc.json` / `ayrinti.json`) ek olarak `makro_f1`, sınıf bazlı doğruluk, karışıklık matrisi, `"emin değilim"` oranı ve `kabul_edilenlerde_dogruluk` (seçici doğruluk) üretir. Gerçek depozito riskini ölçen DOA/mavi kutu karar doğruluğu (2'li, eşiksiz) ve yanlış DOA kabul oranı ise ayrı analiz raporlarında ([docs/ablasyon_raporu.md](docs/ablasyon_raporu.md), [docs/zor_ood_raporu.md](docs/zor_ood_raporu.md)) raporlanır. Örneği olmayan sınıflar makro-F1 ortalamasına katılmaz; okunamayan görüntüler atlanır ve `okunamayan_goruntu` ile sayılır.
 - **Gecikme tanımı:** `gecikme_ort_ms` ve `gecikme_p95_ms` yalnızca `onnxruntime` `run()` çağrısının süresidir (önişleme ve görüntü okuma dahil değil; 5 ısınma çalıştırması ölçüme girmez); `fps = 1000 / gecikme_ort_ms`. Görüntü okuma + önişleme + çıkarımı kapsayan uçtan uca değerler `ek_metrikler` içinde `gecikme_uctan_uca_ort_ms`, `gecikme_uctan_uca_p95_ms` ve `fps_uctan_uca` olarak verilir. Karar katmanı süresi ölçülmez (ihmal edilebilir).
 - **Eğitim verisi:** TrashNet (`MIT`, 2.390 temiz stüdyo görüntüsü) ve TACO (`CC BY 4.0 / CC`, 227 gerçek saha bbox kırpımı, `ODbL` hariç) — toplam **2.224 eğitim / 393 doğrulama (`val`)** örneği (`docs/bolme_raporu.json`). Üçüncü taraf eğitim verileri repoya kopyalanmaz, `training/acik_veri_hazirla.py` betiğiyle indirilir (`docs/veri_paketi_raporu.json`).
 - **Test verisi:** `test-seti/goruntuler/<sinif>/` (`siniflar.txt` ile 4 sınıf × 30 = **120** kilitli TACO gerçek saha kırpımı: `92` TACO `CC BY 4.0` + `28` `CC (TACO)`, `0` `ODbL` / OpenLitterMap; tüm tekil lisans ve kaynak atıfları [test-seti/README.md](test-seti/README.md) içindedir). Eğitimde kullanılan `TrashNet` ve `taco_ek_egitim` ile `0 image_id` ve `0 dHash` yakın-kopya çakışması doğrulanmıştır.
@@ -71,7 +71,7 @@ sudo python3 olcum/calistir.py --takim game-of-stones
 - **Hızlandırıcıya derleme:** TI `edgeai-tidl-tools` (`rel_11_00`, `SOC=am67a`, `onnxruntime_tidl 1.15.0`; O1'deki C7x firmware `11_00_00` ile uyum için **`11_00_06_00` araçları**, `11_00_08_00` ile derlenen ağ kartta reddedilir) ve `training/tidl_derle.py` ile `40` eğitim kalibrasyon karesi (`15` iterasyon) kullanılarak derlendi (`434 sn`, [docs/tidl_derleme_raporu.json](docs/tidl_derleme_raporu.json)). Kuantizasyon kıyaslaması (`val n=393`, FP32 `%93,38`):
   - Saf INT8 (`tensor_bits=8`, `50` iter): `%87,79` (`-5,60` puan kayıp, `3,80 MB`) — iç kapı (`≤%1,50`) dışı.
   - Karma INT8 + 11 hassas katman 16-bit (`15` iter): `%91,86` (`-1,53` puan kayıp, `4,94 MB`) — iç kapı sınırında red.
-  - **Tam 16-bit TI yedek modu (`tensor_bits=16`, `15` iter, seçilen):** **`%93,38`** (**`0,00` puan kayıp**, `%100,0` FP32 top-1 uyumu, `5,89 MB`).
+  - **Tam 16-bit TI yedek modu (`tensor_bits=16`, `15` iter, seçilen):** **`%93,38`** (**`0,00` puan kayıp**, `%100,0` FP32 top-1 uyumu, `5,86 MB`).
 - **Hızlandırıcıda / CPU'da çalışan kısım:** `MobileNetV2` omurgasının tamamı (**`100 / 100` düğüm, `1` subgraph**) TI AM67A C7x DSP + MMA hızlandırıcısına derlenmiştir (**`CPU: 0` düğüm**). Yalnızca görüntü okuma, önişleme (`src/onisleme.py`) ve karar katmanı (`src/karar.py`) CPU'dadır. Değerlendirme, hızlandırıcı kullanımını `ek_metrikler.tidl_kullanildi` (`1.0`) ile raporlar.
 - **Hazır model kullanıldıysa:** `torchvision.models.MobileNet_V2_Weights.IMAGENET1K_V2` (`torchvision`, **BSD-3-Clause** lisansı) başlangıç ağırlıkları olarak kullanılıp kendi veri setimizle ince ayar yapılmıştır.
 
@@ -100,7 +100,7 @@ Yalnızca temiz stüdyo verisi (**Model A: TrashNet**) ile gerçek saha kırpım
 |---|---:|---:|---:|
 | **Top-1 Doğruluk (`dogruluk`)** | %60,83 *(73/120)* | **%72,50** *(87/120)* | **+11,67 puan** |
 | **Makro-F1 (`makro_f1`)** | %56,34 | **%70,85** | **+14,51 puan** |
-| **3'lü DOA / Mavi Kutu Doğruluğu** | %78,33 *(94/120)* | **%91,67** *(110/120)* | **+13,33 puan** |
+| **DOA / Mavi Kutu Karar Doğruluğu (2'li, eşiksiz)** | %78,33 *(94/120)* | **%91,67** *(110/120)* | **+13,33 puan** |
 | `pet` / `cam` / `metal` / `kagit-karton` | %70,0 / %13,3 / %70,0 / %90,0 | **%83,3 / %33,3 / %80,0 / %93,3** | +13,3 / +20,0 / +10,0 / +3,3 |
 
 *(Not: `#34` kapsamında hazırlanan kendi çekim TR `cam` ek paketiyle `Model B v3` eğitilirse bu tabloya üçüncü bir sütun olarak eklenecektir.)*
@@ -137,15 +137,15 @@ Tüm örnekler `test-seti/goruntuler/` dışındadır ([docs/zor_ood_raporu.md](
 
 - Kırık cam (`Broken glass`, `n=2`) örneklerinin **`%100`'ü (`2/2`)** güvenli biçimde `"emin değilim"` olarak reddedilmiştir; en riskli OOD kategorisi `Aluminium foil` (`%66,7` yanlış DOA kabulü), `Plastic straw` / `Rope & strings` / `Foam cup` / `Squeezable tube` için yanlış DOA kabulü **`%0,0`**'dır.
 
-### Çıkarım başına enerji ölçümü (`G-35` / `K-30` — şablon)
+### Çıkarım başına enerji ölçümü (`G-35` / `K-30` — ön eleme kapsam dışı)
 
-USB-C güç ölçer verisi `training/enerji_olcum_raporla.py` ile işlenip doldurulacaktır:
+Fiziksel O1 kartı ve USB-C güç ölçer ön eleme aşamasında kapsam dışı bırakıldığı için (`#3`, `#35`) bu aşamada güç/enerji ölçümü yapılmamıştır; ölçüm ve raporlama aracı (`training/enerji_olcum_raporla.py`) final aşamasına hazırdır.
 
 | Mod | Ort. Güç (W) | Net Güç (W) | Ort. Gecikme (ms) | FPS | Toplam (mJ/çıkarım) | Net (mJ/çıkarım) | 1.000 Çıkarım (mWh) | FPS/W |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Boşta *(referans)* | TODO | — | — | — | — | — | — | — |
-| CPU (`CPUExecutionProvider`) | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
-| TIDL (`TIDLExecutionProvider`) | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| Boşta *(referans)* | Ölçülmedi *(finalde)* | — | — | — | — | — | — | — |
+| CPU (`CPUExecutionProvider`) | Ölçülmedi *(finalde)* | Ölçülmedi *(finalde)* | Ölçülmedi *(finalde)* | Ölçülmedi *(finalde)* | Ölçülmedi *(finalde)* | Ölçülmedi *(finalde)* | Ölçülmedi *(finalde)* | Ölçülmedi *(finalde)* |
+| TIDL (`TIDLExecutionProvider`) | Ölçülmedi *(finalde)* | Ölçülmedi *(finalde)* | Ölçülmedi *(finalde)* | Ölçülmedi *(finalde)* | Ölçülmedi *(finalde)* | Ölçülmedi *(finalde)* | Ölçülmedi *(finalde)* | Ölçülmedi *(finalde)* |
 
 ## Demo videosu
 
@@ -153,7 +153,7 @@ TODO: YouTube bağlantısı (30–90 sn, kesintisiz canlı çalışma çekimi).
 
 ## Bu yarışmadaki katkı
 
-Proje bu yarışma için geliştirilmiştir.
+Proje, Depozito Yönetim Sistemi (DOA) ön kabul noktalarında düşük maliyetli ve internetsiz çalışacak şekilde bu yarışma için geliştirilmiştir. Katkımız dört temel noktada toplanır: (1) yalnızca açık ve uyumlu lisanslı (`MIT`, `CC BY 4.0 / CC`, `BSD-3-Clause`; `0` `ODbL`) görüntülerle eğitilmiş, nesne-grubu bölme ve yakın-kopya denetiminden geçmiş tekrarlanabilir 4 sınıflı (`pet`, `cam`, `metal`, `kagit-karton`) sınıflandırma boru hattı; (2) hatalı depozito kabulünü sınırlamak için `val` setinde sıcaklık ölçekleme (`T = 0,757`) ve enerji skoru eşiği (`esik = -1,0159`) kullanan 3 kararlı (`DOA'ya uygun`, `mavi kutuya`, `emin değilim`) red katmanı; (3) T3 Gemstone O1 (`TI AM67A`) üzerinde `MobileNetV2` omurgasının tamamını (`100/100` düğüm, `1` subgraph) C7x/MMA hızlandırıcısına `16-bit` yedek modla (`11_00_06_00` araçları, C7x firmware `11_00_00` uyumlu) aktaran ve doğruluk kaybı olmadan (`%100` top-1 uyumu) kilitli test setinde `7,62 ms` (`~131 FPS`, O1 CPU `170,34 ms`'ye göre `~22,4×` hızlanma; [docs/tidl_derleme_raporu.json](docs/tidl_derleme_raporu.json)) ile çalışan hızlandırma paketi; (4) ekran/X11 gerektirmeyen, boş-kutu fark kapısı, otomatik nesne kutusu kırpması ve çoğunluk oylamasıyla çalışan çevrimdışı yerel web arayüzü ([src/canli.py](src/canli.py)).
 
 ## Kullanılan yapay zekâ araçları
 

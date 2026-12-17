@@ -2,11 +2,10 @@
 
 Bu belge, Game of Stones (`takimlar/game-of-stones/`) takımında `SAHA` sorumluluğundaki fiziksel düzenek, kart kurulumu, enerji ölçümü ve tek plan demo video adımlarını tek yerde toplar.
 
-> **Kapsam ve durum notu:**
-> - **`G-35` çekirdek kapsamı:** Kendi O1 kurulumu + kamera testi (`#35` koordinasyon notu).
-> - **Ekstra iyileştirme:** `G-28` ve `G-35` içindeki enerji ölçümü (`W × ms = mJ`) çekirdek teslimi bloklamaz; vakit kalırsa veya donanım turunda tamamlanır.
-> - **Ön-hazırlık:** Fiziksel O1 kartı temini (`G-03`) çekirdek aşaması sonrası geliştirme turunda devreye alınacaktır. Bu belgede henüz kartta yapılmamış ölçümlere ait tahmini sayı yer almaz.
-> - **İlgili belgeler:** Sınıf tanımları, adlandırma ve 4 açı çekim kuralları için [cekim_protokolu.md](cekim_protokolu.md); canlı demo ekranı ve eşik ayarları için [canli_tasarim.md](canli_tasarim.md); teslim maddeleri için [KONTROL-LISTESI.md](KONTROL-LISTESI.md) ve [GOREVLER.md](GOREVLER.md) kullanılır.
+> **Kapsam ve durum notu (`17 Ara 2026` güncellemesi):**
+> - **Ön eleme kapsam dışı bırakılanlar (`#3`, `#35` kapalı):** Resmî forum onayları (`#1092`, `#1110`) uyarınca ön elemede fiziksel O1 kartı satın alma, Gem Imager kurulumu ve USB-C güç ölçer ile enerji ölçümü (`W × ms = mJ`) zorunlu değildir; final aşamasına ertelenmiştir (`training/enerji_olcum_raporla.py` ve aşağıdaki kurulum adımları final için korunur).
+> - **Ön eleme aktif `SAHA` kapsamı:** Işık kutusu/kamera düzeneği ve `docs/duzenek.jpg` (`G-09`), `8–10` yeni demo nesnesi + canlı prova (`G-28`), uzaktan O1 ile iki aşamalı kesintisiz tek plan demo videosu (`G-39`, bkz. [video_senaryosu.md](video_senaryosu.md) Senaryo B) ve YouTube liste dışı yükleme (`G-43`). Bu belgede henüz kartta yapılmamış ölçümlere ait tahmini sayı yer almaz.
+> - **İlgili belgeler:** Sınıf tanımları, adlandırma ve 4 açı çekim kuralları için [cekim_protokolu.md](cekim_protokolu.md); canlı demo ekranı ve eşik ayarları için [canli_tasarim.md](canli_tasarim.md); onaylı video akışı için [video_senaryosu.md](video_senaryosu.md); teslim maddeleri için [KONTROL-LISTESI.md](KONTROL-LISTESI.md) ve [GOREVLER.md](GOREVLER.md) kullanılır.
 
 ---
 
@@ -34,18 +33,18 @@ python3 training/saha_foto_hazirla.py tekil ham_duzenek.jpg --cikti docs/duzenek
 ### Demo İçin Ayrılan `8–10` Yeni Fiziksel Nesne (`K-36`)
 Bu nesneler **eğitim ve kilitli test setinde hiç kullanılmaz**; ayrı bir kutuda saklanır:
 
-| No | Kod | Sınıf / Grup | Nesne açıklaması (marka/hacim/renk) | Kutu içinde test edildi mi? |
-|---:|---|---|---|---|
-| 1 | `demo-pet-1` | `pet` | - | Hayır |
-| 2 | `demo-pet-2` | `pet` | - | Hayır |
-| 3 | `demo-cam-1` | `cam` | - | Hayır |
-| 4 | `demo-cam-2` | `cam` | - | Hayır |
-| 5 | `demo-metal-1` | `metal` | - | Hayır |
-| 6 | `demo-metal-2` | `metal` | - | Hayır |
-| 7 | `demo-kagit-1` | `kagit-karton` | - | Hayır |
-| 8 | `demo-kagit-2` | `kagit-karton` | - | Hayır |
-| 9 | `demo-ood-1` | `ood` *(sınıf dışı)* | - | Hayır |
-| 10 | `demo-ood-2` | `ood` *(opsiyonel)* | - | Hayır |
+| No | Kod | Sınıf / Grup | Nesne açıklaması (marka/hacim/renk) | Kutu içinde test edildi mi? | Sınıf / karar / güven *(prova)* |
+|---:|---|---|---|---|---|
+| 1 | `demo-pet-1` | `pet` | - | Hayır | - |
+| 2 | `demo-pet-2` | `pet` | - | Hayır | - |
+| 3 | `demo-cam-1` | `cam` | - | Hayır | - |
+| 4 | `demo-cam-2` | `cam` | - | Hayır | - |
+| 5 | `demo-metal-1` | `metal` | - | Hayır | - |
+| 6 | `demo-metal-2` | `metal` | - | Hayır | - |
+| 7 | `demo-kagit-1` | `kagit-karton` | - | Hayır | - |
+| 8 | `demo-kagit-2` | `kagit-karton` | - | Hayır | - |
+| 9 | `demo-ood-1` | `ood` *(sınıf dışı)* | - | Hayır | - |
+| 10 | `demo-ood-2` | `ood` *(opsiyonel)* | - | Hayır | - |
 
 ### Güç Ölçüm Düzeneği
 - [ ] `5–12V 5A` adaptör ve USB-C güç ölçer (veya gerilim/akım okuyan multimetre) seri bağlanarak voltaj düşümü olmadan kartı beslediği doğrulanır.
@@ -119,26 +118,28 @@ python3 training/enerji_olcum_raporla.py \
 
 ## 4. `G-39` — Tek Plan Demo Videosu (`30–90 sn`) ve Son `docs/duzenek.jpg`
 
+> **Ön eleme çekim planı:** `17 Ara 2026` resmî forum onaylarına (`#1092`, `#1110`) göre ön elemede yerel kamera arayüzü + uzaktan O1 gerçek `TIDLExecutionProvider` çıktısını içeren **iki aşamalı kesintisiz tek plan** (`30–90 sn`) uygulanır; ayrıntılı saniye bazlı akış [video_senaryosu.md](video_senaryosu.md) **Senaryo B** içindedir. Aşağıdaki tablo final aşamasındaki fiziksel kart çekimi (**Senaryo A**) içindir.
+
 ### Çekim Öncesi Kontrol (`K-34`–`K-38`, `K-45`, `K-46`)
-- [ ] Kendi O1 kartı, ışık kutusu, kamera ve canlı web ekranını gösteren harici ekran **aynı kadrajda** açıkça görünüyor.
-- [ ] O1 kartında internet kapalı; gerekirse harici tarayıcı bağlantısı doğrudan Ethernet yedeğiyle (`G-40`) hazır.
+- [ ] Ön elemede yerel kamera arayüzü + uzaktan O1 `TIDLExecutionProvider` oturumu kesintisiz tek ekran kaydında; finalde kendi O1 kartı, ışık kutusu, kamera ve harici ekran **aynı kadrajda** açıkça görünüyor.
+- [ ] Finalde fiziksel O1 kartında internet kapalıdır (gerekirse doğrudan Ethernet yedeği `G-40`); ön elemede uzaktan O1 oturumunda IP/port/parola/SSH anahtarı görünmez (`K-43`).
 - [ ] `src/canli.py` boş kutuyla başlatıldı, ekranda `kutu boş` yazıyor ve sahte çerçeve çıkmıyor.
 - [ ] Kadrajda yüz, 18 yaş altı kişi, plaka, kargo etiketi, kişisel tarayıcı sekmesi/bildirimi yok; ortam sessiz (ses kaydı gerekmiyorsa konuşmasız veya yalnızca sessiz akış).
 - [ ] Ayrılmış `8–10` demo nesnesi (4 ana sınıf + 1 OOD) el altında sırayla dizili.
 
-### Önerilen ~60 Saniyelik Kesintisiz Akış *(Kesme / Hızlandırma Yok)*
+### Önerilen ~60 Saniyelik Fiziksel Kart Akışı *(Senaryo A — Final; Kesme / Hızlandırma Yok)*
 
 | Zaman aralığı | Gösterilecek adım | Beklenen ekran durumu |
 |---|---|---|
 | `0–10 sn` | O1 kartı, ışık kutusu bağlantısı ve boş kutu ekranı | `kutu boş` |
-| `10–18 sn` | 1. yeni nesne (`pet`) — koy, eli çek, karar bekle, çıkar | `DOA'ya uygun` (`pet`) |
-| `18–26 sn` | 2. yeni nesne (`cam`) — koy, eli çek, karar bekle, çıkar | `DOA'ya uygun` (`cam`) |
-| `26–34 sn` | 3. yeni nesne (`metal`) — koy, eli çek, karar bekle, çıkar | `DOA'ya uygun` (`metal`) |
-| `34–42 sn` | 4. yeni nesne (`kagit-karton`) — koy, eli çek, karar bekle, çıkar | `mavi kutuya` (`kagit-karton`) |
+| `10–18 sn` | 1. yeni nesne (`pet`) — koy, eli çek, karar bekle, çıkar | `DOA'ya uygun` (`pet`) *(veya gerçek çıktı)* |
+| `18–26 sn` | 2. yeni nesne (`cam`) — koy, eli çek, karar bekle, çıkar | `DOA'ya uygun` (`cam`) *(veya gerçek çıktı)* |
+| `26–34 sn` | 3. yeni nesne (`metal`) — koy, eli çek, karar bekle, çıkar | `DOA'ya uygun` (`metal`) *(veya gerçek çıktı)* |
+| `34–42 sn` | 4. yeni nesne (`kagit-karton`) — koy, eli çek, karar bekle, çıkar | `mavi kutuya` (`kagit-karton`) *(veya gerçek çıktı)* |
 | `42–52 sn` | 5. yeni nesne (`ood`, sınıf dışı) — koy, eli çek, bekle, çıkar | `emin değilim` *(veya gerçek çıktı)* |
 | `52–60 sn` | Boş kutuya dönüş ve ekran/kart genel görünümü | `kutu boş` |
 
 ### Çekim Sonrası Kontrol
 - [ ] Video süresi **`30 <= süre <= 90` sn** aralığında; hiçbir kesme, hızlandırma veya kurgu yapılmadı.
-- [ ] Video YouTube'a **liste dışı (unlisted)** yüklenmek üzere `DOK` (`G-43`) ile paylaşıldı; oturum açılmamış gizli sekmede oynatıldığı doğrulandı (`K-37`).
+- [ ] Video YouTube'a **liste dışı (unlisted)** olarak `SAHA` (`G-43`) tarafından yüklendi; oturum açılmamış gizli sekmede oynatıldığı doğrulandı (`K-37`).
 - [ ] Son düzenek fotoğrafı (`docs/duzenek.jpg`) `saha_foto_hazirla.py tekil` ile EXIF'siz üretildi ve `python3 olcum/kontrol.py --takim game-of-stones` komutu `0` hata / `0` uyarı verdi.
