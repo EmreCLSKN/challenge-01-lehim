@@ -51,6 +51,9 @@ def _dct_matrisi(M: int = 60, K: int = 24) -> np.ndarray:
         C[1:, :] *= math.sqrt(2.0 / M)
     return C.astype(np.float32)
 
+_KEMIK_A = np.array([a for a, _ in COCO_KEMIKLER])
+_KEMIK_B = np.array([b for _, b in COCO_KEMIKLER])
+
 
 class SingerKalman1D:
     """Tek eksen icin Singer (sonumlu ivme / Ornstein-Uhlenbeck) Kalman filtresi.
@@ -180,6 +183,78 @@ class SingerKalman2D:
         return (x, y), (sx, sy)
 
 
+_SINGER_ILERI_ONBELLEK: Dict[Tuple[float, float, int], np.ndarray] = {}
+
+
+def _singer_F(a: float, dt: float) -> np.ndarray:
+    e = math.exp(-a * dt)
+    return np.array(
+        [[1.0, dt, (a * dt - 1.0 + e) / (a * a)], [0.0, 1.0, (1.0 - e) / a], [0.0, 0.0, e]],
+        dtype=np.float64,
+    )
+
+
+def _singer_Q(a: float, sigma_a: float, dt: float) -> np.ndarray:
+    q = 2.0 * a * (sigma_a ** 2)
+    dt2, dt3, dt4, dt5 = dt ** 2, dt ** 3, dt ** 4, dt ** 5
+    return q * np.array(
+        [[dt5 / 20.0, dt4 / 8.0, dt3 / 6.0], [dt4 / 8.0, dt3 / 3.0, dt2 / 2.0], [dt3 / 6.0, dt2 / 2.0, dt]],
+        dtype=np.float64,
+    )
+
+
+def singer_kok_ongor(
+    olcumler: np.ndarray,
+    dt: float,
+    N: int,
+    alpha: float = 2.0,
+    sigma_a: float = 2.5,
+    r: float = 4.0,
+    hiz_belirsizligi: float = 100.0,
+) -> np.ndarray:
+    """(T, 2) esit aralikli olcumden (N, 2) gelecek konum dondurur.
+
+    SingerKalman2D ile birebir ayni matematik; iki eksen ayni P'yi paylastigi icin
+    tek (3, 2) durumda birlikte filtrelenir ve ufuk matrisleri onbellege alinir.
+    """
+    a = max(float(alpha), 1e-3)
+    z = np.asarray(olcumler, dtype=np.float64)
+    F = _singer_F(a, dt)
+    Q = _singer_Q(a, float(sigma_a), dt)
+    X = np.zeros((3, 2), dtype=np.float64)
+    X[0] = z[0]
+    P = np.diag([float(r), float(hiz_belirsizligi), float(sigma_a) ** 2])
+    I3 = np.eye(3)
+    e0 = np.array([1.0, 0.0, 0.0])
+    for i in range(1, z.shape[0]):
+        X = F @ X
+        P = F @ P @ F.T + Q
+        K = P[:, 0] / (P[0, 0] + r)
+        X = X + np.outer(K, z[i] - X[0])
+        I_KH = I3 - np.outer(K, e0)
+        P = I_KH @ P @ I_KH.T + np.outer(K, K) * r
+    anahtar = (a, round(float(dt), 9), int(N))
+    Fs = _SINGER_ILERI_ONBELLEK.get(anahtar)
+    if Fs is None:
+        Fs = np.stack([_singer_F(a, (j + 1) * dt) for j in range(N)], axis=0)
+        _SINGER_ILERI_ONBELLEK[anahtar] = Fs
+    return (Fs @ X)[:, 0, :].astype(np.float32)
+
+
+def olcum_gurultusu_tahmini(olcumler: np.ndarray, carpan: float = 2.0, taban: float = 0.25) -> float:
+    """Esit aralikli (T, 2) olcumlerin ikinci farkindan saglam (MAD) olcum gurultusu varyansi.
+
+    Beyaz gurultu icin Var(d2) = 6 * sigma^2. Gercek ivme de d2'ye katkida bulundugu icin
+    tahmin muhafazakardir; ``carpan`` ve ``taban`` dogrulama setlerinde secilmistir.
+    """
+    z = np.asarray(olcumler, dtype=np.float64)
+    if z.shape[0] < 4:
+        return float(taban) * float(carpan)
+    d2 = np.diff(z, n=2, axis=0)
+    s = 1.4826 * np.median(np.abs(d2 - np.median(d2, axis=0)), axis=0)
+    return float(carpan) * max(float(np.mean(s ** 2)) / 6.0, float(taban))
+
+
 # Geriye donuk uyumluluk takma adlari
 Kalman1D = SingerKalman1D
 KisiOngoru = SingerKalman2D
@@ -188,11 +263,9 @@ KisiOngoru = SingerKalman2D
 def medyan_kemik_uzunluklari(gecmis_poz: np.ndarray, eps: float = 1e-6) -> Dict[Tuple[int, int], float]:
     """(T, 17, 2) gecmis poz dizisinden her kemik icin medyan uzunlugu hesaplar."""
     p = np.asarray(gecmis_poz, dtype=np.float32)
-    uzunluklar: Dict[Tuple[int, int], float] = {}
-    for a, b in COCO_KEMIKLER:
-        d = np.linalg.norm(p[:, b, :] - p[:, a, :], axis=-1)
-        uzunluklar[(a, b)] = float(max(np.median(d), eps))
-    return uzunluklar
+    d = np.linalg.norm(p[:, _KEMIK_B, :] - p[:, _KEMIK_A, :], axis=-1)  # (T, kemik)
+    med = np.median(d, axis=0)
+    return {kemik: float(max(m, eps)) for kemik, m in zip(COCO_KEMIKLER, med)}
 
 
 def kemik_uzunlugu_hatasi_yuzde(
@@ -207,6 +280,19 @@ def kemik_uzunlugu_hatasi_yuzde(
         d = np.linalg.norm(p[:, b, :] - p[:, a, :], axis=-1)
         hatalar.append(float(np.mean(np.abs(d - ref) / ref)) * 100.0)
     return float(np.mean(hatalar)) if hatalar else 0.0
+
+
+def _kemikleri_kilitle(out: np.ndarray, kemikler: Sequence[Tuple[int, int, float]], eps: float) -> None:
+    """KEMIK_AGACI sirasiyla her cocuk eklemi ebeveyninden tam referans uzunluga yansitir (yerinde)."""
+    for ebeveyn, cocuk, ref in kemikler:
+        vektor = out[:, cocuk, :] - out[:, ebeveyn, :]
+        uzun = np.sqrt((vektor * vektor).sum(axis=-1))
+        kucuk = uzun <= eps
+        olcek = (ref / np.maximum(uzun, eps))[:, None]
+        yeni = out[:, ebeveyn, :] + vektor * olcek
+        if kucuk.any():
+            yeni[kucuk] = out[kucuk, ebeveyn, :] + np.array([0.0, ref], dtype=out.dtype)
+        out[:, cocuk, :] = yeni
 
 
 def kemik_uzunlugu_projeksiyonu(
@@ -230,35 +316,32 @@ def kemik_uzunlugu_projeksiyonu(
     if kalca_ref > eps:
         orta = 0.5 * (out[:, 11, :] + out[:, 12, :])
         yon = out[:, 12, :] - out[:, 11, :]
-        uzun = np.linalg.norm(yon, axis=-1, keepdims=True)
-        birim = np.where(uzun > eps, yon / np.maximum(uzun, eps), np.array([[1.0, 0.0]], dtype=np.float32))
+        uzun = np.sqrt((yon * yon).sum(axis=-1))
+        birim = yon / np.maximum(uzun, eps)[:, None]
+        birim[uzun <= eps] = (1.0, 0.0)
         out[:, 11, :] = orta - 0.5 * kalca_ref * birim
         out[:, 12, :] = orta + 0.5 * kalca_ref * birim
 
-    for ebeveyn, cocuk in KEMIK_AGACI:
-        ref = referans_uzunluklar.get((ebeveyn, cocuk), 0.0)
-        if ref <= eps:
-            continue
-        vektor = out[:, cocuk, :] - out[:, ebeveyn, :]
-        uzun = np.linalg.norm(vektor, axis=-1, keepdims=True)
-        birim = np.where(uzun > eps, vektor / np.maximum(uzun, eps), np.array([[0.0, 1.0]], dtype=np.float32))
-        out[:, cocuk, :] = out[:, ebeveyn, :] + ref * birim
+    kemikler = [
+        (e, c, float(referans_uzunluklar.get((e, c), 0.0)))
+        for e, c in KEMIK_AGACI
+        if referans_uzunluklar.get((e, c), 0.0) > eps
+    ]
+    _kemikleri_kilitle(out, kemikler, eps)
 
     if max_eklem_hiz is not None and max_eklem_hiz > 0 and F > 1:
+        mh = float(max_eklem_hiz)
+        ham = np.diff(out, axis=0)
+        if not (np.sqrt((ham * ham).sum(axis=-1)) > mh).any():
+            # Hicbir eklem siniri asmiyor: sirali sinirlama hicbir seyi degistirmez.
+            return out
         for t in range(1, F):
             delta = out[t] - out[t - 1]
-            norm = np.linalg.norm(delta, axis=-1, keepdims=True)
-            katsayi = np.minimum(1.0, max_eklem_hiz / np.maximum(norm, eps))
-            out[t] = out[t - 1] + delta * katsayi
+            norm = np.sqrt((delta * delta).sum(axis=-1))
+            katsayi = np.minimum(1.0, mh / np.maximum(norm, eps))
+            out[t] = out[t - 1] + delta * katsayi[:, None]
         # Hiz sinirlamasi sonrasinda kemik uzunlugunu tekrar sifir hataya kilitle
-        for ebeveyn, cocuk in KEMIK_AGACI:
-            ref = referans_uzunluklar.get((ebeveyn, cocuk), 0.0)
-            if ref <= eps:
-                continue
-            vektor = out[:, cocuk, :] - out[:, ebeveyn, :]
-            uzun = np.linalg.norm(vektor, axis=-1, keepdims=True)
-            birim = np.where(uzun > eps, vektor / np.maximum(uzun, eps), np.array([[0.0, 1.0]], dtype=np.float32))
-            out[:, cocuk, :] = out[:, ebeveyn, :] + ref * birim
+        _kemikleri_kilitle(out, kemikler, eps)
 
     return out
 
@@ -322,8 +405,8 @@ class PozOngorucu:
         try:
             self.sess = ort.InferenceSession(
                 str(onnx_yolu),
-                    providers=providers,
-                    provider_options=provider_options,
+                providers=providers,
+                provider_options=provider_options,
             )
         except Exception as hata:  # TIDL acilamadi (ornegin root degil): CPU'ya dus
             if providers[0] != "TIDLExecutionProvider":
@@ -375,14 +458,17 @@ class PozOngorucu:
 
         # Singer Kalman kok tahmini
         alpha = float(self.kalibrasyon.get("singer_alpha_s_inv", 2.0))
-        kf = SingerKalman2D(alpha=alpha, sigma_a=max(olcek * 0.4, 2.0), r=max((olcek * 0.04) ** 2, 1.0))
-        for i in range(self.T):
-            kf.guncelle(i * dt_kare, float(kok[i, 0]), float(kok[i, 1]))
-        kok_gel = np.zeros((self.N, 2), dtype=np.float32)
-        for j in range(self.N):
-            (rx, ry), _ = kf.ongor((j + 1) * dt_kare)
-            kok_gel[j, 0] = rx
-            kok_gel[j, 1] = ry
+        if bool(self.kalibrasyon.get("singer_r_uyarlanir", True)):
+            r_kok = olcum_gurultusu_tahmini(
+                kok,
+                carpan=float(self.kalibrasyon.get("singer_r_carpan", 2.0)),
+                taban=float(self.kalibrasyon.get("singer_r_taban_px2", 0.25)),
+            )
+        else:
+            r_kok = max((olcek * 0.04) ** 2, 1.0)
+        kok_gel = singer_kok_ongor(
+            kok, dt_kare, self.N, alpha=alpha, sigma_a=max(olcek * 0.4, 2.0), r=r_kok,
+        )
 
         if mod == "kalman":
             lokal_gel = np.repeat(p_norm[-1:], self.N, axis=0)

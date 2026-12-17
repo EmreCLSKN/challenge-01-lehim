@@ -15,5 +15,8 @@
   "kp_guven_esigi": 0.3,
   "singer_alpha_s_inv": 2.0,
   "ttc_uyari_esigi_s": 2.0,
-  "ttc_kritik_esigi_s": 1.0
+  "ttc_kritik_esigi_s": 1.0,
+  "singer_r_uyarlanir": true,
+  "singer_r_carpan": 2.0,
+  "singer_r_taban_px2": 0.25
 }
