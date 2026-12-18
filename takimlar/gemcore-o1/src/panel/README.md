@@ -25,7 +25,18 @@ pip install buildhat smbus2 pyserial # referans ortamdakilere ek olarak panelin 
 ./durdur.sh
 ```
 
-Başka bir model dosyası açmak için: `MODELLER=/yol/model.onnx ./baslat.sh`. Modelin yanında `<ad>.tidl/` ya da `<ad>_tidl/` klasörü varsa model TIDL'de çalışır, yoksa CPU'da. `surus.log` dosyasında hangi yolun kullanıldığı yazar (`...: TIDL (...)`).
+Başka bir model dosyası açmak için: `MODELLER=/yol/model.onnx ./baslat.sh`. Modelin yanında `<ad>.tidl/` ya da `<ad>_tidl/` klasörü varsa model TIDL sağlayıcısıyla açılır, yoksa CPU'da (aşağıdaki doğrulamaya bakın).
+
+## Hızlandırıcıda çalıştığını doğrulama
+
+`baslat.sh` programı `sudo` ile başlatır. `sudo` ortam değişkenlerini (`LD_LIBRARY_PATH` dahil) siler. Bu yüzden referans ortamda model hiçbir uyarı vermeden CPU'ya düşebilir.
+
+Modelin nerede çalıştığı panelden anlaşılır:
+
+- **Model süresi:** TIDL'de yaklaşık 18–24 ms, CPU'da yaklaşık 530 ms.
+- **Sürüş hızı:** TIDL'de yaklaşık 12 kare/sn, CPU'da 2 kare/sn'nin altı.
+
+`surus.log`'daki `...: TIDL (...)` satırı yalnız TIDL klasörünün bulunduğunu gösterir; sağlayıcının gerçekten TIDL olduğunu göstermez.
 
 ## Ne nereden geliyor
 
