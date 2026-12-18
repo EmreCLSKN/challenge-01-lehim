@@ -10,7 +10,7 @@ Test seti biçimi (Test Seti Biçimleri, nesne tespiti):
     test-seti/etiketler/<ad>.txt    YOLO: "sınıf xc yc g y" (0-1 arası, normalize); nesne yoksa boş dosya
 
 Metrik: COCO yöntemiyle (101 noktalı ara değerleme, skora göre açgözlü eşleştirme) sınıf başına AP@0.5,
-sınıfların ortalaması mAP@0.5. Ek olarak mAP@0.5:0.95 ve canlı uygulamanın çalıştığı eşikte (0.4)
+sınıfların ortalaması mAP@0.5. Ek olarak mAP@0.5:0.95 ve canlı uygulamanın çalıştığı eşikte (0.15)
 insan sınıfının duyarlılığı (recall) ve kesinliği (precision).
 
 Yalnızca numpy, OpenCV, PyYAML ve onnxruntime kullanır; hepsi referans ortamda (t3-gem-o1-edgeai) hazırdır.
@@ -30,7 +30,7 @@ from dedektor import Dedektor
 KOK = Path(__file__).resolve().parent.parent
 GORUNTU_UZANTILARI = (".jpg", ".jpeg", ".png")
 IOU_ESIKLERI = np.round(np.arange(0.5, 0.96, 0.05), 2)
-CANLI_ESIK = 0.4  # canli_tespit.py --esik varsayılanı
+CANLI_ESIK = 0.15  # canli_tespit.py --esik varsayılanı
 
 
 def siniflari_oku(test_seti):

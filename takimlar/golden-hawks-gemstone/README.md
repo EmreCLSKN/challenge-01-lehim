@@ -201,7 +201,7 @@ Canlı uygulamanın tüm seçenekleri (elle pozlama, kayıt, eşik, CPU karşıl
     Enkazda kısmen görünen bir insanın kutu sınırı da zaten belirsizdir. Bu görevde önemli olan,
     kişinin bulunması ve yaklaşık yerinin bilinmesidir; daha sıkı bir IoU eşiği, karar açısından önemsiz
     kutu farklarını cezalandırırdı.
-  - Ek metrik olarak, canlı uygulamanın çalıştığı 0,4 eşiğinde **insan duyarlılığı (recall)** raporlanır.
+  - Ek metrik olarak, canlı uygulamanın çalıştığı 0,15 eşiğinde **insan duyarlılığı (recall)** raporlanır.
   - Ayrıca mAP@0.5:0.95, sınıf başına AP, uçtan uca ve yalnız model gecikmesi raporlanır.
   - `src/degerlendir.py`'nin AP@0.5 hesabı, aynı tahminler üzerinde `pycocotools` ile aynı sonucu verdi.
 - **Eğitim verisi:** Takımımızın Havacılıkta Yapay Zekâ yarışması için hazırladığı RGB hava görüntüsü
@@ -219,10 +219,10 @@ Canlı uygulamanın tüm seçenekleri (elle pozlama, kayıt, eşik, CPU karşıl
   - **Sınıf süzme:** Yalnızca `person` ve `vehicle` tutuldu. Diğer sınıfların kutuları silindi, o
     görüntüler negatif örnek olarak kaldı.
 - **Test verisi:** `test-seti/` altında, [Test Seti Biçimleri](https://docs.t3gemstone.org/tr/competitions/t3-gemstone-challenge/edge-ai/test-set-formats)'ne
-  göre (YOLO etiketleri). Kaynağı, demo düzeneğindeki kameradan `--ham-kaydet` ile alınan, üstüne kutu
-  çizilmemiş ve eğitimde kullanılmamış karelerdir. Kareler elle etiketlenir ve
-  [`src/test_seti_hazirla.py`](src/test_seti_hazirla.py) ile klasöre alınır (adımlar:
-  [test-seti/README.md](test-seti/README.md)). ⚠ *Örnek ve nesne sayısı, çekim yeri/tarihi eklenecek.*
+  göre (YOLO etiketleri). Takımın çektiği tek videodan (854×480) her 10 karede bir alınan 105 görüntü;
+  122 insan ve 1588 araç kutusu. Eğitimde kullanılmadı. Etiketler, test edilen modelden farklı ve daha
+  büyük bir modelle otomatik üretildi, elle düzeltilmedi; bazı insanlar etiketsiz kalmış olabilir
+  ([test-seti/README.md](test-seti/README.md)).
 - **Eğitim süreci:** TI'nin COCO'da önceden eğittiği `yolox-nano-lite-mmdet-coco-416x416`
   ağırlıklarından başlanarak, TI EdgeAI-ModelMaker (`t3gemstone/edgeai-tensorlab`) ile ince ayar.
   10 epoch, batch 8, öğrenme oranı 0,002, tek GPU (Google Colab), yaklaşık 4 saat. Ayrıntılar:
@@ -261,9 +261,22 @@ Canlı uygulamanın tüm seçenekleri (elle pozlama, kayıt, eşik, CPU karşıl
 mAP değerleri doğrulama kümesine aittir; `test-seti/` ve kart ölçümü değildir. FPS ve gecikme kartta
 ölçülmüştür.
 
-**`test-seti/` ile jüri ölçümü** (`olcum/calistir.py` → `sonuc.json`, kartta TIDL): ⚠ *test seti
-eklendikten sonra ölçülecek.* `degerlendir.sh`; mAP@0.5, insan recall @0.4, FPS, gecikme
-ortalaması ve p95'i, ayrıca yalnız model (`session.run`) gecikmesini raporlar.
+**`test-seti/` sonuçları** (105 görüntü, `src/degerlendir.py`, **bilgisayarda, CPU ile**
+`--hizlandirici cpu`; kart ölçümü değildir, hız değerleri bu yüzden verilmemiştir):
+
+| | Değer |
+|---|---|
+| mAP@0.5 (insan + araç) | 0,709 |
+| mAP@0.5:0.95 | 0,480 |
+| AP@0.5 insan / araç | 0,469 / 0,948 |
+| İnsan kesinlik / duyarlılık (eşik 0,15) | 0,598 / 0,451 |
+
+Kartta jüri ölçümü (`olcum/calistir.py`) aynı `degerlendir.sh` ile mAP@0.5, insan duyarlılığı, FPS,
+gecikme ortalaması ve p95'i, ayrıca yalnız model (`session.run`) gecikmesini raporlar.
+
+**Sınırlama:** İnsanların daha küçük göründüğü 87 görüntülük ayrı bir hava çekimi setinde (1920×1080)
+mAP@0.5 0,153, insan AP 0,003 çıktı. Bu görüntülerde insanlar 416 piksellik model girişinde yaklaşık
+6×6 piksele iner ve model onları bulamaz.
 
 **Eğitimdeki doğrulama sonuçları** (float model, 2730 görüntü, `person` + `vehicle`, bilgisayarda):
 
@@ -296,9 +309,9 @@ Yalnız CPU ile karşılaştırma için: `HIZLANDIRICI=cpu ./degerlendir.sh` (ka
 
 ## Demo videosu
 
-[![Golden Hawks Gemstone Canlı Video](https://img.youtube.com/vi/nsggn0oeZBo/hqdefault.jpg)](https://www.youtube.com/watch?v=nsggn0oeZBo)
+[![Golden Hawks Gemstone Canlı Video](https://img.youtube.com/vi/xM03uSMHN20/hqdefault.jpg)](https://www.youtube.com/watch?v=xM03uSMHN20)
 
-**[Golden Hawks Gemstone Canlı Video](https://www.youtube.com/watch?v=nsggn0oeZBo)** (YouTube): kesintisiz ve kurgusuz
+**[Golden Hawks Gemstone Canlı Video](https://www.youtube.com/watch?v=xM03uSMHN20)** (YouTube): kesintisiz ve kurgusuz
 canlı çalışma çekimi. Kart, kamera düzeneği ve modelin gerçek ortamda gerçek zamanlı çalışması aynı
 çekimde görünür.
 

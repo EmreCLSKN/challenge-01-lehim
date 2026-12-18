@@ -215,7 +215,7 @@ def main():
     p.add_argument("--kaynak", default="csi0", help="csi0 (varsayılan, IMX219), USB kamera numarası ya da /dev/videoN")
     p.add_argument("--model", default=KOK / "model" / "yolox-nano-lite-person-vehicle")
     p.add_argument("--hizlandirici", choices=["tidl", "cpu"], default="tidl")
-    p.add_argument("--esik", type=float, default=0.4, help="en düşük güven skoru")
+    p.add_argument("--esik", type=float, default=0.15, help="en düşük güven skoru")
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--genislik", type=int, default=1280)
     p.add_argument("--yukseklik", type=int, default=720)

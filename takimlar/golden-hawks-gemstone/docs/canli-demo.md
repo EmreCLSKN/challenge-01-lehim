@@ -87,7 +87,7 @@ Doğru değeri bulunca bir sonraki çalıştırmada doğrudan o değerle başlat
 | `--paylasim-suresi 60` | erişim noktasının kesintisiz açık kalacağı süre, saniye (varsayılan 300 = 5 dk) |
 | `--ssid ACIL_SOS` | erişim noktasının adı |
 | `--sifre ...` | erişim noktasının şifresi (en az 8 karakter); verilmezse NetworkManager rastgele üretir, açılışta ve ekranda gösterilir |
-| `--esik 0.3` | daha düşük güvenli tespitleri de göster (varsayılan 0.4) |
+| `--esik 0.25` | yanlış alarm çoksa eşiği yükselt (varsayılan 0.15) |
 | `--hizlandirici cpu` | modeli yalnızca CPU'da çalıştır (karşılaştırma için) |
 | `--genislik 640 --yukseklik 480` | kameradan alınan görüntü boyutu (varsayılan 1280x720) |
 | `--kaynak 3` | CSI kamera yerine USB kamera (`/dev/video3` gibi). Bu kartta `/dev/video0` ve `/dev/video1` kamera **değil**. |
