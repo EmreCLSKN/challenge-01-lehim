@@ -1,4 +1,4 @@
-# Deprem Yardım Ağı: uçta insan ve araç tespiti, insan görülünce SOS Wi-Fi
+# Deprem Yardım Ağı: kart üzerinde insan ve araç tespiti, insan görülünce SOS Wi-Fi
 
 T3 Gemstone O1'e bağlı kamera, afet bölgesindeki sokakları yüksekten izler. YOLOX-nano-lite modeli insanları
 ve araçları kartın yapay zekâ hızlandırıcısında (TIDL, C7x/MMA) gerçek zamanlı tespit eder. Bir insan
@@ -43,10 +43,6 @@ Bu proje, bir çatıya, direğe ya da araca bağlanan küçük bir birimle bu ik
 Canlı test T3 binasında yapıldı; düzenek sokağı yukarıdan görecek şekilde kuruldu:
 
 ![Düzenek](docs/duzenek.jpg)
-
-**Çekim yeri:** canlı testin ve demo videosunun çekildiği bina. Plaka ve yayalar bulanıklaştırıldı.
-
-![Çekim yeri](docs/cekim-yeri.jpg)
 
 Kablo takma adımları ve sorun giderme: [docs/canli-demo.md](docs/canli-demo.md).
 
