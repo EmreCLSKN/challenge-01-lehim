@@ -55,6 +55,20 @@ Eğitim ve OOD verilerini repoya kopyalamadan (`K-20`) yalnızca izinli HTTPS ka
 python3 training/acik_veri_hazirla.py --cikti veri_seti --ood-kategori-siniri 8
 ```
 
+## ek_veri_v4_dogrula.py: ek açık-lisanslı paket doğrulama (`G-34`)
+
+Ortak Drive üzerinden aktarılan ek veri paketinin (`game-of-stones-ek-veri-v4.zip`, `221` görsel: `54` cam, `13` PET, `146` OOD, `8` ayrı kırık cam; bkz. [docs/ek_veri_v4_raporu.json](../docs/ek_veri_v4_raporu.json)) `training/egit.py` öncesinde tüm proje kapılarına (`0` EXIF, `0` yasaklı lisans `ODbL`/`NC`/`SA`/`ND`, `K-17` adlandırma, `val`/`test`/`ood_seti` kimlik çakışması yok, `dHash <= 6` yakın-kopya yok, `kirik_cam_ayri/` ayrımı korunmuş) uyduğunu doğrular (`K-20` gereği görseller repoya eklenmez):
+
+```bash
+python3 training/ek_veri_v4_dogrula.py veri_seti/game-of-stones-ek-veri-v4 \
+  --bolme-raporu docs/bolme_raporu.json \
+  --mevcut-dizin test-seti/goruntuler \
+  --mevcut-dizin veri_seti/trashnet_egitim \
+  --mevcut-dizin veri_seti/taco_ek_egitim \
+  --mevcut-dizin veri_seti/ood_seti \
+  --mevcut-dizin veri_seti/trashnet_ood
+```
+
 ## Model ihracından sonra: sözleşme kontrolü (`src/model_kontrol.py`)
 
 `model/model.onnx` PR'a girmeden önce değerlendirme ve canlı demonun beklediği biçime uyduğunu tek komutla doğrulayın:
