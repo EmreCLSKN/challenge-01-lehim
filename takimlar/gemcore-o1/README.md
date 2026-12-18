@@ -95,7 +95,7 @@ Hızlandırıcı yaklaşık **30 kat** hızlı ve doğruluk aynı: 16 bit niceml
 
 Araçta hemzemin kararı piksel doğruluğuna değil orana dayanır: görüntünün alt bandında (satır ≥ 200) hemzemin sınıfına atanan piksellerin oranı art arda 3 karede %1'i geçince araç 3 saniye durur, ardından aynı geçitte tekrar durmamak için 4 saniye bu kararı kilitler (`src/panel/surus_o1.py`, `HZ_*` sabitleri). Sınırları kusurlu çizilse de geçidin varlığı bu eşikle yakalanır; demo videosundaki duruş böyle gerçekleşir. Eşik önceki model sürümüyle ayarlandı, bu modelle ayrıca ölçülmedi.
 
-**Araçta gerçek zamanlı çalışma** (demo videosunun çekildiği 17 Aralık 2026 sürüşü, panel kayıt açıkken): sürüş döngüsü ortalama **12,5 kare/sn** (en düşük 9,5, en yüksek 16,2). Araç dururken, kayıt kapalıyken 16,5 kare/sn. Model kartta kare başına 17,8 ms sürer, yani döngü süresinin yaklaşık beşte biri; kalan süre kamera, şerit hesabı, panel çizimi ve kayda gider. Videodaki panel görüntüsü saniyede 7,4 kare kaydedildi; videonun akıcılığı aracın karar hızını göstermez.
+**Araçta gerçek zamanlı çalışma** (demo videosunun çekildiği 17 Aralık 2026 sürüşü, panel kayıt açıkken): sürüş döngüsü ortalama **12,5 kare/sn** (en düşük 9,5, en yüksek 16,2). Araç dururken (aynı gün, 6 okumanın ortancası) kayıt kapalı 18,8, kayıt açık 17,1 kare/sn; videonun bilgi notu D7'deki rakamlar bunlardır. Model kartta kare başına 17,8 ms sürer, yani döngü süresinin yaklaşık beşte biri; kalan süre kamera, şerit hesabı, panel çizimi ve kayda gider. Videodaki panel görüntüsü saniyede 7,4 kare kaydedildi; videonun akıcılığı aracın karar hızını göstermez.
 
 ## Demo videosu
 
@@ -104,6 +104,15 @@ https://youtu.be/_dErbiXFEVE
 Video tek parça bir pist sürüşüdür ve iki eşzamanlı kayıt yan yana konmuştur: solda O1'in kendi kaydettiği panel görüntüsü (kamera + model maskesi + kararlar), sağda aynı anda telefonla çekilmiş araç. 22,0–31,2. saniyeler arasında araç sollama başlangıcına kumandayla elle götürülür (ekranda `ELLE` yazar, çekim kesilmez); bunun dışındaki bölümde direksiyonu O1'deki uygulama verir. Panel bu repodaki `src/panel/` kodudur. Videodaki çalıştırmada kartta açılan model, bu repodaki `model/v8_g24.onnx` ve `model/v8_g24_tidl/` ile bayt bayt aynı dosyalardır (SHA256 kartta ve repoda karşılaştırıldı; `v8_g24.onnx`: `c938cf6d…cc4431`). Çekim günü panel günlüğü bu modelin TIDL hızlandırıcısında açıldığını kaydetti. Panelde model elle değiştirilebiliyor ve bu değişiklik günlüğe yazılmıyor; bu yüzden kanıtlanan, sürüşün başında etkin olan modelin bu dosya olduğudur.
 
 **Test verisinin avantaj yaratmadığı:** Model 9 Aralık 2026'da eğitilip hızlandırıcıya derlendi ve o tarihten sonra değişmedi (`model/v8_g24.onnx` ve TIDL ağ dosyası o günkü derleme çıktısıyla bayt bayt aynı). Demo videosu 17 Aralık 2026'da, eğitim verisinin son kaydından 8 gün sonra çekildi; bu sürüşün hiçbir karesi eğitimde, model seçiminde ya da TIDL kalibrasyonunda kullanılmadı. Videodaki şerit takibi ve hemzemin duruşu, modelin hiç görmediği bir günün görüntüsü üzerindedir.
+
+### Videonun sonundaki bilgi notları ve bu repo
+
+Videonun son ekranlarındaki notların bu repodaki O1 sürümünde neye karşılık geldiği:
+
+- **D3 (diğer renklere park):** Park yöntemi renkten bağımsızdır: hedef renk bir HSV aralığıyla seçilir, ardından ölçüsü bilinen dikdörtgen yere oturtulur (`src/panel/park.py`). Kod pistteki kırmızı ve yeşil dikdörtgenleri de tanır, ancak bu sürümde yalnız mavi alanın doğruluğunu teyit etmek için kullanır. Repodaki sürüm videodaki sürüşün kodudur ve **yalnız mavi alana** park eder; başka renk için HSV aralığı ve alan ölçüsü değiştirilir, bu bu sürümde denenip ölçülmedi.
+- **D4 ve D5 (tabelalar ve diğer yer işaretleri):** Bu O1 sürümünde tabela tanıma yoktur. Modelin sürüş kararını etkileyen tek yer işareti **hemzemin geçittir**. Yaya geçidi, tümsek ve kesikli çizgi modelce ayrı sınıf olarak tanınır ve panelde gösterilir; kesikli çizgi şerit takibinde düz çizgiyle birlikte kullanılır, yaya geçidi ve tümsek ise bu sürümde sürüşü değiştirmez. Bu tepkiler sonraki geliştirme adımıdır.
+- **D7 (FPS):** Rakamlar yukarıdaki "Araçta gerçek zamanlı çalışma" paragrafındadır.
+- **D8 (hızlandırıcı):** "Hızlandırıcıda / CPU'da çalışan kısım" maddesiyle aynıdır.
 
 ## Bu yarışmadaki katkı
 
