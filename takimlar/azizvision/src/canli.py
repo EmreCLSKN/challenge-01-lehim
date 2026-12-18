@@ -553,10 +553,14 @@ def main() -> None:
                     help="Kalabalikta tam hayalet cizilecek en fazla kisi (en yakinlar; 0=sinirsiz)")
     ap.add_argument("--ml-aralik", type=int, default=2,
                     help="4'ten fazla yayada DCT-MLP her yaya icin kac karede bir calissin (1=her kare)")
+    ap.add_argument("--cv-is-parcacigi", type=int, default=-1,
+                    help="OpenCV is parcacigi sayisi (-1 = OpenCV varsayilani; boru hattiyla cekismeyi azaltmak icin 1-2)")
     ap.add_argument("--max-kare", type=int, default=0, help="Test icin: bu kadar kareden sonra dur (0=sinirsiz)")
     args = ap.parse_args()
     globals()["HAYALET_MAX"] = max(0, int(args.hayalet_max))
     globals()["ML_ARALIK"] = max(1, int(args.ml_aralik))
+    if args.cv_is_parcacigi >= 0:
+        cv2.setNumThreads(int(args.cv_is_parcacigi))
     args.arac_aralik = max(1, int(args.arac_aralik))
 
     def _yeni_kamera() -> Optional[KameraHareketi]:

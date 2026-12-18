@@ -52,7 +52,7 @@ sudo python3 olcum/calistir.py --takim azizvision
 - **Model biçimi:** ONNX (opset 13, statik `(1, 34, 1, 24)`) + T3-GEM-O1 için `edgeai-tidl-tools 11_00_06_00` 16-bit derleme artefaktları (`model/simlpe_2d_tidl/`, 2,0 MB).
 - **Model dosyaları:** Özel eğitilmiş `model/simlpe_2d.onnx` (907 KB), `model/simlpe_2d_tidl/` (43/43 C7x, 1 alt-graf) ve `model/kalibrasyon.json` doğrudan `takimlar/azizvision/model/` klasöründedir; `YOLOX-Pose` (`ONR-KD-7060`) ve `YOLOX-Nano` (`ONR-OD-8200`) referans O1 SDK'daki `/opt/model_zoo/` altında TIDL 11.0 derlenmiş olarak hazırdır.
 - **Görev türü:** 2B insan poz öngörüsü (17 eklem, +0,5/+1,0/+2,0 sn) + araç yörünge tahmini ve proaktif TTC çarpışma uyarısı.
-- **Başarım metriği ve gerekçesi:** Birincil metrik **`N-MPJPE@1.0s`** (gövde boyuna göre normalize ortalama eklem konum hatası, düşük daha iyi). Yayanın 1 saniye sonraki duruş ve adım yönünü kameraya olan uzaklıktan bağımsız ölçtüğü için doğrudan erken uyarı kalitesini yansıtır; `bone_len_err_pct` ve `ttc_warning_f1` ile desteklenir.
+- **Başarım metriği ve gerekçesi:** Birincil metrik **`N-MPJPE@1.0s`** (gövde boyuna göre normalize ortalama eklem konum hatası, düşük daha iyi). Yayanın 1 saniye sonraki duruş ve adım yönünü kameraya olan uzaklıktan bağımsız ölçtüğü için doğrudan erken uyarı kalitesini yansıtır; `bone_len_err_pct` ile desteklenir. `ttc_warning_f1` yalnız 5 sentetik dizide hesaplandığı için bir sağlık kontrolüdür; tek başına başarım kanıtı sayılmaz. Taban yöntemler, %95 güven aralıkları ve rejim kırılımı için [docs/METRIK_PAKETI.md](docs/METRIK_PAKETI.md).
 - **Eğitim verisi:** Açık lisanslı **CMU MoCap** (2.548 BVH dosyası → 4 sanal sokak kamerası açısı, 20 FPS, özne-ayrık **97.364 eğitim / 20.928 doğrulama** DCT penceresi) ve **JAAD gerçek sokak videoları** (CC BY 4.0, 346 klip, 1920×1080). JAAD'de her yaya kutusu kırpılıp kendi `YOLOX-s-pose` modelimizle 17 eklem çıkarılmış (`training/jaad_poz_cikar.py`), izler kalite filtresinden geçirilip 30→20 FPS'e örneklenmiştir (`training/jaad_poz_pencere.py`). JAAD'in resmî video-ayrık bölümü kullanılır: **7.882 eğitim** (200 video), **297 doğrulama** (29 video), **1.337 test** (117 video) penceresi. Böylece model, ileride sahada göreceği dedektör gürültüsünü taşıyan gerçek yürüyüşlerle eğitilir. Depoya yalnız sayısal eklem koordinatları girer; görüntü, yüz ya da kişisel veri girmez. Ön işlenmiş CMU paketi GitHub Release `data-v1` olarak paylaşılmıştır.
 - **Test verisi:** `takimlar/azizvision/test-seti/` iki kaynaktan oluşur. (1) 5 kontrollü sentetik senaryo × 80 kare = **400 kare** (640×360 JPG, araç ve TTC olayları içerir; `dizi_001..005`). (2) **JAAD resmî test bölümünden 24 gerçek video dizisi** (14 video, 1.803 kare @20 FPS, `dizi_101..124`). Bu diziler sabit kameralıdır, yani yalnız ego aracın durduğu anlar seçilmiştir (kavşak kamerası senaryosu). Seçim kuralları önceden sabitlendi (`training/gercek_test_seti_uret.py`) ve yalnız `etiketler.json` (sayısal eklemler) içerir, görüntü içermez. Hiçbir test videosu eğitimde ya da model seçiminde kullanılmamıştır. `degerlendir.sh`, kaynak bazlı metrikleri (`sentetik_*`, `jaad_gercek_*`) `ek_metrikler` altında ayrıca raporlar.
 - **Eğitim süreci:** `training/egit_ongorucu.py` ile PyTorch üzerinde (RTX 4060) eğitilmiştir: 15 epoch, AdamW (`lr=1.5e-3`, CosineAnnealingLR) ve fizik-bilgili kayıp (`L = L_pos + 0.5*L_vel + 0.3*L_bone + 0.1*L_acc`). Eğitim verisi CMU ile 4 kez tekrarlanan JAAD eğitim pencerelerinin karışımıdır. En iyi epoch, **JAAD gerçek-video doğrulama** `N-MPJPE@1.0s` değerine göre seçilir. Singer Kalman parametreleri (α, σ ölçeği, R çarpanı; 36 aday) yine yalnız JAAD doğrulamasında seçilmiştir (`training/gercek_kalibre.py`). Split-conformal `q90` belirsizlik eşikleri `training/kalibre_et.py` ile hesaplanır. Gerçek videoda, kökü de içeren tam hata için ayrı bir kalibrasyon yapılmıştır; JAAD testinde %88,6 kapsama verir (hedef %90).
@@ -71,7 +71,7 @@ Gerçek **T3 Gemstone O1 (`o1-04`, TI AM67A / J722S, `t3-gem-o1-edgeai 11.0`)** 
 | ↳ Yalnız sentetik diziler `@0.5s` / `@1.0s` (30 pencere) | **0.19916** / **0.32373** (önceki model, INT8: 0.21618 / 0.33588) |
 | ↳ Yalnız gerçek JAAD dizileri `@0.5s` / `@1.0s` (88 pencere) | **0.29164** / **0.59187** (Kalman: 0.30359 / 0.59740; Zero-Vel: 0.86997 / 1.77607) |
 | Kemik uzunluğu hatası (`bone_len_err_pct`) | **0.00008%** (~%0,0) |
-| TTC Erken Uyarı F1 / Ortalama Erken Uyarı Süresi | **0.9164** / **0.398 s** |
+| TTC Erken Uyarı F1 / Ortalama Erken Uyarı Süresi (yalnız sentetik diziler; **sağlık kontrolü**, kanıt değil) | 0.9164 / 0.398 s |
 | Resmî `olcum/calistir.py` öngörü aşaması FPS / Ort. / p95 (bkz. Ölçüm notları) | **74.18 FPS** / **13.48 ms** / **14.59 ms** |
 | JAAD resmî test bölümü, hibrit `N-MPJPE@1.0s` (1.337 pencere, 117 video, FP32) | **1.128** (önceki model 1.209, **−%6,7**; Zero-Vel 2.350) |
 | CMU MoCap Doğrulama `N-MPJPE@1.0s` (20.928 pencere) | **0.2468** (Zero-Vel: 0.2884, **−%14,4**) |
@@ -148,6 +148,30 @@ Telafili sonuç ~0,504'te sabitlenir; kusursuz telafiye göre kalan ~%2,5'lik fa
 | **D · AzizVision Hibrit (Kalman + DCT-MLP + Kemik)** | **0.26813** | 0.52370 | **1.31198** |
 
 Hibrit; 0,5 s ve 2,0 s ufuklarında ve yalnız gerçek dizilerde (0.59187'ye karşı 0.59740) en iyi sonucu verir. 1,0 s'de birleşik sette Kalman'ın 0,001 gerisindedir. Bu fark, sentetik dizilerdeki yürüyüş döngüsü etkisinden gelir (aşağıdaki nota bakın).
+
+### Dürüst metrik paketi (taban yöntemler, %95 güven aralığı, rejim kırılımı)
+
+`src/metrik_paketi.py`, `degerlendir.py` ile aynı 118 pencerede altı yöntemi yan yana ölçer ve yaya izi bazlı küme bootstrap (B = 2.000) ile %95 güven aralığı verir. Aynı yayanın örtüşen pencereleri bağımsız sayılmaz. Tam tablolar: [docs/METRIK_PAKETI.md](docs/METRIK_PAKETI.md). Aşağıdaki değerler T3-GEM-O1 C7x (16-bit) ile ölçülmüştür.
+
+| Yöntem | N-MPJPE @ 0.5s | N-MPJPE @ 1.0s | N-MPJPE @ 2.0s |
+|---|---:|---:|---:|
+| Son kare tutma | 0.799 [0.623, 0.998] | 1.579 [1.208, 1.978] | 3.271 [2.519, 4.000] |
+| Sabit hız (CV) | 0.322 [0.286, 0.363] | 0.564 [0.441, 0.688] | 1.374 [0.972, 1.831] |
+| Sabit ivme (CA) | 0.628 [0.508, 0.745] | 1.674 [1.257, 2.072] | 5.566 [4.157, 6.900] |
+| Singer Kalman | 0.300 [0.267, 0.335] | 0.523 [0.408, 0.636] | 1.319 [0.936, 1.743] |
+| Yalnız DCT-MLP | 0.789 [0.609, 0.997] | 1.589 [1.215, 1.993] | 3.294 [2.531, 4.032] |
+| **AzizVision hibrit** | **0.268** [0.234, 0.304] | 0.524 [0.417, 0.630] | 1.312 [0.938, 1.731] |
+| Hibrit − Kalman (eşleşmiş fark) | **−0.032** [−0.050, −0.013] | +0.001 [−0.015, +0.020] | −0.007 [−0.030, +0.018] |
+
+Açıkça söylemek gerekirse:
+
+- **Hibritin Kalman'a üstünlüğü yalnız 0,5 s ufkunda istatistiksel olarak anlamlıdır** (fark aralığı 0'ı içermez). 1,0 s ve 2,0 s ufuklarında hibrit ile Singer Kalman **ayırt edilemez**. Birincil metrikteki (1,0 s) kazancın neredeyse tamamı Singer Kalman kök öngörüsünden gelir; DCT-MLP'nin katkısı kısa ufuktadır.
+- Rejim kırılımında hibrit 0,5 s'de yürüyen (89 pencere / 24 iz: −0.036 [−0.057, −0.013]), dönen ve durmaya geçen yayalarda Kalman'dan iyidir. Dönen, duran, kalkan ve durma rejimleri 5'ten az yaya izi içerir; bu satırlar eğilim gösterir, kanıt sayılmaz.
+- **Duran ve durmaya geçen yayalarda en iyi yöntem "son kare tutma"dır**: Hareket modelleri (CV, Kalman, hibrit) duran yayaya küçük bir hız yükler. Bu, hareket durumuna göre model seçmenin (ör. hız eşiğiyle son kareye geçiş) olası bir iyileştirme olduğunu gösterir.
+- 1,0 s'de C7x 16-bit hibrit (0.524), FP32 CPU hibritten (0.503) biraz geridedir. Bu fark nicemlemeden gelir; FP32'de hibrit − Kalman farkı −0.019 [−0.056, +0.009] ile yine ayırt edilemez.
+- TTC F1 = 0,916 yalnız 5 sentetik dizide ölçülür; bir **sağlık kontrolüdür** (uyarı motorunun uçtan uca çalıştığını gösterir), gerçek dünyadaki uyarı başarımının kanıtı değildir.
+
+Yeniden üretmek için (kartta, root): `source /opt/t3-edgeai-env; python3 takimlar/azizvision/src/metrik_paketi.py --test-seti takimlar/azizvision/test-seti --model-dir takimlar/azizvision/model --cikti takimlar/azizvision/docs/METRIK_PAKETI`
 
 ### Ölçüm notları ve sınırlamalar
 
