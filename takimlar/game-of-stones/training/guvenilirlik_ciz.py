@@ -369,6 +369,28 @@ def _sag_panel_ciz(
         ciz.text((kx0 + _s(15), ky0 + _s(10) + i * satir_yuk), satir, fill=renk, font=fnt)
 
 
+def _dipnot_sec(rapor: dict) -> str:
+    """Rapor kaynağına ve G-34 O1 TIDL doğrulama durumuna göre grafik dipnotunu üretir."""
+    # G-34 güncellemesi: O1 TIDL 16-bit val logitleriyle doğrulama bloğu eklendiyse
+    # grafikteki eski "ön paket / yenilenir" ifadesi yerine doğrulanmış O1 metrikleri yazılır.
+    o1_dogrulama = rapor.get("o1_tidl_val_dogrulama")
+    if isinstance(o1_dogrulama, dict):
+        kp = o1_dogrulama.get("kilitli_esik_performansi", {})
+        kap = float(kp.get("val_kapsam", 0.0)) * 100.0
+        sec = float(kp.get("val_secici_dogruluk", 0.0)) * 100.0
+        ece = float(kp.get("ece_sonra", 0.0)) * 100.0
+        return (
+            f"K-12 uyumlu: Kilitli test-seti/ hariç K2 val (n=393) üzerinde kalibre edilmiş ve O1 TIDL 16-bit "
+            f"val logitleriyle doğrulanmıştır (kapsam %{kap:.2f}, kabul doğruluğu %{sec:.2f}, ECE %{ece:.2f})."
+        )
+    if str(rapor.get("kaynak", "")) == "val_logit_npz":
+        return "K-12 uyumlu: Yalnızca O1 TIDL doğrulama (val) logitleriyle üretilmiştir; kilitli test-seti/ dahil değildir."
+    return (
+        "K-12 uyumlu: Kilitli test-seti/ hariç yalnızca FP32 val logitleriyle (G-27/G-34 ön paketi) üretilmiştir; "
+        "#31 O1 TIDL val logitleriyle aynı betikle yenilenir."
+    )
+
+
 def guvenilirlik_grafigi_ciz(rapor: dict, cikti_yolu: Path) -> Path:
     """Kalibrasyon raporundan 2 panelli yüksek çözünürlüklü PNG grafik üretir."""
     gerekli = (
@@ -397,6 +419,8 @@ def guvenilirlik_grafigi_ciz(rapor: dict, cikti_yolu: Path) -> Path:
     sic = rapor["sicaklik_olcekleme"]
     ene = rapor["enerji_esigi"]
     kaynak = str(rapor.get("kaynak", "bilinmiyor"))
+    if isinstance(rapor.get("o1_tidl_val_dogrulama"), dict) and "TIDL" not in kaynak.upper():
+        kaynak = f"{kaynak} + O1 TIDL"
     val_n = int(rapor.get("val_ornek_sayisi", 0))
 
     ust_baslik = f"Model B — Sıcaklık Kalibrasyonu ve Risk–Kapsam Eğrisi (K2 val, n = {val_n})"
@@ -417,13 +441,7 @@ def guvenilirlik_grafigi_ciz(rapor: dict, cikti_yolu: Path) -> Path:
     _sol_panel_ciz(ciz, rapor, sol_alan, fontlar)
     _sag_panel_ciz(ciz, rapor, sag_alan, fontlar)
 
-    if kaynak == "val_logit_npz":
-        dipnot = "K-12 uyumlu: Yalnızca O1 TIDL doğrulama (val) logitleriyle üretilmiştir; kilitli test-seti/ dahil değildir."
-    else:
-        dipnot = (
-            "K-12 uyumlu: Kilitli test-seti/ hariç yalnızca FP32 val logitleriyle (G-27/G-34 ön paketi) üretilmiştir; "
-            "#31 O1 TIDL val logitleriyle aynı betikle yenilenir."
-        )
+    dipnot = _dipnot_sec(rapor)
     dw, _ = _metin_boyutu(ciz, dipnot, fontlar[F_KUCUK])
     ciz.text(((_s(GENISLIK) - dw) // 2, _s(704)), dipnot, fill=RENK_ALT_METIN, font=fontlar[F_KUCUK])
 

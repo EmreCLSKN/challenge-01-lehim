@@ -1,5 +1,5 @@
 {
   "T": 0.757,
   "esik": -1.0159,
-  "_not": "G-27 taslak kalibrasyon (onnx_fp32_val, n=393, hedef_kapsam=0.90, K-12 test-seti haric). O1 TIDL val logitleriyle G-34'te yeniden dogrulanir."
+  "_not": "G-27/G-34 nihai kalibrasyon (n=393 K2 val, K-12 test-seti haric; O1 TIDL 16-bit val logitleriyle dogrulandi: kapsam=0.9008, secici_dogruluk=0.9548, ECE=0.0255, 392/393 karar uyumu)."
 }
