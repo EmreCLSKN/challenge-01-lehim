@@ -23,7 +23,7 @@ Sistem iki katmandan oluşur:
 
 - **Kart:** T3 Gemstone O1 (TI AM67A, C7x DSP + MMA hızlandırıcı).
 - **Kamera:** Raspberry Pi Camera Module 3 Wide (Sony IMX708, 120° geniş açı), O1'in MIPI CSI-2 kamera bağlantısına şerit kabloyla bağlı. Görüntü kartın ISP'sinden geçer (2304×1296), 640×360'a küçültülüp modele verilir.
-- **Kamera konumu:** Aracın önünde, yerden yaklaşık 13,5 cm yükseklikte, yaklaşık 20° aşağı bakacak şekilde.
+- **Kamera konumu:** Aracın önünde, lens merkezi yerden 14 cm yükseklikte (cetvelle ölçüldü), yaklaşık 20° aşağı bakacak şekilde. Sürüş kodundaki yer düzlemi hesabı (`src/panel/`) 13,5 cm ile ayarlıdır; video bu ayarla çekildiği için kod değiştirilmedi.
 - **Araç:** LEGO Technic motorları; motorlar Raspberry Pi Build HAT ile sürülür, Build HAT O1'e UART ile bağlıdır. Güç kaynağı LiPo batarya.
 
 ![Düzenek: pist üzerinde LEGO araç; üstte T3 Gemstone O1 ve Build HAT, önde Camera Module 3 Wide](docs/duzenek.jpg)
