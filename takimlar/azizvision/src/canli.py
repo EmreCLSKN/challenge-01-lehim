@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import signal
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -69,48 +71,73 @@ def _anatomik_maske_roi(
     roi_h: int,
 ) -> np.ndarray:
     """17 eklemden yumusak kenarli insansi vucut siluet maskesi (0..1 float32) uretir."""
+    return _anatomik_maske_u8(eklemler, roi_x1, roi_y1, roi_w, roi_h).astype(np.float32) / 255.0
+
+
+def _anatomik_maske_u8(
+    eklemler: np.ndarray,
+    roi_x1: int,
+    roi_y1: int,
+    roi_w: int,
+    roi_h: int,
+    yumusat: bool = True,
+    deger: int = 255,
+) -> np.ndarray:
+    """``_anatomik_maske_roi`` ile ayni siluet, yumusak kenarli uint8 (0..255) olarak.
+
+    Kenar yumusatma sondaki Gauss bulanikligiyla yapildigindan sekiller LINE_8 ile cizilir ve
+    tum koordinatlar tek vektor islemiyle yuvarlanir (Cortex-A53'te Python ek yukunu azaltir).
+    """
     maske = np.zeros((roi_h, roi_w), dtype=np.uint8)
-    pts = np.asarray(eklemler, dtype=np.float32).copy()
-    pts[:, 0] -= roi_x1
-    pts[:, 1] -= roi_y1
+    pts = np.asarray(eklemler, dtype=np.float32) - np.array([roi_x1, roi_y1], dtype=np.float32)
 
     omuz_ort = 0.5 * (pts[5] + pts[6])
     kalca_ort = 0.5 * (pts[11] + pts[12])
-    olcek = float(max(np.linalg.norm(omuz_ort - kalca_ort), 10.0))
+    olcek = max(float(np.hypot(*(omuz_ort - kalca_ort))), 10.0)
+    if float(np.hypot(*(pts[0] - omuz_ort))) < 1.2 * olcek:
+        bas_merkez = pts[0]
+    else:
+        bas_merkez = omuz_ort + np.array([0.0, -0.36 * olcek], dtype=np.float32)
+    P = np.rint(np.vstack([pts, omuz_ort[None], bas_merkez[None]])).astype(np.int32).tolist()
+    OMUZ, BAS = 17, 18
+    L8 = cv2.LINE_8
 
     # Bas ve boyun
-    bas_merkez = pts[0] if np.linalg.norm(pts[0] - omuz_ort) < 1.2 * olcek else (omuz_ort + np.array([0.0, -0.36 * olcek], dtype=np.float32))
-    bas_r = max(3, int(round(0.25 * olcek)))
-    cv2.circle(maske, (int(round(bas_merkez[0])), int(round(bas_merkez[1]))), bas_r, 255, -1, cv2.LINE_AA)
-    cv2.line(
-        maske,
-        (int(round(omuz_ort[0])), int(round(omuz_ort[1]))),
-        (int(round(bas_merkez[0])), int(round(bas_merkez[1]))),
-        255,
-        max(2, int(round(0.18 * olcek))),
-        cv2.LINE_AA,
-    )
+    cv2.circle(maske, tuple(P[BAS]), max(3, int(0.25 * olcek + 0.5)), deger, -1, L8)
+    cv2.line(maske, tuple(P[OMUZ]), tuple(P[BAS]), deger, max(2, int(0.18 * olcek + 0.5)), L8)
 
     # Govde poligonu (omuzlar + kalcalar)
-    govde = np.round(np.stack([pts[5], pts[6], pts[12], pts[11]], axis=0)).astype(np.int32)
-    cv2.fillConvexPoly(maske, govde, 255, cv2.LINE_AA)
-    cv2.polylines(maske, [govde], True, 255, max(2, int(round(0.16 * olcek))), cv2.LINE_AA)
+    govde = np.array([P[5], P[6], P[12], P[11]], dtype=np.int32)
+    cv2.fillConvexPoly(maske, govde, deger, L8)
+    cv2.polylines(maske, [govde], True, deger, max(2, int(0.16 * olcek + 0.5)), L8)
 
     # Kollar ve bacaklar (anatomik kalinlikta yuvarlak kapsuller)
     for a, b, oran in _GOVDE_UZUVLARI:
-        pa = (int(round(pts[a, 0])), int(round(pts[a, 1])))
-        pb = (int(round(pts[b, 0])), int(round(pts[b, 1])))
-        kal = max(2, int(round(oran * olcek)))
-        cv2.line(maske, pa, pb, 255, kal, cv2.LINE_AA)
+        cv2.line(maske, tuple(P[a]), tuple(P[b]), deger, max(2, int(oran * olcek + 0.5)), L8)
 
     # Ayaklar
-    ayak_r = max(2, int(round(0.10 * olcek)))
-    for idx in (15, 16):
-        cv2.circle(maske, (int(round(pts[idx, 0])), int(round(pts[idx, 1]))), ayak_r, 255, -1, cv2.LINE_AA)
+    ayak_r = max(2, int(0.10 * olcek + 0.5))
+    cv2.circle(maske, tuple(P[15]), ayak_r, deger, -1, L8)
+    cv2.circle(maske, tuple(P[16]), ayak_r, deger, -1, L8)
 
     # Yumusak kenar (halusinasyon gecisi)
-    yumusak = cv2.GaussianBlur(maske, (5, 5), 0).astype(np.float32) / 255.0
-    return yumusak
+    return cv2.GaussianBlur(maske, (5, 5), 0) if yumusat else maske
+
+
+_TON_ONBELLEK: Dict[Tuple[int, int, Tuple[int, int, int]], np.ndarray] = {}
+
+
+def _ton_tuvali(h: int, w: int, ton_bgr: Tuple[int, int, int]) -> np.ndarray:
+    """Tam kare boyutunda sabit renkli tuval (her hayalette yeniden ayirmamak icin onbellekli)."""
+    anahtar = (h, w, tuple(int(c) for c in ton_bgr))
+    tuval = _TON_ONBELLEK.get(anahtar)
+    if tuval is None:
+        if len(_TON_ONBELLEK) > 8:
+            _TON_ONBELLEK.clear()
+        tuval = np.empty((h, w, 3), dtype=np.uint8)
+        tuval[:] = anahtar[2]
+        _TON_ONBELLEK[anahtar] = tuval
+    return tuval
 
 
 def _hayalet_kisi_ciz(
@@ -128,48 +155,142 @@ def _hayalet_kisi_ciz(
 
     omuz_m = 0.5 * (m_pts[5] + m_pts[6])
     kalca_m = 0.5 * (m_pts[11] + m_pts[12])
-    olcek = float(max(np.linalg.norm(omuz_m - kalca_m), 10.0))
+    olcek = max(float(np.hypot(*(omuz_m - kalca_m))), 10.0)
     pad = int(round(0.55 * olcek)) + 8
 
     # Hedef (gelecek) ROI
-    gx1 = max(0, int(np.floor(g_pts[:, 0].min())) - pad)
-    gy1 = max(0, int(np.floor(g_pts[:, 1].min())) - pad)
-    gx2 = min(w, int(np.ceil(g_pts[:, 0].max())) + pad)
-    gy2 = min(h, int(np.ceil(g_pts[:, 1].max())) + pad)
+    (mn_x, mn_y), (mx_x, mx_y) = g_pts.min(axis=0).tolist(), g_pts.max(axis=0).tolist()
+    gx1 = max(0, math.floor(mn_x) - pad)
+    gy1 = max(0, math.floor(mn_y) - pad)
+    gx2 = min(w, math.ceil(mx_x) + pad)
+    gy2 = min(h, math.ceil(mx_y) + pad)
     rw, rh = gx2 - gx1, gy2 - gy1
     if rw < 6 or rh < 6:
         return
 
-    # Saf, titresimsiz oteleme (omuz noktasi titremesinden kaynakli kesme/egilme yok)
+    # Saf, titresimsiz oteleme (omuz noktasi titremesinden kaynakli kesme/egilme yok).
+    # Tamsayi piksel kaydirma: yama dogrudan ham kareden dilimlenir (warpAffine'e gore ~10x hizli).
     kalca_g = 0.5 * (g_pts[11] + g_pts[12])
-    dx = float(kalca_g[0] - kalca_m[0]) - gx1
-    dy = float(kalca_g[1] - kalca_m[1]) - gy1
-    M = np.array([[1.0, 0.0, dx], [0.0, 1.0, dy]], dtype=np.float32)
+    sx = int(round(float(kalca_g[0] - kalca_m[0])))
+    sy = int(round(float(kalca_g[1] - kalca_m[1])))
+    kx1, ky1, kx2, ky2 = gx1 - sx, gy1 - sy, gx2 - sx, gy2 - sy
+    if kx1 >= 0 and ky1 >= 0 and kx2 <= w and ky2 <= h:
+        kisi_yamasi = ham_kare[ky1:ky2, kx1:kx2]
+    else:  # kenara tasan nadir durum: kenar cogaltmali oteleme
+        M = np.array([[1.0, 0.0, float(sx - gx1)], [0.0, 1.0, float(sy - gy1)]], dtype=np.float32)
+        kisi_yamasi = cv2.warpAffine(ham_kare, M, (rw, rh), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE)
 
-    kisi_yamasi = cv2.warpAffine(
-        ham_kare, M, (rw, rh), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE
-    ).astype(np.float32)
-
-    # Gelecek pozu icin anatomik vucut maskesi
-    maske = _anatomik_maske_roi(g_pts, gx1, gy1, rw, rh)
-    if float(maske.max()) < 0.05:
+    # Gelecek pozu icin anatomik vucut maskesi (uint8)
+    m_u8 = _anatomik_maske_u8(g_pts, gx1, gy1, rw, rh)
+    if int(m_u8.max()) < 13:  # ~0.05
         return
 
     # Hologram / halusinasyon gorunumu: kisinin gercek pikseli + hafif yesil parilti + dis hale
-    ton = np.array(ton_bgr, dtype=np.float32).reshape(1, 1, 3)
-    hayalet = 0.62 * kisi_yamasi + 0.38 * ton
+    ton_img = _ton_tuvali(h, w, ton_bgr)[:rh, :rw]
+    hayalet = cv2.addWeighted(kisi_yamasi, 0.62, ton_img, 0.38, 0.0)
 
     # Parlak yesil dis siluet cizgisi (rim glow)
-    m_u8 = (maske * 255.0).astype(np.uint8)
-    kenar = cv2.dilate(m_u8, np.ones((3, 3), np.uint8), iterations=1)
-    kenar = cv2.subtract(kenar, m_u8).astype(np.float32) / 255.0
+    kenar = cv2.subtract(cv2.dilate(m_u8, np.ones((3, 3), np.uint8), iterations=1), m_u8)
 
-    hedef = kare[gy1:gy2, gx1:gx2].astype(np.float32)
-    a_ic = (maske * alpha)[..., None]
-    karisim = hedef * (1.0 - a_ic) + hayalet * a_ic
-    a_kenar = (kenar * min(alpha * 1.35, 0.85))[..., None]
-    karisim = karisim * (1.0 - a_kenar) + ton * a_kenar
-    kare[gy1:gy2, gx1:gx2] = np.clip(karisim, 0.0, 255.0).astype(np.uint8)
+    hedef = kare[gy1:gy2, gx1:gx2]
+    w_ic = m_u8.astype(np.float32) * (alpha / 255.0)
+    karisim = cv2.blendLinear(hayalet, hedef, w_ic, 1.0 - w_ic)
+    w_kenar = kenar.astype(np.float32) * (min(alpha * 1.35, 0.85) / 255.0)
+    kare[gy1:gy2, gx1:gx2] = cv2.blendLinear(ton_img, karisim, w_kenar, 1.0 - w_kenar)
+
+
+# Kalabalikta tam hayalet siluet cizilecek en fazla kisi (en buyuk/kameraya en yakin olanlar).
+# Ongoru ve TTC herkes icin calisir; digerlerine yalniz +1.0 s ayak yorunge cizgisi cizilir. 0 = sinirsiz.
+HAYALET_MAX = 0
+# Kalabalikta (ML_KALABALIK'tan fazla yaya) DCT-MLP her yaya icin ML_ARALIK karede bir calisir.
+ML_ARALIK = 2
+# Soluk +0.5 s hayalet katmani en fazla bu kadar kiside cizilir (+1.0 s hayalet herkese cizilir).
+SOLUK_HAYALET_MAX = 6
+ML_KALABALIK = 4
+
+
+class HayaletKatmani:
+    """Bir karedeki tum hayaletleri tek katmanda toplayip tek seferde karistirir.
+
+    ``_hayalet_kisi_ciz`` ile ayni gorunum: kisinin kendi pikselleri gelecek pozuna otelenir,
+    anatomik siluet maskesiyle yari seffaf yesil hologram + dis hale olarak cizilir. Fark:
+    Gauss yumusatma ve iki karistirma kisi basina degil, tum hayaletleri kapsayan bolgede bir
+    kez yapilir; kisi basina yalniz siluet cizimi ve yama kopyasi kalir (A53'te ~5x hizli).
+    Once dusuk alfali (+0.5 s), sonra yuksek alfali (+1.0 s) hayaletler eklenmelidir.
+    """
+
+    def __init__(self, ham_kare: np.ndarray, ton_bgr: Tuple[int, int, int] = (90, 245, 120)) -> None:
+        self.ham = ham_kare
+        self.h, self.w = ham_kare.shape[:2]
+        self.ton_bgr = ton_bgr
+        self.M: Optional[np.ndarray] = None  # (H, W) uint8 alfa*255
+        self.G: Optional[np.ndarray] = None  # (H, W, 3) otelenmis kisi pikselleri
+        self.kutu = [self.w, self.h, 0, 0]
+        self.sayi = 0
+
+    def ekle(self, mevcut_poz: np.ndarray, gelecek_poz: np.ndarray, alpha: float) -> None:
+        if alpha <= 0.0:
+            return
+        h, w = self.h, self.w
+        m_pts = np.asarray(mevcut_poz, dtype=np.float32)
+        g_pts = np.asarray(gelecek_poz, dtype=np.float32)
+        omuz_m = 0.5 * (m_pts[5] + m_pts[6])
+        kalca_m = 0.5 * (m_pts[11] + m_pts[12])
+        olcek = max(float(np.hypot(*(omuz_m - kalca_m))), 10.0)
+        pad = int(round(0.55 * olcek)) + 8
+        (mn_x, mn_y), (mx_x, mx_y) = g_pts.min(axis=0).tolist(), g_pts.max(axis=0).tolist()
+        gx1 = max(0, math.floor(mn_x) - pad)
+        gy1 = max(0, math.floor(mn_y) - pad)
+        gx2 = min(w, math.ceil(mx_x) + pad)
+        gy2 = min(h, math.ceil(mx_y) + pad)
+        rw, rh = gx2 - gx1, gy2 - gy1
+        if rw < 6 or rh < 6:
+            return
+
+        kalca_g = 0.5 * (g_pts[11] + g_pts[12])
+        sx = int(round(float(kalca_g[0] - kalca_m[0])))
+        sy = int(round(float(kalca_g[1] - kalca_m[1])))
+        kx1, ky1, kx2, ky2 = gx1 - sx, gy1 - sy, gx2 - sx, gy2 - sy
+        if kx1 >= 0 and ky1 >= 0 and kx2 <= w and ky2 <= h:
+            yama = self.ham[ky1:ky2, kx1:kx2]
+        else:
+            Mt = np.array([[1.0, 0.0, float(sx - gx1)], [0.0, 1.0, float(sy - gy1)]], dtype=np.float32)
+            yama = cv2.warpAffine(self.ham, Mt, (rw, rh), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE)
+
+        deger = int(round(min(alpha, 1.0) * 255.0))
+        sil = _anatomik_maske_u8(g_pts, gx1, gy1, rw, rh, yumusat=False, deger=deger)
+        if self.M is None:
+            self.M = np.zeros((h, w), dtype=np.uint8)
+            self.G = np.zeros((h, w, 3), dtype=np.uint8)
+        M_roi = self.M[gy1:gy2, gx1:gx2]
+        np.maximum(M_roi, sil, out=M_roi)
+        # Yama dikdortgen olarak kopyalanir: siluetin yumusak kenari da gercek kisi/arka plan
+        # pikseli gorur (ayri kenar doldurma gerekmez). Ortusen kisilerde sonraki ustte kalir.
+        self.G[gy1:gy2, gx1:gx2] = yama
+        # Gauss yumusatmanin tasacagi kenar payi
+        k = self.kutu
+        k[0], k[1] = min(k[0], gx1), min(k[1], gy1)
+        k[2], k[3] = max(k[2], gx2), max(k[3], gy2)
+        self.sayi += 1
+
+    def uygula(self, kare: np.ndarray) -> None:
+        if self.M is None or self.sayi == 0:
+            return
+        x1, y1 = max(0, self.kutu[0] - 4), max(0, self.kutu[1] - 4)
+        x2, y2 = min(self.w, self.kutu[2] + 4), min(self.h, self.kutu[3] + 4)
+        if x2 - x1 < 2 or y2 - y1 < 2:
+            return
+        m = cv2.GaussianBlur(self.M[y1:y2, x1:x2], (5, 5), 0)
+        G = self.G[y1:y2, x1:x2]
+        ton = _ton_tuvali(self.h, self.w, self.ton_bgr)[: y2 - y1, : x2 - x1]
+        hayalet = cv2.addWeighted(G, 0.62, ton, 0.38, 0.0)
+        hedef = kare[y1:y2, x1:x2]
+        w_ic = m.astype(np.float32) * (1.0 / 255.0)
+        karisim = cv2.blendLinear(hayalet, hedef, w_ic, 1.0 - w_ic)
+        # Dis hale: kenar yogunlugu alfa ile olceklidir; eski ``min(alpha * 1.35, 0.85)`` agirligi
+        kenar = cv2.subtract(cv2.dilate(m, np.ones((3, 3), np.uint8), iterations=1), m)
+        w_kenar = np.minimum(kenar.astype(np.float32) * (1.35 / 255.0), 0.85)
+        kare[y1:y2, x1:x2] = cv2.blendLinear(ton, karisim, w_kenar, 1.0 - w_kenar)
 
 
 def _kutu_eklemlerden(eklemler: np.ndarray) -> np.ndarray:
@@ -237,6 +358,8 @@ def _hud_ve_panel_isle(
     y_izler, a_izler = takipci.guncelle(t_sn, kare_no, poz_list, arac_list)
 
     ham_kare = kare.copy()
+    katman = HayaletKatmani(ham_kare)
+    hayalet_isleri: List[Tuple[np.ndarray, np.ndarray, np.ndarray, float]] = []
     yaya_ong = {}
     aktif_yaya = 0
     dt_kare = 1.0 / max(fps, 1.0)
@@ -255,7 +378,26 @@ def _hud_ve_panel_isle(
             aktif_yaya += 1
         if len(iz.poz_tampon) >= 5:
             adaylar.append((yid, iz, kayip, iz.gecmis_dizi() if iz.hazir_mi else iz.gecmis_dizi_doldur()))
-    toplu_sonuc = ongorucu.ongor_toplu([a[3] for a in adaylar], fps=fps)
+    # Kalabalikta DCT-MLP (C7x) her yaya icin ML_ARALIK karede bir calisir; arada onceki karenin
+    # lokal ongorusu bir adim kaydirilarak kullanilir. Kalman kok ongorusu ve TTC her karede calisir.
+    onbellek = None
+    if ML_ARALIK > 1 and len(adaylar) > ML_KALABALIK:
+        onbellek = [
+            a[1].ml_onbellek if (a[1].ml_onbellek is not None and (kare_no + a[0]) % ML_ARALIK != 0) else None
+            for a in adaylar
+        ]
+    toplu_sonuc = ongorucu.ongor_toplu([a[3] for a in adaylar], fps=fps, ml_onbellek=onbellek)
+    for a, lok in zip(adaylar, ongorucu.son_lokal_ml):
+        a[1].ml_onbellek = np.concatenate([lok[1:], lok[-1:]], axis=0)  # bir sonraki kareye kaydir
+
+    # Tam hayalet yalniz en buyuk HAYALET_MAX kisiye (CPU cizim maliyeti kisi sayisiyla buyumesin)
+    if HAYALET_MAX > 0 and len(adaylar) > HAYALET_MAX:
+        def _boy(iz) -> float:
+            p = iz.poz_tampon[-1]
+            return float(np.linalg.norm(0.5 * (p[5] + p[6]) - 0.5 * (p[11] + p[12])))
+        hayalet_izin = {a[0] for a in sorted(adaylar, key=lambda a: _boy(a[1]), reverse=True)[:HAYALET_MAX]}
+    else:
+        hayalet_izin = None
 
     for (yid, iz, kayip, _), (gel_poz, bel) in zip(adaylar, toplu_sonuc):
         mevcut_poz = iz.poz_tampon[-1]
@@ -266,10 +408,10 @@ def _hud_ve_panel_isle(
             mevcut_poz = mevcut_poz + (np.array([cx, cy], dtype=np.float32) - eski_kok)
         # Kisa gecmiste (5..19 kare) canli Singer Kalman hizini koru
         if not iz.hazir_mi:
-            for j in range(ongorucu.N):
-                (rx, ry), _ = iz.kok_filtre.ongor((j + 1 + kayip) * dt_kare)
-                gel_kok = 0.5 * (gel_poz[j, 11] + gel_poz[j, 12])
-                gel_poz[j] = gel_poz[j] + (np.array([rx, ry], dtype=np.float32) - gel_kok)
+            dts = (np.arange(ongorucu.N) + 1 + kayip) * dt_kare
+            kok_kf = iz.kok_filtre.konum_dizi(dts).astype(np.float32)  # (N, 2)
+            gel_kok = 0.5 * (gel_poz[:, 11] + gel_poz[:, 12])  # (N, 2)
+            gel_poz = gel_poz + (kok_kf - gel_kok)[:, None, :]
 
         # Zamansal EMA yumusatma: kareler arasi hayalet sicramasini/titremesini bastirir
         if iz.yumusak_gel_poz is None or iz.yumusak_gel_poz.shape != gel_poz.shape:
@@ -293,8 +435,16 @@ def _hud_ve_panel_isle(
             cv2.line(kare, p_m, p_g, (70, 240, 110), 2, cv2.LINE_AA)
             cv2.circle(kare, p_g, 4, (70, 240, 110), -1, cv2.LINE_AA)
 
-        _hayalet_kisi_ciz(kare, ham_kare, mevcut_poz, gel_ciz[ufuk_05s_idx], alpha=0.20 * a_carpan)
-        _hayalet_kisi_ciz(kare, ham_kare, mevcut_poz, gel_ciz[ufuk_1s_idx], alpha=0.52 * a_carpan)
+        if hayalet_izin is None or yid in hayalet_izin:
+            hayalet_isleri.append((mevcut_poz, gel_ciz[ufuk_05s_idx], gel_ciz[ufuk_1s_idx], a_carpan))
+
+    # Hayaletler tek katmanda: once soluk +0.5 s, sonra belirgin +1.0 s (ustte kalir)
+    if len(hayalet_isleri) <= SOLUK_HAYALET_MAX:  # kalabalikta soluk (%20) +0.5 s katmani atlanir
+        for mevcut_poz, g05, _, a_carpan in hayalet_isleri:
+            katman.ekle(mevcut_poz, g05, alpha=0.20 * a_carpan)
+    for mevcut_poz, _, g10, a_carpan in hayalet_isleri:
+        katman.ekle(mevcut_poz, g10, alpha=0.52 * a_carpan)
+    katman.uygula(kare)
 
     arac_fn = {}
     aktif_arac = 0
@@ -364,6 +514,22 @@ def _hud_ve_panel_isle(
     return kare, durum
 
 
+def _sigterm_yakala() -> None:
+    """SIGTERM'i (systemctl stop, kill) KeyboardInterrupt'a cevirir: normal kapanis yolu calisir,
+    ONNX Runtime/TIDL oturumlari duzgun kapanir ve C7x bir sonraki calistirmada yeniden acilabilir.
+
+    TI kutuphanesi oturum acilirken kendi SIGTERM isleyicisini kurar ve rpmsg cihazlarini acik
+    birakabilir; bu yuzden tum model oturumlari olusturulduktan SONRA cagrilmalidir.
+    """
+    def _isle(signum, frame):  # noqa: ARG001
+        raise KeyboardInterrupt
+
+    try:
+        signal.signal(signal.SIGTERM, _isle)
+    except ValueError:  # ana is parcacigi disinda cagrildiysa
+        pass
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="AzizVision canli sokak TTC uyari sistemi")
     ap.add_argument("--kaynak", default="0", help="Kamera indeksi (0) veya video yolu")
@@ -383,12 +549,18 @@ def main() -> None:
                     help="Arac tespiti her N karede bir (aradaki karelerde Singer Kalman ilerletir)")
     ap.add_argument("--seri", action="store_true",
                     help="Iki asamali boru hattini kapat (tespit ile ongoru/cizim ayni is parcaciginda)")
+    ap.add_argument("--hayalet-max", type=int, default=0,
+                    help="Kalabalikta tam hayalet cizilecek en fazla kisi (en yakinlar; 0=sinirsiz)")
+    ap.add_argument("--ml-aralik", type=int, default=2,
+                    help="4'ten fazla yayada DCT-MLP her yaya icin kac karede bir calissin (1=her kare)")
     ap.add_argument("--max-kare", type=int, default=0, help="Test icin: bu kadar kareden sonra dur (0=sinirsiz)")
     args = ap.parse_args()
+    globals()["HAYALET_MAX"] = max(0, int(args.hayalet_max))
+    globals()["ML_ARALIK"] = max(1, int(args.ml_aralik))
     args.arac_aralik = max(1, int(args.arac_aralik))
 
     def _yeni_kamera() -> Optional[KameraHareketi]:
-        return KameraHareketi() if args.titreme_telafi == "otomatik" else None
+        return KameraHareketi(izleme_aralik=3) if args.titreme_telafi == "otomatik" else None
 
     headless = args.headless or args.web_port > 0
 
@@ -418,6 +590,7 @@ def main() -> None:
 
     try:
         if args.test_seti is not None:
+            _sigterm_yakala()  # ongorucu (simlpe_2d) oturumu yukarida olusturuldu
             for kare, poz_list, arac_list, kaynak_etiketi, yeni_dizi in _test_seti_akisi(
                 args.test_seti, dongu=args.dongu
             ):
@@ -465,6 +638,7 @@ def main() -> None:
                 tidl_dizin=args.model_dir / "yolox_veh_tidl",
                 cpu_only=args.cpu,
             )
+            _sigterm_yakala()
             # cikarim_kilidi: C7x tespit modelleri; ongoru_kilidi: takip/ongoru/cizim. Web istemci yolu
             # ikisini de (sirayla) alir; video yolu boru hattinda tespit ile ongoruyu ayri tutar.
             cikarim_kilidi = threading.Lock()

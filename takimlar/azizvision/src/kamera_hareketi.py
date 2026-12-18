@@ -46,6 +46,7 @@ class KameraHareketi:
         maske_pay: float = 0.15,
         pencere: int = 10,
         esik_oran: float = 0.0008,
+        izleme_aralik: int = 1,
     ) -> None:
         self.olcek_genislik = int(olcek_genislik)
         self.max_kose = int(max_kose)
@@ -60,6 +61,11 @@ class KameraHareketi:
         self._buyuklukler: "deque[float]" = deque(maxlen=int(pencere))
         self.esik_oran = float(esik_oran)
         self._W = 0
+        # Titreme yokken optik akis yalniz her ``izleme_aralik`` karede bir (ardisik iki kare
+        # arasinda) olculur; titreme algilaninca her karede olculur. Sabit kamerada donusum zaten
+        # uygulanmadigindan sonuc degismez, CPU maliyeti ~1/izleme_aralik olur.
+        self.izleme_aralik = max(1, int(izleme_aralik))
+        self._sayac = 0
 
     @staticmethod
     def hareket_buyuklugu(M: np.ndarray, W: int, H: int) -> float:
@@ -112,7 +118,9 @@ class KameraHareketi:
         M = BIRIM.copy()
         self.son_gecerli = False
         self.son_ic_nokta = 0
-        if self._onceki is not None and self._onceki.shape == gri.shape:
+        self._sayac += 1
+        olc = self.izleme_aralik <= 1 or self.titreme_var or (self._sayac % self.izleme_aralik == 0)
+        if olc and self._onceki is not None and self._onceki.shape == gri.shape:
             p0 = cv2.goodFeaturesToTrack(self._onceki, self.max_kose, 0.01, 7, mask=self._onceki_maske)
             if p0 is not None and len(p0) >= self.min_ic_nokta:
                 p1, st, _ = cv2.calcOpticalFlowPyrLK(self._onceki, gri, p0, None, winSize=(21, 21), maxLevel=3)

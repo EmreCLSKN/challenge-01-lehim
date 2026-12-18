@@ -60,3 +60,28 @@ def test_toplu_tekil_ile_ayni(onnx_var):
 
 def test_toplu_bos_liste():
     assert PozOngorucu().ongor_toplu([]) == []
+
+
+def test_ml_onbellek_ayni_sonuc_ve_model_atlanir():
+    """ml_onbellek'e modelin kendi lokal ongorusu verilirse sonuc ayni olmali ve model cagrilmamali."""
+    pytest.importorskip("onnxruntime")
+    m = KOK / "model"
+    ong = PozOngorucu(onnx_yolu=m / "simlpe_2d.onnx", kalibrasyon_yolu=m / "kalibrasyon.json", cpu_only=True)
+    gecmisler = _gercek_gecmisler(6)
+    ilk = ong.ongor_toplu(gecmisler)
+    lokal = list(ong.son_lokal_ml)
+    assert len(lokal) == len(gecmisler)
+
+    cagri = {"n": 0}
+    asil = ong._ml_lokal_ongor
+
+    def sayac(p):
+        cagri["n"] += 1
+        return asil(p)
+
+    ong._ml_lokal_ongor = sayac
+    onbellek = [lokal[0], None, lokal[2], None, lokal[4], None]
+    ikinci = ong.ongor_toplu(gecmisler, ml_onbellek=onbellek)
+    assert cagri["n"] == 3
+    for (a, _), (b, _) in zip(ilk, ikinci):
+        np.testing.assert_allclose(a, b, atol=1e-4)

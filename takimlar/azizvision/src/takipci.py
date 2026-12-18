@@ -48,6 +48,8 @@ class YayaIzi:
     kok_filtre: SingerKalman2D = field(default_factory=lambda: SingerKalman2D(alpha=2.2, sigma_a=12.0, r=20.0))
     yumusak_gel_poz: Optional[np.ndarray] = None
     yumusak_alfa: float = 0.0
+    # Kalabalikta DCT-MLP her karede calismazsa: onceki karenin lokal ongorusu (bir adim kaydirilmis)
+    ml_onbellek: Optional[np.ndarray] = None
 
     def __post_init__(self) -> None:
         self.poz_tampon = deque(maxlen=self.pencere_uzunlugu)

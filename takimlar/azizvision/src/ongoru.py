@@ -55,6 +55,10 @@ _KEMIK_A = np.array([a for a, _ in COCO_KEMIKLER])
 _KEMIK_B = np.array([b for _, b in COCO_KEMIKLER])
 
 
+_I3 = np.eye(3)
+_E0 = np.array([1.0, 0.0, 0.0])
+
+
 class SingerKalman1D:
     """Tek eksen icin Singer (sonumlu ivme / Ornstein-Uhlenbeck) Kalman filtresi.
 
@@ -157,11 +161,24 @@ class SingerKalman2D:
             dt = float(t) - float(self._t)
             if dt <= 0.0:
                 return
-            self._fx.tahmin_et(dt)
-            self._fy.tahmin_et(dt)
-            self._fx.guncelle(x)
-            self._fy.guncelle(y)
+            self._ortak_guncelle(dt, float(x), float(y))
         self._t = float(t)
+
+    def _ortak_guncelle(self, dt: float, x: float, y: float) -> None:
+        """Iki eksen tek adimda: x ve y ayni alpha/sigma_a/r ve ayni dt dizisini gordugu icin
+        kovaryanslari (P) ozdestir; P bir kez ilerletilir, durumlar (3, 2) matris olarak guncellenir.
+        ``tahmin_et`` + ``guncelle`` cagrilarinin eksen basina ayri yapilmasiyla ayni sonuc."""
+        fx, fy = self._fx, self._fy
+        F = fx._F(dt)
+        P = F @ fx.P @ F.T + fx._Q(dt)
+        X = F @ np.stack([fx.x, fy.x], axis=1)  # (3, 2)
+        r = fx.r
+        K = P[:, 0] / (P[0, 0] + r)
+        X = X + np.outer(K, np.array([x, y]) - X[0])
+        I_KH = _I3 - np.outer(K, _E0)
+        P = I_KH @ P @ I_KH.T + np.outer(K, K) * r
+        fx.x, fy.x = X[:, 0].copy(), X[:, 1].copy()
+        fx.P, fy.P = P, P.copy()
 
     @property
     def konum(self) -> Tuple[float, float]:
@@ -195,6 +212,20 @@ class SingerKalman2D:
             return (0.0, 0.0), (0.0, 0.0)
         (x, sx), (y, sy) = self._fx.ileri(dt), self._fy.ileri(dt)
         return (x, y), (sx, sy)
+
+    def konum_dizi(self, dts: np.ndarray) -> np.ndarray:
+        """Bir dizi dt icin (len(dts), 2) konum tahmini; ``ongor(dt)[0]`` ile ayni, tek vektor hesap.
+
+        Singer F matrisinin ilk satiri [1, dt, (a*dt - 1 + e^(-a*dt)) / a^2] oldugundan konum
+        tahmini kovaryans hesabi olmadan kapali bicimde vektorlestirilir.
+        """
+        dts = np.asarray(dts, dtype=np.float64)
+        if self._fx is None or self._fy is None:
+            return np.zeros((len(dts), 2), dtype=np.float64)
+        a = self._fx.alpha
+        f02 = (a * dts - 1.0 + np.exp(-a * dts)) / (a * a)
+        S = np.stack([self._fx.x, self._fy.x])  # (2 eksen, 3 durum)
+        return (S[:, 0][None, :] + dts[:, None] * S[:, 1][None, :] + f02[:, None] * S[:, 2][None, :])
 
 
 _SINGER_ILERI_ONBELLEK: Dict[Tuple[float, float, int], np.ndarray] = {}
@@ -605,6 +636,7 @@ class PozOngorucu:
             return gelecek.astype(np.float32), self._belirsizlik_piksel(olcek)
 
         lokal_ml = self._ml_lokal_ongor(p_norm)
+        self._son_tekil_lokal = lokal_ml
         if mod == "ml_only":
             kok_sabit = np.repeat(kok[-1:], self.N, axis=0)
             gelecek = kok_sabit[:, None, :] + lokal_ml * olcek
@@ -620,17 +652,26 @@ class PozOngorucu:
         self,
         gecmisler: Sequence[np.ndarray],
         fps: Optional[float] = None,
+        ml_onbellek: Optional[Sequence[Optional[np.ndarray]]] = None,
     ) -> List[Tuple[np.ndarray, Dict[str, float]]]:
         """Birden cok yaya icin "hibrit" ongoru; ``ongor(.., mod="hibrit")`` ile ayni sonuc.
 
         Kalman, medyanlar ve kemik projeksiyonu kisi ekseninde vektorize edilir; yalniz DCT-MLP
         (TIDL derlemesi sabit batch=1) kisi basina cagrilir. Kalabalikta CPU suresi kisi
         sayisiyla neredeyse sabit kalir.
+
+        ``ml_onbellek`` verilirse, None olmayan girdiler icin DCT-MLP cagrilmaz; verilen (N, 17, 2)
+        normalize lokal ongoru kullanilir (kalabalikta modeli kare atlayarak calistirmak icin).
+        Hesaplanan lokal ongoruler ``self.son_lokal_ml`` listesinde dondurulur.
         """
+        self.son_lokal_ml: List[np.ndarray] = []
         if len(gecmisler) == 0:
             return []
-        if len(gecmisler) == 1:  # tek kiside vektorizasyonun sabit maliyeti kazanci asar
-            return [self.ongor(gecmisler[0], mod="hibrit", fps=fps)]
+        if len(gecmisler) == 1 and not (ml_onbellek and ml_onbellek[0] is not None):
+            # tek kiside vektorizasyonun sabit maliyeti kazanci asar
+            sonuc = self.ongor(gecmisler[0], mod="hibrit", fps=fps)
+            self.son_lokal_ml = [self._son_tekil_lokal]
+            return [sonuc]
         k = np.stack([np.asarray(g, dtype=np.float32) for g in gecmisler])
         if k.shape[1:] != (self.T, 17, 2):
             raise ValueError(f"Beklenen sekil (B, {self.T}, 17, 2), gelen: {k.shape}")
@@ -656,7 +697,11 @@ class PozOngorucu:
         sigma = np.maximum(olcek * float(self.kalibrasyon.get("singer_sigma_olcek", 0.4)), 2.0)
         kok_gel = singer_kok_ongor_toplu(kok, dt_kare, self.N, alpha, sigma, r_kok)  # (B, N, 2)
 
-        lokal_ml = np.stack([self._ml_lokal_ongor(p) for p in p_norm])  # (B, N, 17, 2)
+        lokal_ml = np.stack([
+            ml_onbellek[b] if (ml_onbellek is not None and ml_onbellek[b] is not None) else self._ml_lokal_ongor(p)
+            for b, p in enumerate(p_norm)
+        ])  # (B, N, 17, 2)
+        self.son_lokal_ml = list(lokal_ml)
         lokal_proj = kemik_uzunlugu_projeksiyonu_toplu(lokal_ml, p_norm, max_eklem_hiz=0.65)
         gelecek = kok_gel[:, :, None, :] + lokal_proj * olcek[:, None, None, None].astype(np.float32)
         return [(gelecek[b].astype(np.float32), self._belirsizlik_piksel(float(olcek[b]))) for b in range(len(k))]
