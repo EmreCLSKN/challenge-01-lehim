@@ -37,6 +37,30 @@ def kutu_iou(a: Tuple[float, float, float, float], b: Tuple[float, float, float,
     return kes / max(aa + ab - kes, 1e-6)
 
 
+# Ardisik iki karede kokun en fazla kac govde boyu yer degistirebilecegi (30 FPS'te kosu ~0.2)
+SIZINTI_KOK_GOVDE = 0.6
+SIZINTI_GOVDE_ORAN = (0.65, 1.55)
+
+
+def _govde(p: np.ndarray) -> float:
+    return float(np.linalg.norm(0.5 * (p[5] + p[6]) - 0.5 * (p[11] + p[12])))
+
+
+def _sureksizlik(onceki: np.ndarray, yeni: np.ndarray, guven: np.ndarray, bosluk: int = 1) -> bool:
+    """Yeni tespit onceki pozdan fiziksel olarak imkansiz uzaktaysa (kok sicramasi/olcek sicramasi) True."""
+    if float(guven[[5, 6, 11, 12]].min()) < 0.30:
+        return False  # govde eklemleri guvensiz: olcum karsilastirilamaz, eski davranis
+    g_once = _govde(onceki)
+    if g_once < 4.0:
+        return False
+    g_yeni = _govde(yeni)
+    oran = g_yeni / g_once
+    if not (SIZINTI_GOVDE_ORAN[0] <= oran <= SIZINTI_GOVDE_ORAN[1]):
+        return True
+    kayma = float(np.linalg.norm(0.5 * (yeni[11] + yeni[12]) - 0.5 * (onceki[11] + onceki[12])))
+    return kayma > SIZINTI_KOK_GOVDE * bosluk * g_once
+
+
 @dataclass
 class YayaIzi:
     iz_id: int
@@ -50,16 +74,20 @@ class YayaIzi:
     yumusak_alfa: float = 0.0
     # Kalabalikta DCT-MLP her karede calismazsa: onceki karenin lokal ongorusu (bir adim kaydirilmis)
     ml_onbellek: Optional[np.ndarray] = None
+    sifirlama_sayisi: int = 0
 
     def __post_init__(self) -> None:
         self.poz_tampon = deque(maxlen=self.pencere_uzunlugu)
         self.guven_tampon = deque(maxlen=self.pencere_uzunlugu)
 
     def ekle(self, t: float, kare: int, bbox: Tuple[float, float, float, float], poz: np.ndarray, guven: np.ndarray) -> None:
+        bosluk = max(1, min(kare - self.son_gorulme, 4)) if len(self.poz_tampon) > 0 else 1
         self.son_bbox = bbox
         self.son_gorulme = kare
         p = np.asarray(poz, dtype=np.float32).copy()
         g = np.asarray(guven, dtype=np.float32).copy()
+        if len(self.poz_tampon) > 0 and _sureksizlik(self.poz_tampon[-1], p, g, bosluk):
+            self.sifirla()
         # Eksik/dusuk guvenli eklemleri bir onceki kareden doldur ve hafif EMA ile titremeyi azalt
         if len(self.poz_tampon) > 0:
             onceki = self.poz_tampon[-1]
@@ -70,6 +98,15 @@ class YayaIzi:
         self.guven_tampon.append(g)
         kok = 0.5 * (p[11] + p[12])
         self.kok_filtre.guncelle(t, float(kok[0]), float(kok[1]))
+
+    def sifirla(self) -> None:
+        """Iz sureksizligi (kimlik karismasi, yanlis eslesme): eski kisinin gecmisi ongoruye girmesin."""
+        self.poz_tampon.clear()
+        self.guven_tampon.clear()
+        self.kok_filtre = SingerKalman2D(alpha=self.kok_filtre.alpha, sigma_a=self.kok_filtre.sigma_a, r=self.kok_filtre.r)
+        self.yumusak_gel_poz = None
+        self.ml_onbellek = None
+        self.sifirlama_sayisi += 1
 
     def donustur(self, M: np.ndarray) -> None:
         """Kamera hareketi telafisi: tum gecmisi simdiki kare koordinatlarina tasir."""

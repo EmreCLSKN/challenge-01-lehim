@@ -24,7 +24,7 @@ import numpy as np
 from arac_motoru import AracMotoru
 from guvenlik import GuvenlikMotoru
 from kamera_hareketi import KameraHareketi
-from ongoru import COCO_KEMIKLER, PozOngorucu
+from ongoru import COCO_KEMIKLER, PozOngorucu, makul_gelecek
 from poz_motoru import PozMotoru
 from takipci import CokluTakipci
 from web_panel import WebPanelSunucu
@@ -72,6 +72,10 @@ def _anatomik_maske_roi(
 ) -> np.ndarray:
     """17 eklemden yumusak kenarli insansi vucut siluet maskesi (0..1 float32) uretir."""
     return _anatomik_maske_u8(eklemler, roi_x1, roi_y1, roi_w, roi_h).astype(np.float32) / 255.0
+
+
+def _govde_boyu(p: np.ndarray) -> float:
+    return float(np.linalg.norm(0.5 * (p[5] + p[6]) - 0.5 * (p[11] + p[12])))
 
 
 def _anatomik_maske_u8(
@@ -412,6 +416,9 @@ def _hud_ve_panel_isle(
             kok_kf = iz.kok_filtre.konum_dizi(dts).astype(np.float32)  # (N, 2)
             gel_kok = 0.5 * (gel_poz[:, 11] + gel_poz[:, 12])  # (N, 2)
             gel_poz = gel_poz + (kok_kf - gel_kok)[:, None, :]
+        # Gorsel emniyet: kok hizi <= 4 govde/sn, iskelet boyu simdikinin x0.8..x1.25'i
+        olcek_g = float(np.median([_govde_boyu(x) for x in list(iz.poz_tampon)[-5:]]))
+        gel_poz = makul_gelecek(gel_poz, mevcut_poz, dt_kare, olcek_g)
 
         # Zamansal EMA yumusatma: kareler arasi hayalet sicramasini/titremesini bastirir
         if iz.yumusak_gel_poz is None or iz.yumusak_gel_poz.shape != gel_poz.shape:
@@ -435,7 +442,13 @@ def _hud_ve_panel_isle(
             cv2.line(kare, p_m, p_g, (70, 240, 110), 2, cv2.LINE_AA)
             cv2.circle(kare, p_g, 4, (70, 240, 110), -1, cv2.LINE_AA)
 
-        if hayalet_izin is None or yid in hayalet_izin:
+        # Kadraj kenarinda kesik ya da cok eklemi guvensiz vucutta siluet ongorusu guvenilmez:
+        # yalniz yon cizgisi kalir (hayalet "yukari uzama"/cubuk bozulmasinin yarisi buradan).
+        kh, kw = kare.shape[:2]
+        kesik = (float(mevcut_poz[:, 0].min()) < 4 or float(mevcut_poz[:, 0].max()) > kw - 4
+                 or float(mevcut_poz[:, 1].max()) > kh - 4)
+        guvensiz = len(iz.guven_tampon) > 0 and int((iz.guven_tampon[-1] < 0.30).sum()) >= 6
+        if (hayalet_izin is None or yid in hayalet_izin) and not kesik and not guvensiz:
             hayalet_isleri.append((mevcut_poz, gel_ciz[ufuk_05s_idx], gel_ciz[ufuk_1s_idx], a_carpan))
 
     # Hayaletler tek katmanda: once soluk +0.5 s, sonra belirgin +1.0 s (ustte kalir)

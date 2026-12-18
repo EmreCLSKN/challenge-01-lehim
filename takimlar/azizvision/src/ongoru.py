@@ -142,6 +142,37 @@ class SingerKalman1D:
         return float(self.x[1])
 
 
+def makul_gelecek(
+    gel: np.ndarray,
+    mevcut: np.ndarray,
+    dt_kare: float,
+    olcek: float,
+    v_max: float = 4.0,
+    oran: Tuple[float, float] = (0.8, 1.25),
+) -> np.ndarray:
+    """Canli gorsellestirme emniyeti: ongorulen (N,17,2) gelecegi fiziksel sinirlara ceker.
+
+    - Kok yer degistirmesi en fazla ``v_max`` govde boyu/sn (hizli yuruyus ~3).
+    - Iskelet buyuklugu (kok etrafinda RMS yayilim) simdiki pozun ``oran`` araliginda.
+    Degerlendirme (degerlendir.py) bu fonksiyonu KULLANMAZ; resmi metrik degismez.
+    """
+    gel = np.asarray(gel, dtype=np.float32)
+    kok_m = 0.5 * (mevcut[11] + mevcut[12])
+    kok_g = 0.5 * (gel[:, 11] + gel[:, 12])  # (N, 2)
+    lokal = gel - kok_g[:, None, :]
+    d = kok_g - kok_m
+    t = (np.arange(1, len(gel) + 1, dtype=np.float32) * float(dt_kare))
+    sinir = float(v_max) * max(float(olcek), 1.0) * t
+    norm = np.linalg.norm(d, axis=-1)
+    d = d * np.minimum(1.0, sinir / np.maximum(norm, 1e-6))[:, None]
+    yay_m = float(np.sqrt(((mevcut - kok_m) ** 2).sum(-1).mean()))
+    if yay_m > 1e-3:
+        yay_g = np.sqrt((lokal ** 2).sum(-1).mean(-1))  # (N,)
+        r = yay_g / yay_m
+        lokal = lokal * (np.clip(r, oran[0], oran[1]) / np.maximum(r, 1e-6))[:, None, None]
+    return (lokal + (kok_m + d)[:, None, :]).astype(np.float32)
+
+
 @dataclass
 class SingerKalman2D:
     """2B yaya koku veya arac taban-orta noktasi icin Singer Kalman takip/ongorucusu."""
