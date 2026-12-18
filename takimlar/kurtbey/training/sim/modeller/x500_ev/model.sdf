@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- KurtBey ev asistani drone: PX4 x500 govdesi + one bakan 15 derece asagi egik kamera.
+     Kamera, goruntuyle birlikte etiketli nesnelerin 2B kutularini da yayinlar (boundingbox_camera). -->
+<sdf version="1.9">
+  <model name="x500_ev">
+    <self_collide>false</self_collide>
+    <include merge="true">
+      <uri>x500</uri>
+    </include>
+    <link name="kamera_link">
+      <pose>0.13 0 0.245 0 0.26 0</pose>
+      <inertial>
+        <mass>0.03</mass>
+        <inertia><ixx>1e-5</ixx><ixy>0</ixy><ixz>0</ixz><iyy>1e-5</iyy><iyz>0</iyz><izz>1e-5</izz></inertia>
+      </inertial>
+      <visual name="kamera_govde">
+        <geometry><box><size>0.025 0.05 0.035</size></box></geometry>
+        <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.1 0.1 0.1 1</diffuse></material>
+      </visual>
+      <visual name="kamera_lens">
+        <pose>0.015 0 0 0 1.5707 0</pose>
+        <geometry><cylinder><radius>0.009</radius><length>0.01</length></cylinder></geometry>
+        <material><ambient>0.2 0.2 0.35 1</ambient><diffuse>0.2 0.2 0.35 1</diffuse></material>
+      </visual>
+      <sensor name="kamera" type="boundingbox_camera">
+        <topic>drone/kamera</topic>
+        <update_rate>12</update_rate>
+        <always_on>true</always_on>
+        <camera>
+          <box_type>2d</box_type>
+          <horizontal_fov>1.2</horizontal_fov>
+          <image><width>640</width><height>480</height></image>
+          <clip><near>0.05</near><far>30</far></clip>
+        </camera>
+      </sensor>
+      <!-- boundingbox_camera goruntusune yesil kutu cizildigi icin temiz goruntu bu kameradan alinir -->
+      <sensor name="rgb" type="camera">
+        <topic>drone/goruntu</topic>
+        <update_rate>12</update_rate>
+        <always_on>true</always_on>
+        <camera>
+          <horizontal_fov>1.2</horizontal_fov>
+          <image><width>640</width><height>480</height></image>
+          <clip><near>0.05</near><far>30</far></clip>
+        </camera>
+      </sensor>
+    </link>
+    <joint name="kamera_eklem" type="fixed">
+      <parent>base_link</parent>
+      <child>kamera_link</child>
+    </joint>
+  </model>
+</sdf>

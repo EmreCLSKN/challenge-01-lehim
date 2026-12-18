@@ -1,0 +1,6 @@
+vana_acik
+vana_kapali
+isik_acik
+isik_kapali
+perde_acik
+perde_kapali
