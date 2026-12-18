@@ -26,7 +26,9 @@ Sistem iki katmandan oluşur:
 - **Kamera konumu:** Aracın önünde, yerden yaklaşık 13,5 cm yükseklikte, yaklaşık 20° aşağı bakacak şekilde.
 - **Araç:** LEGO Technic motorları; motorlar Raspberry Pi Build HAT ile sürülür, Build HAT O1'e UART ile bağlıdır. Güç kaynağı LiPo batarya.
 
-Düzenek fotoğrafı `docs/` klasörüne eklenecek.
+![Düzenek: pist üzerinde LEGO araç; üstte T3 Gemstone O1 ve Build HAT, önde Camera Module 3 Wide](docs/duzenek.jpg)
+
+*Düzenek: pist üzerinde mecanum tekerli LEGO araç. Üstte T3 Gemstone O1 ve onun üzerindeki Raspberry Pi Build HAT (motor sürücüsü), önde şerit kabloyla O1'e bağlı Camera Module 3 Wide.*
 
 ## Kurulum ve çalıştırma
 
