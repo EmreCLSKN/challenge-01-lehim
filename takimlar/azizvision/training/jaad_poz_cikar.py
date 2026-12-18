@@ -22,7 +22,7 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -73,9 +73,19 @@ def _iou(a: np.ndarray, b: np.ndarray) -> float:
 
 
 class KirpikPozCikarici:
-    def __init__(self, onnx_yolu: Path, cpu: bool = False) -> None:
+    def __init__(self, onnx_yolu: Path, cpu: bool = False, tidl_dizin: Optional[Path] = None) -> None:
         import onnxruntime as ort
 
+        if tidl_dizin is not None:
+            # T3 Gemstone kartinda C7x (TIDL) ile cikarim: canli demodaki ayni derlenmis model
+            self.sess = ort.InferenceSession(
+                str(onnx_yolu), providers=["TIDLExecutionProvider", "CPUExecutionProvider"],
+                provider_options=[{"tidl_tools_path": "", "artifacts_folder": str(tidl_dizin)}, {}])
+            inp = self.sess.get_inputs()[0]
+            self.girdi_adi = inp.name
+            self.float_girdi = "float" in inp.type
+            self.saglayici = self.sess.get_providers()[0]
+            return
         if not cpu and hasattr(ort, "preload_dlls"):
             try:
                 ort.preload_dlls()
@@ -201,12 +211,13 @@ def main() -> None:
     ap.add_argument("--min-boy", type=float, default=80.0, help="Piksel cinsinden en kucuk yaya kutusu boyu")
     ap.add_argument("--max-video", type=int, default=0)
     ap.add_argument("--cpu", action="store_true")
+    ap.add_argument("--tidl-dizin", type=Path, default=None, help="Kartta C7x: derlenmis YOLOX-pose artefakt klasoru")
     ap.add_argument("--parca", type=int, default=0, help="Paralel calisma icin parca no (0..parca_sayisi-1)")
     ap.add_argument("--parca-sayisi", type=int, default=1)
     args = ap.parse_args()
 
     args.cikti_dir.mkdir(parents=True, exist_ok=True)
-    cik = KirpikPozCikarici(args.model, cpu=args.cpu)
+    cik = KirpikPozCikarici(args.model, cpu=args.cpu, tidl_dizin=args.tidl_dizin)
     print(f"saglayici: {cik.saglayici}", flush=True)
     videolar = sorted(args.klip_dir.glob("video_*.mp4"))
     if args.max_video:

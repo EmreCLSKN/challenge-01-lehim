@@ -111,8 +111,8 @@ def main() -> None:
     M = args.T + args.N
     X: Dict[str, List[np.ndarray]] = {b: [] for b in ("train", "val", "test")}
     Y: Dict[str, List[np.ndarray]] = {b: [] for b in ("train", "val", "test")}
-    ham: Dict[str, List[np.ndarray]] = {b: [] for b in ("val", "test")}
-    ham_bilgi: Dict[str, List[Tuple[str, int, int, int]]] = {b: [] for b in ("val", "test")}
+    ham: Dict[str, List[np.ndarray]] = {b: [] for b in ("train", "val", "test")}
+    ham_bilgi: Dict[str, List[Tuple[str, int, int, int]]] = {b: [] for b in ("train", "val", "test")}
     ist = {b: {"video": 0, "iz": 0, "segment": 0, "kare_20fps": 0} for b in ("train", "val", "test")}
 
     for npz in sorted(args.poz_dir.glob("video_*.npz")):
@@ -141,7 +141,7 @@ def main() -> None:
                     if b == "train":
                         x2, y2 = dct_pencere_olustur(yatay_cevir(p), T=args.T, N=args.N, K=args.K)
                         X[b].append(x2); Y[b].append(y2)
-                    else:
+                    if True:
                         k0, k1 = int(np.floor(kz[s])), int(np.ceil(kz[s + M - 1]))
                         ae = arac[k0 : k1 + 1] if k1 < len(arac) else arac[k0:]
                         sabit = int(len(ae) > 0 and bool((ae == 0).all()))
@@ -152,7 +152,7 @@ def main() -> None:
     for b in ("train", "val", "test"):
         if X[b]:
             np.savez_compressed(args.cikti_dir / f"jaad_{b}.npz", X=np.stack(X[b]), Y=np.stack(Y[b]))
-    for b in ("val", "test"):
+    for b in ("train", "val", "test"):
         if ham[b]:
             np.savez_compressed(
                 args.cikti_dir / f"jaad_{b}_ham.npz",
@@ -163,7 +163,7 @@ def main() -> None:
                 sabit_kamera=np.array([h[3] for h in ham_bilgi[b]], dtype=np.int8),
             )
     ozet = {b: {**ist[b], "pencere": len(X[b])} for b in ist}
-    for b in ("val", "test"):
+    for b in ("train", "val", "test"):
         ozet[b]["sabit_kamera_pencere"] = int(sum(h[3] for h in ham_bilgi[b]))
     (args.cikti_dir / "jaad_pencere_ozet.json").write_text(json.dumps(ozet, indent=2), encoding="utf-8")
     print(json.dumps(ozet, indent=2))

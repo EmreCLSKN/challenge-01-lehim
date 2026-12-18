@@ -536,6 +536,35 @@ def kemik_uzunlugu_projeksiyonu_toplu(
     return out
 
 
+class KokAg:
+    """Singer Kalman kok ongorusune artik duzeltme yapan kucuk MLP (saf NumPy, kartta CPU, toplu).
+
+    Egitim: training/kok_ag.py (PIE + JAAD gercek yaya kutu izleri, ego arac durgun, 20 FPS).
+    Girdi: son T kok (son kareye gore, govde olcegiyle) + Kalman'in N karelik ongorusu; cikti duzeltme.
+    """
+
+    FPS = 20.0
+
+    def __init__(self, yol: str | Path) -> None:
+        a = np.load(str(yol))
+        self.W = [a[f"W{i}"].astype(np.float32) for i in range(3)]
+        self.b = [a[f"b{i}"].astype(np.float32) for i in range(3)]
+        self.mu, self.sd = a["mu"].astype(np.float32), a["sd"].astype(np.float32)
+        self.N = self.W[2].shape[1] // 2
+
+    def duzelt(self, gecmis_kok: np.ndarray, kalman_gel: np.ndarray, olcek: np.ndarray) -> np.ndarray:
+        """(B, T, 2) kok gecmisi, (B, N, 2) Kalman ongorusu, (B,) olcek -> (B, N, 2) duzeltilmis ongoru."""
+        olcek = np.asarray(olcek, dtype=np.float32).reshape(-1)
+        son = gecmis_kok[:, -1:, :]
+        g = (gecmis_kok - son) / olcek[:, None, None]
+        k = (kalman_gel - son) / olcek[:, None, None]
+        h = (np.concatenate([g.reshape(len(g), -1), k.reshape(len(k), -1)], 1).astype(np.float32) - self.mu) / self.sd
+        for i in range(2):
+            h = np.maximum(h @ self.W[i] + self.b[i], 0.0)
+        d = (h @ self.W[2] + self.b[2]).reshape(-1, self.N, 2)
+        return (kalman_gel + d * olcek[:, None, None]).astype(np.float32)
+
+
 class PozOngorucu:
     """AzizVision Hibrit 2B Poz Ongorucusu (2B DCT-MLP + Singer Kalman + Kemik Korumasi)."""
 
@@ -549,6 +578,7 @@ class PozOngorucu:
         N: int = 40,
         K: int = 24,
         fps: float = 20.0,
+        kok_ag_yolu: Optional[str | Path] = None,
     ) -> None:
         self.T = T
         self.N = N
@@ -569,6 +599,12 @@ class PozOngorucu:
 
         if onnx_yolu and Path(onnx_yolu).is_file():
             self._oturum_ac(Path(onnx_yolu), Path(tidl_dizin) if tidl_dizin else None, cpu_only)
+
+        # Ogrenilmis kok duzeltmesi (varsa): model klasorundeki kok_ag.npz; yalniz 20 FPS gecmislerde
+        self.kok_ag: Optional[KokAg] = None
+        aday = Path(kok_ag_yolu) if kok_ag_yolu else (Path(onnx_yolu).parent / "kok_ag.npz" if onnx_yolu else None)
+        if aday is not None and aday.is_file() and bool(self.kalibrasyon.get("kok_ag_aktif", True)):
+            self.kok_ag = KokAg(aday)
 
     def _oturum_ac(self, onnx_yolu: Path, tidl_dizin: Optional[Path], cpu_only: bool) -> None:
         import onnxruntime as ort
@@ -630,7 +666,9 @@ class PozOngorucu:
             - "zero_vel": son kareyi sabit tutar.
             - "kalman": yalniz Singer Kalman kok otelemesi (lokal poz sabit).
             - "ml_only": yalniz 2B DCT-MLP lokal poz (kok sabit, kemik projeksiyonu yok).
-            - "hibrit": Singer Kalman kok + 2B DCT-MLP lokal poz + kemik projeksiyonu.
+            - "hibrit": Singer Kalman kok (+ varsa ogrenilmis kok duzeltmesi) + 2B DCT-MLP lokal poz
+              + kemik projeksiyonu.
+            - "kok_ag": Kalman + ogrenilmis kok duzeltmesi (lokal poz sabit; ablasyon icin).
         """
         k = np.asarray(gecmis_ham_poz, dtype=np.float32)
         if k.shape != (self.T, 17, 2):
@@ -661,7 +699,9 @@ class PozOngorucu:
             sigma_a=max(olcek * float(self.kalibrasyon.get("singer_sigma_olcek", 0.4)), 2.0), r=r_kok,
         )
 
-        if mod == "kalman":
+        if mod in ("hibrit", "kok_ag") and self._kok_ag_uygun(dt_kare):
+            kok_gel = self.kok_ag.duzelt(kok[None], kok_gel[None].astype(np.float32), np.array([olcek]))[0]
+        if mod in ("kalman", "kok_ag"):
             lokal_gel = np.repeat(p_norm[-1:], self.N, axis=0)
             gelecek = kok_gel[:, None, :] + lokal_gel * olcek
             return gelecek.astype(np.float32), self._belirsizlik_piksel(olcek)
@@ -727,6 +767,8 @@ class PozOngorucu:
             r_kok = np.maximum((olcek * 0.04) ** 2, 1.0)
         sigma = np.maximum(olcek * float(self.kalibrasyon.get("singer_sigma_olcek", 0.4)), 2.0)
         kok_gel = singer_kok_ongor_toplu(kok, dt_kare, self.N, alpha, sigma, r_kok)  # (B, N, 2)
+        if self._kok_ag_uygun(dt_kare):
+            kok_gel = self.kok_ag.duzelt(kok, kok_gel.astype(np.float32), olcek)
 
         lokal_ml = np.stack([
             ml_onbellek[b] if (ml_onbellek is not None and ml_onbellek[b] is not None) else self._ml_lokal_ongor(p)
@@ -736,6 +778,9 @@ class PozOngorucu:
         lokal_proj = kemik_uzunlugu_projeksiyonu_toplu(lokal_ml, p_norm, max_eklem_hiz=0.65)
         gelecek = kok_gel[:, :, None, :] + lokal_proj * olcek[:, None, None, None].astype(np.float32)
         return [(gelecek[b].astype(np.float32), self._belirsizlik_piksel(float(olcek[b]))) for b in range(len(k))]
+
+    def _kok_ag_uygun(self, dt_kare: float) -> bool:
+        return self.kok_ag is not None and self.kok_ag.N == self.N and abs(1.0 / dt_kare - KokAg.FPS) < 0.5
 
     def _belirsizlik_piksel(self, olcek: float) -> Dict[str, float]:
         q90 = self.kalibrasyon.get("q90_govde_olcek", {"0.5": 0.25, "1.0": 0.45, "2.0": 0.75})
