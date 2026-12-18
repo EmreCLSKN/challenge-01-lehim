@@ -1,0 +1,72 @@
+{
+  "frames": 939,
+  "score": 0.35,
+  "iou": 0.5,
+  "runs": {
+    "32": {
+      "duplicate": 128,
+      "ignored": 1755,
+      "low_overlap": 1018,
+      "matched": 3025,
+      "near_box": 478,
+      "reference": 5198,
+      "small": 113,
+      "small_n": 189,
+      "unmatched": 1624
+    },
+    "48": {
+      "duplicate": 117,
+      "ignored": 1979,
+      "low_overlap": 1143,
+      "matched": 3351,
+      "near_box": 485,
+      "reference": 5198,
+      "small": 123,
+      "small_n": 189,
+      "unmatched": 1745
+    }
+  },
+  "paired": {
+    "overall": {
+      "gained": 470,
+      "kept": 2881,
+      "lost": 144
+    },
+    "small": {
+      "gained": 19,
+      "kept": 104,
+      "lost": 9
+    }
+  },
+  "camera_groups": {
+    "matched": {
+      "down": 0,
+      "same": 0,
+      "undefined": 0,
+      "up": 10
+    },
+    "precision": {
+      "down": 3,
+      "same": 0,
+      "undefined": 0,
+      "up": 7
+    },
+    "small": {
+      "down": 1,
+      "same": 2,
+      "undefined": 3,
+      "up": 4
+    },
+    "unmatched": {
+      "down": 2,
+      "same": 0,
+      "undefined": 0,
+      "up": 8
+    }
+  },
+  "prior_precision": {
+    "improved_vs_lr48": 2,
+    "previous_regressions": 4,
+    "recovered_to_e32_or_higher": 1
+  }
+}
