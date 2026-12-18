@@ -1,0 +1,117 @@
+{
+  "frames": 939,
+  "boxes": 5198,
+  "small_boxes": 189,
+  "score": 0.35,
+  "iou": 0.5,
+  "runs": {
+    "E32": {
+      "duplicate": 126,
+      "ignored": 1464,
+      "low_overlap": 911,
+      "matched": 2684,
+      "near_box": 479,
+      "small": 91,
+      "unmatched": 1516
+    },
+    "S10": {
+      "duplicate": 141,
+      "ignored": 1588,
+      "low_overlap": 1027,
+      "matched": 2856,
+      "near_box": 522,
+      "small": 94,
+      "unmatched": 1690
+    },
+    "LR48": {
+      "duplicate": 128,
+      "ignored": 1755,
+      "low_overlap": 1018,
+      "matched": 3025,
+      "near_box": 478,
+      "small": 113,
+      "unmatched": 1624
+    }
+  },
+  "paired": {
+    "S10": {
+      "overall": {
+        "gained": 318,
+        "kept": 2538,
+        "lost": 146
+      },
+      "small": {
+        "gained": 9,
+        "kept": 85,
+        "lost": 6
+      }
+    },
+    "LR48": {
+      "overall": {
+        "gained": 542,
+        "kept": 2483,
+        "lost": 201
+      },
+      "small": {
+        "gained": 28,
+        "kept": 85,
+        "lost": 6
+      }
+    }
+  },
+  "camera_groups": {
+    "S10": {
+      "matched": {
+        "down": 2,
+        "same": 0,
+        "undefined": 0,
+        "up": 8
+      },
+      "precision": {
+        "down": 9,
+        "same": 0,
+        "undefined": 0,
+        "up": 1
+      },
+      "small": {
+        "down": 2,
+        "same": 2,
+        "undefined": 3,
+        "up": 3
+      },
+      "unmatched": {
+        "down": 1,
+        "same": 0,
+        "undefined": 0,
+        "up": 9
+      }
+    },
+    "LR48": {
+      "matched": {
+        "down": 0,
+        "same": 1,
+        "undefined": 0,
+        "up": 9
+      },
+      "precision": {
+        "down": 4,
+        "same": 0,
+        "undefined": 0,
+        "up": 6
+      },
+      "small": {
+        "down": 0,
+        "same": 2,
+        "undefined": 3,
+        "up": 5
+      },
+      "unmatched": {
+        "down": 2,
+        "same": 0,
+        "undefined": 0,
+        "up": 8
+      }
+    }
+  },
+  "training_comparator": "LR48"
+}
