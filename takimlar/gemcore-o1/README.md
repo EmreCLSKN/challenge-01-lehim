@@ -1,10 +1,10 @@
 # GemCore O1: Uçta Şerit ve Yol Segmentasyonu
 
-Küçük ölçekli otonom bir aracın ön kamerasından gelen görüntüde yolu ve şerit çizgilerini piksel düzeyinde ayıran, tamamen T3 Gemstone O1'in TIDL hızlandırıcısında çalışan bir segmentasyon modeli.
+Küçük ölçekli otonom bir aracın ön kamerasından gelen görüntüde yolu ve şerit çizgilerini piksel düzeyinde ayıran, tamamen T3 Gemstone O1'in TIDL hızlandırıcısında çalışan bir segmentasyon modeli. Repoda yalnız model değil, demo videosundaki aracı süren uygulamanın tamamı da var: kamera → model (TIDL) → şerit ortası → motor (`src/panel/`).
 
 ## Problem ve kullanım senaryosu
 
-Otonom araç yarışma pistinde aracın şeridini izlemesi için her karede yolun ve şerit çizgilerinin nerede olduğunu bilmesi gerekir. Bu bilgi doğrudan direksiyon kararına girer: araç saniyede yirmi kezden fazla karar verir ve her kararın gecikmesi aracın şeritten ne kadar sapacağını belirler.
+Otonom araç yarışma pistinde aracın şeridini izlemesi için her karede yolun ve şerit çizgilerinin nerede olduğunu bilmesi gerekir. Bu bilgi doğrudan direksiyon kararına girer: araç her karede yeniden karar verir (sürüşte saniyede ortalama 12,5 kez, bkz. Sonuçlar) ve her kararın gecikmesi aracın şeritten ne kadar sapacağını belirler.
 
 Çıkarımın kartta (uçta) yapılmasının nedenleri:
 
@@ -13,6 +13,11 @@ Otonom araç yarışma pistinde aracın şeridini izlemesi için her karede yolu
 - **Güç ve boyut:** Araç bataryayla çalışır ve küçüktür; harici bir hızlandırıcı ya da bilgisayar taşıyamaz.
 
 Model her pikseli 7 sınıftan birine atar: arka plan, yol, düz çizgi, kesikli çizgi, yaya geçidi, hemzemin geçit, tümsek. Araçta bu çıktıdan şerit ortası ve ileri bakış hatası hesaplanır.
+
+Sistem iki katmandan oluşur:
+
+- **Yapay zekâ:** segmentasyon modeli; ağın tamamı hızlandırıcıda çalışır. Şerit takibi ve hemzemin geçitte durma bu modelin çıktısından gelir.
+- **Uygulama katmanı (CPU):** model çıktısından şerit ortası, direksiyon ve hemzemin kararı; renk eşiği ve geometriyle yeşil ışık, turuncu engel kutusu ve mavi park alanı algılama; motor kontrolü. Bu algılamalarda model kullanılmaz.
 
 ## Donanım düzeneği
 
@@ -44,6 +49,10 @@ python3 src/degerlendir.py --test-seti test-seti --model model/v8_g24.onnx --son
 # test-seti/ ile değerlendirme (repo kök dizininden; degerlendir.sh'ı çalıştırır)
 sudo python3 olcum/calistir.py --takim gemcore-o1
 ```
+
+### Araç paneli (demo videosundaki uygulama)
+
+Videodaki aracı süren program `src/panel/` altındadır. Varsayılan olarak bu repodaki `model/v8_g24.onnx` ve `model/v8_g24_tidl/` dosyalarını açar. Kamera (Camera Module 3 Wide), Build HAT ve LEGO motorları gerektirir; Build HAT yoksa panel başlamaz, bu durumda modeli denemek için yukarıdaki `src/degerlendir.py` kullanılır. Ayrıntılı kurulum, donanım listesi ve dosyaların açıklaması: [src/panel/README.md](src/panel/README.md). Panelin ek Python paketleri (`buildhat`, `smbus2`, `pyserial`) yalnız araç için gereklidir; değerlendirme (`degerlendir.sh`) bunları kullanmaz.
 
 ## Model
 
@@ -84,9 +93,17 @@ Hızlandırıcı yaklaşık **30 kat** hızlı ve doğruluk aynı: 16 bit niceml
 
 **Zayıf yön:** Hemzemin geçit sınıfı (IoU 0,177) eğitim verisinde az örneğe sahip ve test setinde de toplam pikselin %0,3'ünden azını oluşturuyor. Yol ve çizgi sınıfları aracın şerit takibi için yeterli; hemzemin geçit algısı geliştirilmesi gereken kısım.
 
+Araçta hemzemin kararı piksel doğruluğuna değil orana dayanır: görüntünün alt bandında (satır ≥ 200) hemzemin sınıfına atanan piksellerin oranı art arda 3 karede %1'i geçince araç 3 saniye durur, ardından aynı geçitte tekrar durmamak için 4 saniye bu kararı kilitler (`src/panel/surus_o1.py`, `HZ_*` sabitleri). Sınırları kusurlu çizilse de geçidin varlığı bu eşikle yakalanır; demo videosundaki duruş böyle gerçekleşir. Eşik önceki model sürümüyle ayarlandı, bu modelle ayrıca ölçülmedi.
+
+**Araçta gerçek zamanlı çalışma** (demo videosunun çekildiği 17 Aralık 2026 sürüşü, panel kayıt açıkken): sürüş döngüsü ortalama **12,5 kare/sn** (en düşük 9,5, en yüksek 16,2). Araç dururken, kayıt kapalıyken 16,5 kare/sn. Model kartta kare başına 17,8 ms sürer, yani döngü süresinin yaklaşık beşte biri; kalan süre kamera, şerit hesabı, panel çizimi ve kayda gider. Videodaki panel görüntüsü saniyede 7,4 kare kaydedildi; videonun akıcılığı aracın karar hızını göstermez.
+
 ## Demo videosu
 
-Bağlantı teslimden önce eklenecek.
+https://youtu.be/_dErbiXFEVE
+
+Video tek parça bir pist sürüşüdür ve iki eşzamanlı kayıt yan yana konmuştur: solda O1'in kendi kaydettiği panel görüntüsü (kamera + model maskesi + kararlar), sağda aynı anda telefonla çekilmiş araç. 22,0–31,2. saniyeler arasında araç sollama başlangıcına kumandayla elle götürülür (ekranda `ELLE` yazar, çekim kesilmez); bunun dışındaki bölümde direksiyonu O1'deki uygulama verir. Panel bu repodaki `src/panel/` kodudur; varsayılan modeli bu repodaki `model/v8_g24.onnx` dosyasıdır.
+
+**Test verisinin avantaj yaratmadığı:** Model 9 Aralık 2026'da eğitilip hızlandırıcıya derlendi ve o tarihten sonra değişmedi (`model/v8_g24.onnx` ve TIDL ağ dosyası o günkü derleme çıktısıyla bayt bayt aynı). Demo videosu 17 Aralık 2026'da, eğitim verisinin son kaydından 8 gün sonra çekildi; bu sürüşün hiçbir karesi eğitimde, model seçiminde ya da TIDL kalibrasyonunda kullanılmadı. Videodaki şerit takibi ve hemzemin duruşu, modelin hiç görmediği bir günün görüntüsü üzerindedir.
 
 ## Bu yarışmadaki katkı
 
