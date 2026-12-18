@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 250" font-family="sans-serif" fill="#153750"><rect width="720" height="250" fill="#f3f7fb"/>
+<text x="20" y="33" font-size="20">A0 · O1-07 CPU · end-to-end latency (ms)</text>
+<rect x="78" y="60" width="450.16125" height="25" fill="#087979"/><text x="20" y="78">P50</text><text x="580" y="78">3601.29 ms</text>
+<rect x="78" y="102" width="455.50875" height="25" fill="#087979"/><text x="20" y="120">P95</text><text x="580" y="120">3644.07 ms</text>
+<rect x="78" y="144" width="482.29625" height="25" fill="#087979"/><text x="20" y="162">P99</text><text x="580" y="162">3858.37 ms</text>
+<text x="20" y="208">G5 5aafe344 · 42 targets · 12 distinct inputs · 0 within 500 ms</text><text x="20" y="232">Source: O1-96-A0-42-595898bf5e042409 · 3 detector / 2 decoder threads</text></svg>
