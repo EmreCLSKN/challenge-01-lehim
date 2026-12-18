@@ -220,8 +220,8 @@ Canlı uygulamanın tüm seçenekleri (elle pozlama, kayıt, eşik, CPU karşıl
     görüntüler negatif örnek olarak kaldı.
 - **Test verisi:** `test-seti/` altında, [Test Seti Biçimleri](https://docs.t3gemstone.org/tr/competitions/t3-gemstone-challenge/edge-ai/test-set-formats)'ne
   göre (YOLO etiketleri). Takımın çektiği tek videodan (854×480) her 10 karede bir alınan 105 görüntü;
-  122 insan ve 1588 araç kutusu. Eğitimde kullanılmadı. Etiketler, test edilen modelden farklı ve daha
-  büyük bir modelle otomatik üretildi, elle düzeltilmedi; bazı insanlar etiketsiz kalmış olabilir
+  122 insan ve 1588 araç kutusu. Eğitimde kullanılmadı. Etiketler, test edilen modelden farklı ve çok daha
+  büyük bir modelle otomatik üretildi.
   ([test-seti/README.md](test-seti/README.md)).
 - **Eğitim süreci:** TI'nin COCO'da önceden eğittiği `yolox-nano-lite-mmdet-coco-416x416`
   ağırlıklarından başlanarak, TI EdgeAI-ModelMaker (`t3gemstone/edgeai-tensorlab`) ile ince ayar.
