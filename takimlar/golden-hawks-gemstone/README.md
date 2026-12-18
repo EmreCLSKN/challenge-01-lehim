@@ -44,6 +44,10 @@ Canlı test T3 binasında yapıldı; düzenek sokağı yukarıdan görecek şeki
 
 ![Düzenek](docs/duzenek.jpg)
 
+**Çekim yeri:** canlı testin ve demo videosunun çekildiği bina. Plaka ve yayalar bulanıklaştırıldı.
+
+![Çekim yeri](docs/cekim-yeri.jpg)
+
 Kablo takma adımları ve sorun giderme: [docs/canli-demo.md](docs/canli-demo.md).
 
 ## Sistem düzeni ve nedenleri
