@@ -145,6 +145,17 @@ class RepoKalibrasyonTesti(unittest.TestCase):
         self.assertAlmostEqual(ayar["esik"], rapor["enerji_esigi"]["esik"], places=4)
         self.assertLess(rapor["sicaklik_olcekleme"]["ece_sonra"], rapor["sicaklik_olcekleme"]["ece_once"])
 
+        # G-34 O1 TIDL 16-bit val logit doğrulama bloğu tutarlılığı
+        o1 = rapor.get("o1_tidl_val_dogrulama")
+        self.assertIsInstance(o1, dict)
+        self.assertTrue(o1["k12_test_seti_haric"])
+        self.assertEqual(o1["val_ornek_sayisi"], 393)
+        kp = o1["kilitli_esik_performansi"]
+        self.assertAlmostEqual(ayar["T"], kp["T"], places=4)
+        self.assertAlmostEqual(ayar["esik"], kp["esik"], places=4)
+        self.assertLess(kp["ece_sonra"], kp["ece_once"])
+        self.assertGreaterEqual(o1["serbest_yeniden_kalibrasyon"]["val_karar_uyum_orani"], 0.99)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -65,9 +65,9 @@ sudo python3 olcum/calistir.py --takim game-of-stones
 | **Toplam** | **`0` `ODbL` / `NC` / `SA`** | **602** | **556** | **502** | **1.117** | **197** | **2.974** | — |
 
 - **Doğrulama (`docs/veri_paketi_raporu.json`, `docs/bolme_raporu.json`, `docs/g19_zor_ve_ood_raporu.json`):** `0` `ODbL` / OpenLitterMap görseli, `0` EXIF/GPS üstverisi (`K-45`), `0` dosya adı kuralı hatası (`K-17`), bölmeler arası `0` `image_id` çakışması ve `0` çapraz `dHash <= 5` yakın-kopya çifti (`K-18`). Kilitli test ve zor örnekler görsel gizlilik açısından (`K-46`) incelenmiş; okunabilir kargo etiketi içeren TACO görselleri (`820`, `1151`) betikte kalıcı olarak dışlanmıştır. Çekim ve temizleme sözleşmesi [docs/cekim_protokolu.md](docs/cekim_protokolu.md), saha/O1 kurulum adımları [docs/saha_ve_o1_kurulum.md](docs/saha_ve_o1_kurulum.md), demo akışı [docs/video_senaryosu.md](docs/video_senaryosu.md) içindedir.
-- **Bilinen veri sınırı:** `taco_ek_egitim` içinde `cam` yalnızca `13 train / 2 val` örneğe sahiptir (`0` `Glass jar`). Kendi çekimimiz TR cam şişe/kavanoz (`MIT`) ek paketi `#34` kapsamında hazırlanmakta olup, yalnızca doğrulama (`val`) ve `cam` kalibrasyonunda net iyileşme sağlarsa (kilitli testte kıyaslanarak, `K-12`) modele dahil edilecektir.
+- **Bilinen veri sınırı:** `taco_ek_egitim` içinde `cam` yalnızca `13 train / 2 val` örneğe sahiptir (`0` `Glass jar`). `#34` kapsamında kendi saha çekimimiz + açık lisanslı kaynaklarla hazırlanan ve doğrulanan ek veri paketi ([docs/ek_veri_v4_raporu.json](docs/ek_veri_v4_raporu.json)) yalnızca doğrulama (`val`), `cam` kalibrasyonu ve kilitli testte net iyileşme sağlarsa (`K-12`) yeni bir model sürümü olarak devreye alınacaktır.
 - **Eğitim süreci:** Nesne-grubu bölme (`training/bolme.py`, `tohum=42`, 0 yakın-kopya) ve `src/onisleme.py` ile bit-birebir önişleme (`K-26 max_fark=0.0`). CUDA GPU ortamında toplam `270 sn` (`training/egit.py`): `5` epoch başlık ısıtma (`lr=1.5e-3`, `yigin=32`) + `16` epoch üst blok ince ayarı (`donuk_blok=10`, `lr_govde=6e-5`, `agirlik_azaltma=5e-4`, `label_smoothing=0.05`, `saha_orani=0.45`). En iyi model (`epoch 11`, `val dogruluk = %93,38`, `val makro_f1 = %92,27`) seçildi; ayrıntılar [docs/egitim_raporu.json](docs/egitim_raporu.json) ve [docs/ablasyon_raporu.md](docs/ablasyon_raporu.md) içindedir.
-- **Belirsizlik:** Sıcaklık ölçekleme (`T = 0.757`, `ECE: 0.0491 -> 0.0284`) ve enerji skoru `E = -T·logsumexp(logit/T)` (`esik = -1.0159`, `%90` kapsam hedefi); yalnızca `val` setinde (`n=393`, `test-seti/` hariç) kalibre edilip `model/esik.json`'da tutulur (`docs/kalibrasyon_raporu.json`, [docs/guvenilirlik_egrisi.png](docs/guvenilirlik_egrisi.png)). O1 donanımında TIDL `val` logitleriyle son doğrulama yapılacaktır.
+- **Belirsizlik:** Sıcaklık ölçekleme (`T = 0.757`, FP32 `ECE: 0.0491 -> 0.0284`, O1 TIDL `ECE: 0.0484 -> 0.0255`) ve enerji skoru `E = -T·logsumexp(logit/T)` (`esik = -1.0159`, `%90` kapsam hedefi); yalnızca `val` setinde (`n=393`, `test-seti/` hariç) kalibre edilip O1 16-bit TIDL `val` logitleriyle (`%90,08` kapsam, `%95,48` seçici doğruluk, `392/393` karar uyumu) doğrulanarak `model/esik.json`'da kilitlenmiştir ([docs/kalibrasyon_raporu.json](docs/kalibrasyon_raporu.json), [docs/guvenilirlik_egrisi.png](docs/guvenilirlik_egrisi.png)).
 - **Hızlandırıcıya derleme:** TI `edgeai-tidl-tools` (`rel_11_00`, `SOC=am67a`, `onnxruntime_tidl 1.15.0`; O1'deki C7x firmware `11_00_00` ile uyum için **`11_00_06_00` araçları**, `11_00_08_00` ile derlenen ağ kartta reddedilir) ve `training/tidl_derle.py` ile `40` eğitim kalibrasyon karesi (`15` iterasyon) kullanılarak derlendi (`434 sn`, [docs/tidl_derleme_raporu.json](docs/tidl_derleme_raporu.json)). Kuantizasyon kıyaslaması (`val n=393`, FP32 `%93,38`):
   - Saf INT8 (`tensor_bits=8`, `50` iter): `%87,79` (`-5,60` puan kayıp, `3,80 MB`) — iç kapı (`≤%1,50`) dışı.
   - Karma INT8 + 11 hassas katman 16-bit (`15` iter): `%91,86` (`-1,53` puan kayıp, `4,94 MB`) — iç kapı sınırında red.
@@ -81,18 +81,20 @@ sudo python3 olcum/calistir.py --takim game-of-stones
 
 ### Resmî O1 ölçümü (`test-seti/`, `n = 120`, `G-36` / `G-41`)
 
-Uzaktan T3 Gemstone O1 (`o1-02`) üzerinde temiz `git clone` ile `sudo python3 olcum/calistir.py --takim game-of-stones` koşusu **`basarili`** (`commit_disi_degisiklik: false`) tamamlanmıştır (PR `#78`, [docs/tidl_derleme_raporu.json](docs/tidl_derleme_raporu.json)). Aşağıdaki `TODO` hücreleri son `main` `sonuc.json` ve `G-34` O1 `esik.json` doğrulamasıyla tamamlanacaktır:
+Uzaktan T3 Gemstone O1 (`o1-02`) üzerinde temiz `git clone` ile `sudo python3 olcum/calistir.py --takim game-of-stones` koşusu (`20261217-175039`) **`basarili`** (`commit_disi_degisiklik: false`) tamamlanmıştır (PR `#78`, [docs/tidl_derleme_raporu.json](docs/tidl_derleme_raporu.json)):
 
-| Metrik (`sonuc.json`) | Değer |
+| Metrik (`sonuc.json` / `ayrinti.json`) | Değer (`O1 TIDL`, `o1-02`) |
 |---|---|
 | Sağlayıcı / `tidl_kullanildi` | `TIDLExecutionProvider` / **`1.0`** *(1 subgraph, `100/100` C7x)* |
-| Sıcaklık (`T`) / Enerji eşiği (`esik`) | TODO *(mevcut taslak: `0,757` / `-1,0159`; `G-34` sonrası kesinleşir)* |
+| Sıcaklık (`T`) / Enerji eşiği (`esik`) | **`0,757`** / **`-1,0159`** *(`ayrinti.json`; O1 TIDL `val` doğrulamalı `model/esik.json`)* |
 | Doğruluk (top-1, `metrik_degeri`) | **`%72,50`** *(87/120)* |
 | Makro-F1 (`ek_metrikler.makro_f1`) | **`%70,72`** |
-| "Emin değilim" oranı / kabul edilenlerde doğruluk | TODO *(O1 `sonuc.json`'dan eklenecek)* |
-| FPS (`fps`) / Uçtan uca FPS (`fps_uctan_uca`) | **`131,23`** *(ort. `7,62 ms`)* / TODO |
-| Gecikme ortalama / p95 (ms, `oturum.run`) | **`7,62 ms`** / TODO *(p95 `sonuc.json`'dan eklenecek)* |
-| Uçtan uca gecikme ortalama / p95 (ms) | TODO *(O1 `sonuc.json`'dan eklenecek)* |
+| "Emin değilim" oranı / kabul edilenlerde doğruluk | **`%33,33`** *(40/120)* / **`%81,25`** *(65/80)* |
+| FPS (`fps`) / Uçtan uca FPS (`fps_uctan_uca`) | **`131,31`** / **`33,22`** |
+| Gecikme ortalama / p95 (ms, `oturum.run`) | **`7,62 ms`** / **`7,70 ms`** |
+| Uçtan uca gecikme ortalama / p95 (ms) | **`30,11 ms`** / **`42,84 ms`** |
+
+*(Not: `sonuc.json` içindeki `fps = 131,31` ham ortalama çıkarım süresinden [`7,6155 ms`] doğrudan hesaplanır; [docs/tidl_derleme_raporu.json](docs/tidl_derleme_raporu.json) içindeki 2 ondalıklı `7,62 ms` özetinden türetilen değer `131,23` FPS'tir.)*
 
 ### Model A vs. Model B ablasyonu (`test-seti/`, `n = 120`, `FP32 CPU`, `esik=null`)
 
@@ -111,21 +113,21 @@ Yalnızca temiz stüdyo verisi (**Model A: TrashNet**) ile gerçek saha kırpım
 
 Uzaktan T3 Gemstone O1 (`o1-02`, C7x firmware `11_00_00`, `tidl_tools 11_00_06_00`) üzerinde `training/o1_dogrula.py` (`G-31` / `G-36`) ile alınan gerçek kart ölçümleri ([docs/tidl_derleme_raporu.json](docs/tidl_derleme_raporu.json)):
 
-| Küme | Sağlayıcı / Mod | Ortam | Doğruluk | Makro-F1 | Ort. Gecikme (ms) | FPS | Katman (`C7x / CPU`) |
-|---|---|---|---:|---:|---:|---:|---|
-| `test-seti/` *(n=120)* | CPU (`FP32`) | Host referans *(esik=null)* | %72,50 | %70,85 | — | — | `0 / 100` |
-| `test-seti/` *(n=120)* | TIDL (`16-bit`) | Host emülasyonu *(esik=null)* | %72,50 | %70,72 | — | — | `100 / 0` (`1` subgraph) |
-| `test-seti/` *(n=120)* | CPU (`CPUExecutionProvider`) | **O1 kartı (gerçek)** | %72,50 | %70,72 | `170,34` | `5,87` | `0 / 100` |
-| `test-seti/` *(n=120)* | TIDL (`TIDLExecutionProvider`) | **O1 kartı (gerçek)** | **%72,50** | **%70,72** | **`7,62`** | **`131,23`** | **`100 / 0` (`1` subgraph)** |
-| `K2 val` *(n=393)* | CPU (`CPUExecutionProvider`) | **O1 kartı (gerçek)** | %93,38 | %92,27 | `172,10` | `5,81` | `0 / 100` |
-| `K2 val` *(n=393)* | TIDL (`TIDLExecutionProvider`) | **O1 kartı (gerçek)** | **%93,38** | **%92,27** | **`7,60`** | **`131,58`** | **`100 / 0` (`1` subgraph)** |
+| Küme | Sağlayıcı / Mod | Ortam | Doğruluk | Makro-F1 | Ort. Gecikme (ms) | P95 (ms) | FPS | Katman (`C7x / CPU`) |
+|---|---|---|---:|---:|---:|---:|---:|---|
+| `test-seti/` *(n=120)* | CPU (`FP32`) | Host referans *(esik=null)* | %72,50 | %70,85 | — | — | — | `0 / 100` |
+| `test-seti/` *(n=120)* | TIDL (`16-bit`) | Host emülasyonu *(esik=null)* | %72,50 | %70,72 | — | — | — | `100 / 0` (`1` subgraph) |
+| `test-seti/` *(n=120)* | CPU (`CPUExecutionProvider`) | **O1 kartı (gerçek)** | %72,50 | %70,72 | `170,34` | `172,45` | `5,87` | `0 / 100` |
+| `test-seti/` *(n=120)* | TIDL (`TIDLExecutionProvider`) | **O1 kartı (gerçek)** | **%72,50** | **%70,72** | **`7,62`** | **`7,70`** | **`131,33`** | **`100 / 0` (`1` subgraph)** |
+| `K2 val` *(n=393)* | CPU (`CPUExecutionProvider`) | **O1 kartı (gerçek)** | %93,38 | %92,27 | `172,10` | `177,55` | `5,81` | `0 / 100` |
+| `K2 val` *(n=393)* | TIDL (`TIDLExecutionProvider`) | **O1 kartı (gerçek)** | **%93,38** | **%92,27** | **`7,60`** | **`7,69`** | **`131,61`** | **`100 / 0` (`1` subgraph)** |
 
-- **O1 hız kazanımı (TIDL / CPU):** `test-seti/` (`n=120`) üzerinde **`22,4×`** (`170,34 / 7,62 ms`), `K2 val` (`n=393`) üzerinde **`22,6×`** (`172,10 / 7,60 ms`); her iki kümede de CPU–TIDL **top-1 uyumu `%100,0`** ve doğruluk farkı **`0,00`** puandır. *(Canlı demo `src/canli.py --tidl-zorunlu` O1'de kırpma ve önişleme dahil ortalama `29,1 ms` / `p95: 29,4 ms` ile doğrulandı.)*
+- **O1 hız kazanımı (TIDL / CPU):** `test-seti/` (`n=120`) üzerinde **`22,37×`** (`~22,4×`; `170,336 / 7,615 ms`), `K2 val` (`n=393`) üzerinde **`22,65×`** (`~22,6×`; `172,102 / 7,598 ms`); her iki kümede de CPU–TIDL **top-1 uyumu `%100,0`** ve doğruluk farkı **`0,00`** puandır. *(Canlı demo `src/canli.py --tidl-zorunlu` O1'de kırpma ve önişleme dahil ortalama `29,1 ms` / `p95: 29,4 ms` ile doğrulandı.)*
 - *(Not: `test-seti/` host FP32 `%70,85` ile O1 CPU/TIDL `%70,72` arasındaki `0,13` puanlık fark 1 sınır `cam` örneğindeki libjpeg/Pillow/ORT sürüm farkından kaynaklanır; O1 kartında CPU ve TIDL birbirine `%100` uyumludur.)*
 
 ### Kalibrasyon ve risk–kapsam eğrisi (`K2 val`, `n = 393`, `K-12`)
 
-Kilitli `test-seti/`'ne dokunulmadan yalnızca `val` logitleriyle (`training/kalibre.py`, FP32 taslak) sıcaklık `T = 1,00 → 0,757`, `ECE = %4,91 → %2,84` (`-%42`), `NLL = 0,2384 → 0,2240` değerlerine indirilmiştir. Seçilen çalışma noktasında (`esik = -1,0159`, `%89,82` kapsam / `%10,18` red) kabul doğruluğu `%93,38 → %95,47` yükselmiştir (`AURC = 0,0129`, `Hata AUROC = 0,8577`; ayrıntılar: [docs/kalibrasyon_raporu.json](docs/kalibrasyon_raporu.json)). Aynı taslak eşik kilitli `test-seti/` (`120` TACO saha kırpımı) üzerinde `PC CPU FP32` ile değerlendirildiğinde alan kayması (ve `cam` sınıfında düşük güven) nedeniyle `"emin değilim"` oranı `%33,33` (`40/120`), kabul edilenlerdeki doğruluk ise `%81,25` (`65/80`, `+8,75` puan) olur; `K-12` gereği eşik test setine göre ayarlanmaz. O1 TIDL `val` logitleriyle (`#31`) nihai doğrulama sonrası grafik aynı `training/guvenilirlik_ciz.py` betiğiyle yenilenecektir.
+Kilitli `test-seti/`'ne dokunulmadan yalnızca `val` logitleriyle (`training/kalibre.py`) sıcaklık `T = 1,00 → 0,757`, FP32 `ECE = %4,91 → %2,84` (`-%42`, `NLL: 0,2384 → 0,2240`) değerlerine indirilmiş ve `esik = -1,0159` (`%89,82` kapsam / `%10,18` red, kabul doğruluğu `%93,38 → %95,47`, `AURC = 0,0129`, `Hata AUROC = 0,8577`) seçilmiştir ([docs/kalibrasyon_raporu.json](docs/kalibrasyon_raporu.json)). Aynı eşik gerçek O1 `TIDLExecutionProvider` (`16-bit`) `val` logitleri (`n=393`) üzerinde doğrulandığında `ECE = %4,84 → %2,55` (`-%47`, `NLL: 0,2378 → 0,2238`), **`%90,08` kapsam (`354/393`)** ve **`%95,48` kabul doğruluğu** vermiş; serbest yeniden kalibrasyonla (`T=0,7602`, `esik=-1,0302`) `392/393` (`%99,75`) karar uyumu sağlandığı için `model/esik.json` değiştirilmeden kilitlenmiştir. Kilitli `test-seti/` (`120` TACO saha kırpımı) üzerinde hem `PC CPU FP32` hem gerçek `O1 TIDL` koşusunda alan kayması (ve `cam` sınıfında düşük güven) nedeniyle `"emin değilim"` oranı `%33,33` (`40/120`), kabul edilenlerdeki doğruluk ise `%81,25` (`65/80`, `+8,75` puan) olarak birebir aynıdır (`120/120` karar uyumu); `K-12` gereği eşik test setine göre ayarlanmaz.
 
 ![Model B sıcaklık kalibrasyonu ve risk–kapsam eğrisi](docs/guvenilirlik_egrisi.png)
 

@@ -71,6 +71,7 @@ class GuvenilirlikCizTesti(unittest.TestCase):
     def test_gercek_kalibrasyon_raporundan_png_uretir(self) -> None:
         rapor_yolu = TAKIM_DIZINI / "docs" / "kalibrasyon_raporu.json"
         rapor = json.loads(rapor_yolu.read_text(encoding="utf-8"))
+        self.assertIn("O1 TIDL 16-bit", gc._dipnot_sec(rapor))
         with tempfile.TemporaryDirectory() as tmp:
             cikti = Path(tmp) / "guvenilirlik_egrisi.png"
             gc.guvenilirlik_grafigi_ciz(rapor, cikti)

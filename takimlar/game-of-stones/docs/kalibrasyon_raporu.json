@@ -1,5 +1,5 @@
 {
-  "gorev": "G-27",
+  "gorev": "G-27 / G-34",
   "kaynak": "onnx_fp32_val",
   "val_ornek_sayisi": 393,
   "k12_test_seti_haric": true,
@@ -280,5 +280,38 @@
         "auroc_id_vs_ood": 0.7532
       }
     }
+  },
+  "o1_tidl_val_dogrulama": {
+    "dogrulama_kaynagi": "o1_val_logitler.npz",
+    "saglayici": "TIDLExecutionProvider",
+    "val_ornek_sayisi": 393,
+    "k12_test_seti_haric": true,
+    "kilitli_esik_performansi": {
+      "T": 0.757,
+      "esik": -1.0159,
+      "nll_once": 0.2378,
+      "nll_sonra": 0.2238,
+      "ece_once": 0.0484,
+      "ece_sonra": 0.0255,
+      "val_tum_dogruluk": 0.9338,
+      "val_kabul_adedi": 354,
+      "val_kapsam": 0.9008,
+      "val_emin_degilim_orani": 0.0992,
+      "val_secici_dogruluk": 0.9548,
+      "hata_ayirma_auroc": 0.8573,
+      "aurc": 0.013
+    },
+    "serbest_yeniden_kalibrasyon": {
+      "T_kalibre": 0.7602,
+      "esik": -1.0302,
+      "nll_sonra": 0.2238,
+      "ece_sonra": 0.0284,
+      "val_kabul_adedi": 353,
+      "val_kapsam": 0.8982,
+      "val_secici_dogruluk": 0.9547,
+      "val_karar_uyumu": "392/393",
+      "val_karar_uyum_orani": 0.9975
+    },
+    "karar": "16-bit TIDL kuantalama kaymasi ihmal edilebilir duzeyde oldugu (delta_NLL=3e-6, val karar uyumu 392/393) ve mevcut T=0.757 / esik=-1.0159 ayari O1 TIDL logitlerinde daha dusuk ECE (0.0255 vs 0.0284) ile %90.08 kapsam (354/393) sagladigi icin model/esik.json O1 resmi kosusuyla (K-25) tutarli bicimde kilitlendi."
   }
 }
