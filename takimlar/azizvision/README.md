@@ -48,7 +48,7 @@ sudo python3 olcum/calistir.py --takim azizvision
 
 ## Model
 
-- **Mimari:** Üç aşamalı hibrit hat: (1A) `YOLOX-s-human-pose-ti-lite` (640×640, 17 COCO eklem, 274/274 C7x düğümü), (1B) `YOLOX-nano-lite` (416×416, araç tespiti, 283/283 C7x düğümü), (2B) özel eğitimli 2B `siMLPe` DCT-MLP (`SiMLPe2D`, 96 kanal × 4 blok, 231.010 parametre, girdi/çıktı `(1, 34, 1, 24)` 4B NCHW, yalnızca `Conv`, `Relu`, `Add`, **43/43 %100 C7x düğümü**) + (2A/3) Singer sönümlü ivme Kalman filtresi, ağaç sıralı kemik uzunluğu projeksiyonu ve şerit poligonu TTC motoru.
+- **Mimari:** Üç aşamalı hibrit hat: (1A) `YOLOX-s-human-pose-ti-lite` (640×640, 17 COCO eklem, 274/274 C7x düğümü), (1B) `YOLOX-nano-lite` (416×416, araç tespiti, 283/283 C7x düğümü), (2B) özel eğitimli 2B `siMLPe` DCT-MLP (`SiMLPe2D`, 96 kanal × 4 blok, 231.010 parametre, girdi/çıktı `(1, 34, 1, 24)` 4B NCHW, yalnızca `Conv`, `Relu`, `Add`, **43/43 %100 C7x düğümü**) + (2A/3) Singer sönümlü ivme Kalman filtresi, ağaç sıralı kemik uzunluğu projeksiyonu ve şerit poligonu TTC motoru. Singer Kalman kök öngörüsünü, PIE + JAAD gerçek yaya izleriyle eğitilmiş küçük bir **kök öngörü ağı** (`model/kok_ag.npz`, 42.320 parametre, CPU) düzeltir.
 - **Model biçimi:** ONNX (opset 13, statik `(1, 34, 1, 24)`) + T3-GEM-O1 için `edgeai-tidl-tools 11_00_06_00` 16-bit derleme artefaktları (`model/simlpe_2d_tidl/`, 2,0 MB).
 - **Model dosyaları:** Özel eğitilmiş `model/simlpe_2d.onnx` (907 KB), `model/simlpe_2d_tidl/` (43/43 C7x, 1 alt-graf) ve `model/kalibrasyon.json` doğrudan `takimlar/azizvision/model/` klasöründedir; `YOLOX-Pose` (`ONR-KD-7060`) ve `YOLOX-Nano` (`ONR-OD-8200`) referans O1 SDK'daki `/opt/model_zoo/` altında TIDL 11.0 derlenmiş olarak hazırdır.
 - **Görev türü:** 2B insan poz öngörüsü (17 eklem, +0,5/+1,0/+2,0 sn) + araç yörünge tahmini ve proaktif TTC çarpışma uyarısı.
@@ -66,13 +66,14 @@ Gerçek **T3 Gemstone O1 (`o1-04`, TI AM67A / J722S, `t3-gem-o1-edgeai 11.0`)** 
 
 | Metrik | Değer (T3-GEM-O1 `TIDLExecutionProvider` — Resmî `olcum/calistir.py`) |
 |---|---|
-| `N-MPJPE@1.0s` (AzizVision Hibrit, 16-bit C7x; 5 sentetik + 24 gerçek dizi, 118 pencere) | **0.52370** (FP32 CPU: 0.50349) |
-| `N-MPJPE@0.5s` / `@2.0s` (16-bit C7x) | **0.26813** / **1.31198** |
-| ↳ Yalnız sentetik diziler `@0.5s` / `@1.0s` (30 pencere) | **0.19916** / **0.32373** (önceki model, INT8: 0.21618 / 0.33588) |
-| ↳ Yalnız gerçek JAAD dizileri `@0.5s` / `@1.0s` (88 pencere) | **0.29164** / **0.59187** (Kalman: 0.30359 / 0.59740; Zero-Vel: 0.86997 / 1.77607) |
+| `N-MPJPE@1.0s` (AzizVision Hibrit + kök öngörü ağı, 16-bit C7x; 5 sentetik + 24 gerçek dizi, 118 pencere) | **0.47499** (kök ağı öncesi: 0.52370, **−%9,3**; Singer Kalman: 0.52269; FP32 CPU: 0.456) |
+| `N-MPJPE@0.5s` / `@2.0s` (16-bit C7x) | **0.24775** / **1.25693** (kök ağı öncesi: 0.26813 / 1.31198) |
+| ↳ Yalnız gerçek JAAD dizileri `@0.5s` / `@1.0s` (88 pencere) | **0.25534** / **0.50826** (kök ağı öncesi: 0.29164 / 0.59187; Kalman: 0.30359 / 0.59740) |
+| ↳ Yalnız sentetik diziler `@0.5s` / `@1.0s` (30 pencere) | **0.22549** / 0.37741 (kök ağı öncesi: 0.19916 / 0.32373; Kalman @1.0s: 0.30354 — **bu kaynakta Kalman daha iyi**, bkz. kök öngörü ağı bölümü) |
+| Kök (kalça merkezi) uç hata `root_fde_1.0s` | **0.37586** |
 | Kemik uzunluğu hatası (`bone_len_err_pct`) | **0.00008%** (~%0,0) |
-| TTC Erken Uyarı F1 / Ortalama Erken Uyarı Süresi (yalnız sentetik diziler; **sağlık kontrolü**, kanıt değil) | 0.9164 / 0.398 s |
-| Resmî `olcum/calistir.py` öngörü aşaması FPS / Ort. / p95 (bkz. Ölçüm notları) | **74.18 FPS** / **13.48 ms** / **14.59 ms** |
+| TTC Erken Uyarı F1 / Ortalama Erken Uyarı Süresi (yalnız sentetik diziler; **sağlık kontrolü**, kanıt değil) | 0.9226 / 0.401 s |
+| Resmî `olcum/calistir.py` öngörü aşaması FPS / Ort. / p95 (bkz. Ölçüm notları) | **69.29 FPS** / **14.43 ms** / **15.70 ms** (2. koşu). Aynı kodla 1. koşu: 56.37 FPS / 17.74 ms / 42.58 ms. Doğruluk iki koşuda birebir aynıdır. 1. koşudaki p95 sıçraması, aynı oturumdaki kontrollü ölçümde (+~1 ms) tekrar etmedi. Kök ağı öncesi: 74.18 FPS / 13.48 ms / 14.59 ms. |
 | JAAD resmî test bölümü, hibrit `N-MPJPE@1.0s` (1.337 pencere, 117 video, FP32) | **1.128** (önceki model 1.209, **−%6,7**; Zero-Vel 2.350) |
 | CMU MoCap Doğrulama `N-MPJPE@1.0s` (20.928 pencere) | **0.2468** (Zero-Vel: 0.2884, **−%14,4**) |
 | JAAD gerçek-video doğrulama, lokal poz `N-MPJPE@1.0s` (297 pencere) | **0.231** (Zero-Vel: 0.294, **−%21**) |
@@ -143,11 +144,32 @@ Telafili sonuç ~0,504'te sabitlenir; kusursuz telafiye göre kalan ~%2,5'lik fa
 | Yöntem | N-MPJPE @ 0.5s | N-MPJPE @ 1.0s | N-MPJPE @ 2.0s |
 |---|---:|---:|---:|
 | A · Sabit Konum (Zero-Velocity) | 0.79939 | 1.57886 | 3.27119 |
-| B · Yalnız Singer Kalman | 0.30023 | **0.52269** | 1.31910 |
+| B · Yalnız Singer Kalman | 0.30023 | 0.52269 | 1.31910 |
 | C · Yalnız 2B DCT-MLP (`simlpe_2d.onnx`) | 0.78938 | 1.58874 | 3.29392 |
-| **D · AzizVision Hibrit (Kalman + DCT-MLP + Kemik)** | **0.26813** | 0.52370 | **1.31198** |
+| D · Hibrit, kök ağı öncesi (Kalman + DCT-MLP + Kemik) | 0.26813 | 0.52370 | 1.31198 |
+| **E · AzizVision Hibrit + kök öngörü ağı (teslim)** | **0.24775** | **0.47499** | **1.25693** |
 
-Hibrit; 0,5 s ve 2,0 s ufuklarında ve yalnız gerçek dizilerde (0.59187'ye karşı 0.59740) en iyi sonucu verir. 1,0 s'de birleşik sette Kalman'ın 0,001 gerisindedir. Bu fark, sentetik dizilerdeki yürüyüş döngüsü etkisinden gelir (aşağıdaki nota bakın).
+Kök öngörü ağıyla hibrit, üç ufkun üçünde de ortalamada en iyi yöntemdir. Önceki sürüm (D) 1,0 s'de Kalman'ın 0,001 gerisindeydi; teslim sürümü (E) ortalamada 0,048 öndedir. Kazanç gerçek JAAD dizilerinden gelir (0.59740 → 0.50826) ve orada istatistiksel olarak anlamlıdır. Sentetik dizilerde ise E, Kalman'ın gerisindedir (0.37741'e karşı 0.30354). Bu iki kaynak ters yönde çektiği için birleşik sette 1,0 s farkının güven aralığı 0'ı içerir (aşağıdaki dürüst metrik paketine bakın). Ayrıntı "Kök öngörü ağı" bölümündedir.
+
+### Kök öngörü ağı (yaya konumu düzeltmesi)
+
+Dürüst metrik paketi, 1,0 s'deki başarının neredeyse tamamının **kök (kalça merkezi) konum öngörüsünden** geldiğini gösterdi. İskelet şeklini öngören DCT-MLP'nin bu ufka katkısı yok denecek kadar azdı. Bu yüzden iyileştirmeyi kök öngörüsüne yönelttik. `training/kok_ag.py` ile eğitilen küçük bir MLP, Singer Kalman'ın 40 karelik kök öngörüsüne bir **artık düzeltme** ekler (`src/ongoru.py`, `KokAg`).
+
+- **Girdi / çıktı:** Son 20 kök konumu ve Kalman'ın 40 karelik öngörüsü (son kareye göre, gövde ölçeğiyle normalize, 120 sayı) → 40 karelik düzeltme (80 sayı). 2 gizli katman × 128 nöron, ReLU, 42.320 parametre. Son katman sıfırla başlatılır; eğitim Kalman'ın kendisinden başlar.
+- **Çalışma yeri:** Saf NumPy ile Cortex-A53 CPU'da çalışır, `model/kok_ag.npz` 172 KB'tır. Kartta, aynı oturumda kontrollü ölçüldü: öngörü aşaması kök ağı kapalıyken 13,14 ms, açıkken 14,10–14,31 ms sürer (**+~1 ms**). `duzelt` çağrısının kendisi 0,41 ms'dir. `model/kok_ag.npz` yoksa hat önceki davranışına döner.
+- **Yeni eğitim verisi:**
+  - **PIE** (anotasyonlar MIT lisanslı, yalnız kutu izleri, video yok): ego aracın durduğu ve yayanın örtülmediği anlardan **11.126 kök penceresi / 511 iz** (`training/pie_kok_izleri.py`). Bölüm: set01–03 + 06 eğitim, set04 doğrulama, set05 test.
+  - **JAAD eğitim videoları:** 177 videonun tamamında yayalar kendi `YOLOX-s-pose` modelimizle işlendi ve 4.072 gerçek poz kök penceresi çıkarıldı. Bu çıkarım beş sınıf bilgisayarına ve kartın C7x çekirdeğine dağıtılarak yapıldı. JAAD kutu izleri de ek kaynak olarak kullanıldı.
+  - **Sentetik düz hareket penceresi (4.000):** İlk sürüm gerçek yürüyüşe göre eğitildiği için düzgün sentetik harekette fazla düzeltme yapıyordu (sentetik @1.0s 0.324 → 0.602). Bu pencereler, ağa düzgün harekete dokunmamayı öğretir.
+- **Model seçimi** yalnız doğrulama verisiyle yapıldı: PIE set04 + JAAD poz-kök doğrulaması @1.0s. Test seti seçimde kullanılmadı.
+- **Sonuç (CPU FP32, aynı 118 pencere):** birleşik @1.0s 0.503 → 0.456. Gerçek JAAD dizileri 0.568 → 0.486, sentetik diziler 0.315 → 0.366.
+- **Duyarlılık (model genişliği):** Aynı veri ve ayarla 128 / 192 / 256 gizli nöronlu üç ağ eğitildi. Testte @1.0s 0.456 / 0.447 / 0.457 verdiler. Doğrulama ölçütündeki farkları %1,2'nin altındaydı. Bu yüzden testte biraz iyi çıkan 192'yi seçmedik, önceden belirlenmiş 128 nöronlu modeli koruduk. Kazancın ağ genişliğine duyarlı olmaması, sonucun şans eseri olmadığını destekler.
+
+Sınırlamalar, açıkça:
+
+- **Sentetik dizilerde Kalman daha iyidir** (C7x @1.0s: 0.377'ye karşı 0.304). Sentetik düzenlileştirme bu kaybı küçülttü ama kapatmadı. Kök ağı gerçek yaya yürüyüşüne uyarlanmıştır; sentetik dizilerin pürüzsüz yörüngesinde küçük bir fazla-düzeltme kalır.
+- **Kök ağı yalnız 20 FPS'te devreye girer** (`PozOngorucu._kok_ag_uygun`). Ağ 20 FPS pencereleriyle eğitildi. Canlı kamera hattı (`src/canli.py`) 30 FPS'te çalıştığı için **canlı demoda şimdilik devrede değildir**; canlı demoda önceki hibrit çalışır. Değerlendirme hattında (`degerlendir.sh`, 20 FPS test seti) ise devrededir.
+- JAAD gerçek etiketleri dedektör çıktısı olan sözde etiketlerdir (aşağıdaki ölçüm notlarına bakın).
 
 ### Dürüst metrik paketi (taban yöntemler, %95 güven aralığı, rejim kırılımı)
 
@@ -160,16 +182,20 @@ Hibrit; 0,5 s ve 2,0 s ufuklarında ve yalnız gerçek dizilerde (0.59187'ye kar
 | Sabit ivme (CA) | 0.628 [0.508, 0.745] | 1.674 [1.257, 2.072] | 5.566 [4.157, 6.900] |
 | Singer Kalman | 0.300 [0.267, 0.335] | 0.523 [0.408, 0.636] | 1.319 [0.936, 1.743] |
 | Yalnız DCT-MLP | 0.789 [0.609, 0.997] | 1.589 [1.215, 1.993] | 3.294 [2.531, 4.032] |
-| **AzizVision hibrit** | **0.268** [0.234, 0.304] | 0.524 [0.417, 0.630] | 1.312 [0.938, 1.731] |
-| Hibrit − Kalman (eşleşmiş fark) | **−0.032** [−0.050, −0.013] | +0.001 [−0.015, +0.020] | −0.007 [−0.030, +0.018] |
+| **AzizVision hibrit (kök öngörü ağı dahil)** | **0.248** [0.214, 0.285] | **0.475** [0.384, 0.571] | **1.257** [0.941, 1.605] |
+| Hibrit − Kalman (eşleşmiş fark) | **−0.052** [−0.069, −0.031] | −0.048 [−0.101, +0.015] | −0.062 [−0.232, +0.138] |
+
+Kaynak kırılımı (@1,0 s, hibrit − Kalman): gerçek JAAD dizileri (88 pencere / 24 iz) **−0.089 [−0.139, −0.025], hibrit daha iyi**; sentetik diziler (30 pencere / 6 iz) **+0.074 [+0.008, +0.142], Kalman daha iyi**.
 
 Açıkça söylemek gerekirse:
 
-- **Hibritin Kalman'a üstünlüğü yalnız 0,5 s ufkunda istatistiksel olarak anlamlıdır** (fark aralığı 0'ı içermez). 1,0 s ve 2,0 s ufuklarında hibrit ile Singer Kalman **ayırt edilemez**. Birincil metrikteki (1,0 s) kazancın neredeyse tamamı Singer Kalman kök öngörüsünden gelir; DCT-MLP'nin katkısı kısa ufuktadır.
-- Rejim kırılımında hibrit 0,5 s'de yürüyen (89 pencere / 24 iz: −0.036 [−0.057, −0.013]), dönen ve durmaya geçen yayalarda Kalman'dan iyidir. Dönen, duran, kalkan ve durma rejimleri 5'ten az yaya izi içerir; bu satırlar eğilim gösterir, kanıt sayılmaz.
-- **Duran ve durmaya geçen yayalarda en iyi yöntem "son kare tutma"dır**: Hareket modelleri (CV, Kalman, hibrit) duran yayaya küçük bir hız yükler. Bu, hareket durumuna göre model seçmenin (ör. hız eşiğiyle son kareye geçiş) olası bir iyileştirme olduğunu gösterir.
-- 1,0 s'de C7x 16-bit hibrit (0.524), FP32 CPU hibritten (0.503) biraz geridedir. Bu fark nicemlemeden gelir; FP32'de hibrit − Kalman farkı −0.019 [−0.056, +0.009] ile yine ayırt edilemez.
-- TTC F1 = 0,916 yalnız 5 sentetik dizide ölçülür; bir **sağlık kontrolüdür** (uyarı motorunun uçtan uca çalıştığını gösterir), gerçek dünyadaki uyarı başarımının kanıtı değildir.
+- **0,5 s ufkunda** hibrit, Kalman'dan istatistiksel olarak anlamlı biçimde iyidir (fark aralığı 0'ı içermez).
+- **1,0 s'de (birincil metrik)** hibrit ortalamada 0,048 öndedir, ancak birleşik sette güven aralığı 0'ı içerir; yani **birleşik sette ayırt edilemez**. Nedeni iki kaynağın ters yönde çekmesidir: **gerçek videoda hibrit anlamlı biçimde iyidir, sentetik dizilerde Kalman anlamlı biçimde iyidir.** Kök öngörü ağından önce gerçek videoda hibrit ile Kalman arasında fark yok denecek kadar azdı (0.59187'ye karşı 0.59740); gerçek videodaki yeni kazanç kök ağından gelir.
+- 2,0 s ufkunda hibrit ortalamada öndedir ama fark ayırt edilemez.
+- Rejim kırılımında hibrit, 0,5 s'de yürüyen yayalarda anlamlı biçimde iyidir (89 pencere / 24 iz: −0.058 [−0.076, −0.032]). Dönen yayalarda Kalman ortalamada öndedir. Duran, dönen, kalkan ve durma rejimleri 5'ten az yaya izi içerir; bu satırlar eğilim gösterir, kanıt sayılmaz.
+- **Duran ve durmaya geçen yayalarda en iyi yöntem hâlâ "son kare tutma"dır.** Hareket modelleri duran yayaya küçük bir hız yükler. Hareket durumuna göre model seçmek (ör. hız eşiğiyle son kareye geçiş) olası bir iyileştirmedir.
+- 1,0 s'de C7x 16-bit hibrit (0.475), FP32 CPU hibritten (0.456) biraz geridedir; bu fark DCT-MLP'nin nicemlemesinden gelir.
+- TTC F1 = 0,923 yalnız 5 sentetik dizide ölçülür; bir **sağlık kontrolüdür** (uyarı motorunun uçtan uca çalıştığını gösterir), gerçek dünyadaki uyarı başarımının kanıtı değildir.
 
 Yeniden üretmek için (kartta, root): `source /opt/t3-edgeai-env; python3 takimlar/azizvision/src/metrik_paketi.py --test-seti takimlar/azizvision/test-seti --model-dir takimlar/azizvision/model --cikti takimlar/azizvision/docs/METRIK_PAKETI`
 
@@ -194,7 +220,7 @@ Proje bu yarışma için sıfırdan geliştirilmiştir.
 
 ## Kullanılan yapay zekâ araçları
 
-Geliştirme sürecinde mimari tasarım incelemesi, veri ön işleme betikleri, PyTorch/ONNX eğitim hattı, birim testleri ve dokümantasyon taslakları için Devin (Cognition AI) kodlama asistanı; kart üzerindeki kurulum, model/TIDL artefakt entegrasyonu, hata ayıklama ve ölçümler için Claude Code (Anthropic) kullanılmıştır; tüm kodlar ve deney sonuçları ekip tarafından denetlenmektedir.
+Geliştirme sürecinde mimari tasarım incelemesi, veri ön işleme betikleri, PyTorch/ONNX eğitim hattı, birim testleri ve dokümantasyon taslakları için Devin (Cognition AI) kodlama asistanı; kart üzerindeki kurulum, model/TIDL artefakt entegrasyonu, hata ayıklama, kök öngörü ağı ve ölçümler için Claude Code (Anthropic) kullanılmıştır. Kök öngörü ağı aşamasında JAAD poz dosyalarının toplanması, pencere üretimi ve ek ablasyon deneyleri için Google Antigravity (Gemini) de kullanılmıştır; iki aracın ürettiği aday modeller aynı doğrulama ölçütüyle karşılaştırılmıştır. Tüm kodlar ve deney sonuçları ekip tarafından denetlenmektedir.
 
 ## Takım ve lisans
 

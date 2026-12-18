@@ -1317,7 +1317,7 @@ class SistemIzleyici:
             gpu = self._gpu_c7x_oku(saglayici)
             try:
                 yuk_1dk: Optional[float] = round(os.getloadavg()[0], 2)
-            except OSError:
+            except (OSError, AttributeError):  # Windows'ta os.getloadavg yoktur
                 yuk_1dk = None
             veri = {
                 "kart_model": self._kart_model,
