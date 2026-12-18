@@ -1,6 +1,6 @@
 # A0 weights
 
-No download is authorized yet. Use only matching local files.
+The jury entry point uses the included İZGE Conv4 model, trained on the [open dataset](../training/README.md). Only the posture weights are included. The optional full-frame pipeline requires separate detector files.
 
 | File | Role | SHA-256 |
 |---|---|---|

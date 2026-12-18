@@ -1,6 +1,6 @@
 # İZGE · Cattle detection and posture classification
 
-Development draft. Offline tests work without a model download. Distribution rights, jury data, a clean board run and an uncut demo are pending.
+The offline jury package includes the posture model and 500 open test crops. A clean board run and an uncut demo remain pending.
 
 ## Problem ve kullanım senaryosu
 
@@ -40,7 +40,14 @@ flowchart LR
 
 ## Sonuçlar
 
-Historical public crop experiments reported 67.26% balanced accuracy for an aspect ratio rule and 83.00% for Conv4 on 979 crops. A fixed subset of 500 scored 81.76%. The original predictions and exact weight pairing are unavailable here. These figures cannot establish a current A0 confusion matrix or barn accuracy.
+Historical public crop experiments reported 67.26% balanced accuracy for an aspect ratio rule and 83.00% for Conv4 on 979 crops. A fixed subset of 500 scored 81.76%. Local CPU replay of the bundled model on the 500 crops gave 81.758% balanced accuracy and 0.8245 macro F1. Of 278 standing crops, 5 were classified as lying. Of 222 lying crops, 77 were classified as standing. These results do not measure detection or field performance.
+
+```sh
+export TAKIM_DIZINI="$PWD/takimlar/izge"
+export TEST_SETI="$TAKIM_DIZINI/test-seti"
+export CIKTI_DIZINI="$(mktemp -d)"
+"$TAKIM_DIZINI/degerlendir.sh"
+```
 
 ## Demo videosu
 
