@@ -55,7 +55,7 @@ ALAN_KAYNAK = "kaynak"
 ALAN_LISANS = "lisans"
 ALAN_URL = "url"
 
-DOSYA_ADI_RE = re.compile(r"^[a-z0-9]+-[a-z0-9]+_[0-9]+\.jpg$")
+DOSYA_ADI_RE = re.compile(r"^[a-z0-9]+-[a-z0-9]+_\d+\.jpg$", re.ASCII)
 YASAK_LISANS_RE = re.compile(
     r"(ODBL|OPENLITTERMAP|BY[-_ ]SA|SHARE[- ]?ALIKE|BY[-_ ]NC|NON[- ]?COMMERCIAL|"
     r"BY[-_ ]ND|NO[- ]?DERIV|\bGPL\b|\bGFDL\b|ALL RIGHTS|FAIR USE|COPYRIGHTED)",
@@ -334,7 +334,7 @@ def main(argv: list[str] | None = None) -> int:
             mevcut_dizinler=mevcut_yollar,
             esik=args.hamming,
         )
-    except (FileNotFoundError, ValueError, json.JSONDecodeError) as hata:
+    except (FileNotFoundError, ValueError) as hata:
         print(f"HATA: {hata}", file=sys.stderr)
         return 2
 
