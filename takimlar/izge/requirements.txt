@@ -1,1 +1,2 @@
-# Use NumPy, OpenCV and ONNX Runtime from the O1 image.
+# The ARM64 CPython 3.10 jury runtime is prepared offline by kurulum.sh.
+# Other platforms require NumPy and ONNX Runtime. Only optional detector tools need OpenCV.

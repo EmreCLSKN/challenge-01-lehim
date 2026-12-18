@@ -2,8 +2,8 @@
 
 import time
 
-import cv2
 import numpy as np
+from gray_png import read_gray
 from preprocessing import CLASSES, SIZE, tensor
 
 
@@ -48,7 +48,6 @@ def evaluate(folder, model, artifacts=None):
         raise ValueError("Unexpected class order")
     runtime = Posture(model, artifacts)
     truth, pred, latency = [], [], []
-    cv2.setNumThreads(1)
     start = time.perf_counter()
     for c, name in enumerate(labels):
         files = sorted((folder / "goruntuler" / name).glob("*.png"))
@@ -56,9 +55,7 @@ def evaluate(folder, model, artifacts=None):
             raise ValueError("Missing class or test image")
         for f in files:
             tic = time.perf_counter_ns()
-            img = cv2.imread(str(f), cv2.IMREAD_GRAYSCALE)
-            if img is None or img.shape != (SIZE, SIZE):
-                raise ValueError("Unreadable sample or invalid dimensions")
+            img = read_gray(f, SIZE)
             p = runtime.predict(img)
             truth.append(c)
             pred.append(int(p.argmax()))

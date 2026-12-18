@@ -12,7 +12,9 @@ T3 Gemstone O1, AM67A, CPUExecutionProvider. The [recorded pipeline](docs/README
 
 ## Kurulum ve çalıştırma
 
-Use Python 3.10 with NumPy, OpenCV and ONNX Runtime from the O1 environment. Run from the repository root.
+The offline jury entry point requires Python 3.10, NumPy and ONNX Runtime. On Linux aarch64 with CPython 3.10, kurulum.sh checks the packaged NumPy 1.26.4 and ONNX Runtime 1.18.1 wheel hashes and unpacks them inside the disposable team copy. Other hosts must supply these libraries. No system packages are changed. The bundled 80×80 grayscale PNG crops are decoded with the Python standard library and NumPy. This reader accepts only non-interlaced, 8-bit grayscale PNGs.
+
+The separate full-frame detector and its tests also require OpenCV. Run from the repository root.
 
 ```sh
 python3 -B -m unittest discover -s takimlar/izge/src/tests -v
@@ -64,3 +66,5 @@ OpenAI Codex assisted with implementation, testing, analysis and documentation. 
 ## Takım ve lisans
 
 İZGE · [MIT](LICENSE) for team code. Separate terms apply to [training data](training/README.md) and [weights](model/README.md).
+
+The offline runtime bundles unmodified NumPy 1.26.4 (BSD-3-Clause, see numpy-1.26.4.dist-info/LICENSE.txt including bundled component terms) and ONNX Runtime 1.18.1 (MIT, see onnxruntime/LICENSE and onnxruntime/ThirdPartyNotices.txt) in the corresponding wheel archives under runtime/. Optional full-frame tools use OpenCV 4.10 (Apache-2.0), which is not bundled here.
