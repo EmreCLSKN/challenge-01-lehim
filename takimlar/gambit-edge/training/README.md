@@ -1,5 +1,14 @@
 # training/
 
-Modeli eğitmek, ince ayar yapmak ve hızlandırıcı için derlemek (ONNX, TFLite vb. biçimlere dönüştürme dahil) için kullandığınız betikleri bu klasöre koyun. Eğitim kartta yapılmak zorunda değildir; betiklerin hangi ortamda çalıştığını ana README'nin "Model" başlığında belirtin.
+Ubuntu 22.04 bilgisayarda (TI Edge AI Model Maker, `edgeai-tensorlab`) ve kartta (veri toplama) çalışan betikler.
 
-Eğitim verisini bu klasöre koymayın. Veri setini paylaşmak zorunlu değildir; ancak niteliğini (kaynağı, boyutu, içeriği, etiketleme biçimi) ana README'nin "Model" başlığında belirtin.
+| Dosya | Nerede | Görev |
+|---|---|---|
+| `chesscog_hazirla.py` | bilgisayar | chesscog renderlarından 13 sınıflı kare kesitleri |
+| `topla.py` | kart | rehberli oyunla otomatik etiketli veri toplama (`--bolum train/test`) |
+| `test_seti_hazirla.py` | bilgisayar | test oturumundan en fazla 500 kesitle `test-seti/` |
+| `modelmaker_veri.py` | bilgisayar | sınıf klasörleri → Model Maker COCO biçimi (train/val) |
+| `config.yaml` | bilgisayar | Model Maker ayarı: mobilenet_v2_lite, 128 px, AM67A, INT8 |
+| `egit.sh` | bilgisayar | veri çevirme + eğitim + TIDL derleme, paketi `model/`'e açar |
+
+Eğitim verisi repoda yoktur (`~/veri/` altında tutulur).

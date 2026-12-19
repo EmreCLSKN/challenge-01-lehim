@@ -1,0 +1,29 @@
+diff --git a/edgeai-modelmaker/edgeai_modelmaker/ai_modules/vision/training/edgeai_torchvision/classification.py b/edgeai-modelmaker/edgeai_modelmaker/ai_modules/vision/training/edgeai_torchvision/classification.py
+index 188d5627..ea90b975 100644
+--- a/edgeai-modelmaker/edgeai_modelmaker/ai_modules/vision/training/edgeai_torchvision/classification.py
++++ b/edgeai-modelmaker/edgeai_modelmaker/ai_modules/vision/training/edgeai_torchvision/classification.py
+@@ -338,6 +338,11 @@ class ModelTraining:
+                 '--with-confusion-matrix', '1',
+                 #'--tensorboard-logger', 'True',
+                 ]
++        # gambit-edge yaması: giriş boyutunu train.py'ye aktar, ek argümanlar MM_EK_ARGS ile
++        argv += ['--train-crop-size', f'{self.params.training.input_cropsize}',
++                 '--val-resize-size', f'{self.params.training.input_resize}',
++                 '--val-crop-size', f'{self.params.training.input_cropsize}',
++                 '--print-freq', '20'] + os.environ.get('MM_EK_ARGS', '').split()
+         run_script = os.path.join(edgeai_torchvision_path,'references','classification','train.py')
+         run_args = [str(arg) for arg in argv]
+         run_command = ['python3', run_script] + run_args
+diff --git a/edgeai-torchvision/references/classification/presets.py b/edgeai-torchvision/references/classification/presets.py
+index 8653957a..1bd6ecae 100644
+--- a/edgeai-torchvision/references/classification/presets.py
++++ b/edgeai-torchvision/references/classification/presets.py
+@@ -42,7 +42,7 @@ class ClassificationPresetTrain:
+         elif backend != "pil":
+             raise ValueError(f"backend can be 'tensor' or 'pil', but got {backend}")
+ 
+-        transforms.append(T.RandomResizedCrop(crop_size, interpolation=interpolation, antialias=True))
++        transforms.append(T.RandomResizedCrop(crop_size, scale=(float(__import__('os').environ.get('RRC_MIN_SCALE', '0.08')), 1.0), interpolation=interpolation, antialias=True))  # gambit-edge yaması
+         if hflip_prob > 0:
+             transforms.append(T.RandomHorizontalFlip(hflip_prob))
+         if auto_augment_policy is not None:

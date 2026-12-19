@@ -1,0 +1,32 @@
+# Edge AI Model Maker ayarı: 13 sınıflı satranç karesi sınıflandırma, AM67A, INT8 TIDL.
+# Yollar Model Maker kutusunun içindeki çalışma klasörüne (/home/workdir/edgeai-modelmaker) görelidir.
+# Veri: training/modelmaker_veri.py çıktısı (data/projects/satranc/dataset).
+common:
+    target_module: 'vision'
+    task_type: 'classification'
+    target_device: 'AM67A'
+    run_name: '{date-time}/{model_name}'
+
+dataset:
+    # Veri, training/modelmaker_veri.py ile doğrudan proje klasörüne yazılır
+    # (data/projects/satranc/dataset/{train,val} + annotations/instances_{train,val}.json).
+    # Bu yüzden Model Maker'ın veri yükleme/bölme aşaması kapalı.
+    enable: False
+    dataset_name: satranc
+
+training:
+    enable: True
+    model_name: 'mobilenet_v2_lite'
+    # Kesitler 128x128; küçük giriş CPU'da eğitimi ve kartta 64 karelik çıkarımı hızlandırır
+    input_resize: 144
+    input_cropsize: 128
+    training_epochs: 12
+    batch_size: 64
+    learning_rate: 0.005
+    num_gpus: 0
+
+compilation:
+    enable: True
+    tensor_bits: 8
+    calibration_frames: 25
+    calibration_iterations: 25
