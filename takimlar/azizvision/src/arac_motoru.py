@@ -48,7 +48,9 @@ class AracMotoru:
         girdi_boyut: int = 416,
         skor_esigi: float = 0.35,
         cpu_only: bool = False,
+        c7x_cekirdek: Optional[int] = None,
     ) -> None:
+        self.c7x_cekirdek = c7x_cekirdek  # TIDL core_number (1 veya 2); None -> varsayilan
         self.girdi_boyut = girdi_boyut
         self.skor_esigi = skor_esigi
         self.sess = None
@@ -67,12 +69,21 @@ class AracMotoru:
         provider_options: List[dict] = []
         if not cpu_only and "TIDLExecutionProvider" in mevcut and tidl_dizin and tidl_dizin.is_dir():
             providers.append("TIDLExecutionProvider")
-            provider_options.append({"tidl_tools_path": "", "artifacts_folder": str(tidl_dizin)})
+            secenek = {"tidl_tools_path": "", "artifacts_folder": str(tidl_dizin)}
+            if self.c7x_cekirdek is not None:
+                secenek["core_number"] = str(int(self.c7x_cekirdek))
+            provider_options.append(secenek)
         providers.append("CPUExecutionProvider")
         provider_options.append({})
+        so = ort.SessionOptions()
+        if providers[0] == "TIDLExecutionProvider":
+            # Tum dugumler C7x'te (283/283); bos CPU is parcacigi havuzu A53 cekirdeklerini calmasin.
+            so.intra_op_num_threads = 1
+            so.inter_op_num_threads = 1
+            so.add_session_config_entry("session.intra_op.allow_spinning", "0")
         try:
             self.sess = ort.InferenceSession(
-                str(onnx_yolu), providers=providers, provider_options=provider_options
+                str(onnx_yolu), sess_options=so, providers=providers, provider_options=provider_options
             )
         except Exception as hata:  # TIDL acilamadi (ornegin root degil): CPU'ya dus
             if providers[0] != "TIDLExecutionProvider":
@@ -107,11 +118,15 @@ class AracMotoru:
             return []
 
         sonuclar: List[AracTespiti] = []
-        for idx, satir in enumerate(ham):
+        # Esik ve sinif filtresi once vektorel: Python dongusu yalniz gecen birkac satiri gezer
+        # (yuzlerce satirlik dongu GIL'i tutup canli hatti bekletiyordu). Sonuc eski donguyle ayni.
+        sinif_sutun = np.asarray(etiketler, dtype=np.float64) if etiketler is not None else ham[:, 5].astype(np.float64)
+        siniflar = np.rint(sinif_sutun).astype(np.int64)
+        gecen = (ham[:, 4] >= self.skor_esigi) & np.isin(siniflar, list(ARAC_SINIFLARI.keys()))
+        for idx in np.flatnonzero(gecen).tolist():
+            satir = ham[idx]
             skor = float(satir[4])
-            sinif_id = int(round(float(etiketler[idx]))) if etiketler is not None else int(round(float(satir[5])))
-            if skor < self.skor_esigi or sinif_id not in ARAC_SINIFLARI:
-                continue
+            sinif_id = int(siniflar[idx])
             x1 = float((satir[0] - px) / olcek)
             y1 = float((satir[1] - py) / olcek)
             x2 = float((satir[2] - px) / olcek)

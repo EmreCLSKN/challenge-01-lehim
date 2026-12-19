@@ -20,6 +20,21 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import cv2
 import numpy as np
 
+class _HizliHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer, ancak acilista ters DNS (socket.getfqdn) yapmaz.
+
+    Standart HTTPServer.server_bind sunucu adini getfqdn ile bulur; cevrimdisi kartta bu ters DNS
+    sorgusu zaman asimina kadar ~18 s bekletiyordu. Ad yalniz CGI ortam degiskenlerinde kullanilir.
+    """
+
+    def server_bind(self) -> None:
+        import socketserver
+        socketserver.TCPServer.server_bind(self)
+        host, port = self.server_address[:2]
+        self.server_name = str(host)
+        self.server_port = int(port)
+
+
 IZINLI_UZANTILAR = {".mp4", ".mov", ".webm", ".avi", ".mkv"}
 MAKS_YUKLEME_BAYT = 100 * 1024 * 1024  # 100 MB
 MAKS_KARE_BAYT = 4 * 1024 * 1024  # 4 MB
@@ -1566,7 +1581,7 @@ class WebPanelSunucu:
                     sunucu._bekleyen_video = hedef
                 self._json_gonder(HTTPStatus.OK, {"ok": True, "dosya": hedef.name})
 
-        self._httpd = ThreadingHTTPServer((self.host, self.port), _Handler)
+        self._httpd = _HizliHTTPServer((self.host, self.port), _Handler)
         self._httpd.daemon_threads = True
         self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
         self._thread.start()

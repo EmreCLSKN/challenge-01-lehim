@@ -99,9 +99,25 @@ class GuvenlikMotoru:
                 {yid: poz[min(19, len(poz) - 1)].copy() for yid, (poz, _) in yaya_ongoruler.items()}
             )
 
+        if not yaya_ongoruler or not arac_kutulari_fn:
+            return uyarilar
+        Ns = {len(p) for p, _ in yaya_ongoruler.values()}
+        if len(Ns) == 1:
+            return self._degerlendir_vektorel(yaya_ongoruler, arac_kutulari_fn, ufuk_adimlari, Ns.pop())
+
+        # Arac kutusu ongorusu yayadan bagimsizdir: her (arac, ufuk) bir kez hesaplanir.
+        kutu_onbellek: Dict[Tuple[int, int], Tuple[Tuple[float, float, float, float], Tuple[float, float]]] = {}
         for yid, (gelecek_poz, belirsizlik) in yaya_ongoruler.items():
             N = len(gelecek_poz)
-            for aid, kutu_fn in arac_kutulari_fn.items():
+            # Ayak noktalari (15, 16 orta noktasi) tum ufuklar icin bir kez; yaya_ayak_noktasi ile ayni deger
+            _gp = np.asarray(gelecek_poz, dtype=np.float32)
+            ayaklar = (0.5 * (_gp[:, 15] + _gp[:, 16])).tolist()
+            for aid, kutu_fn_ham in arac_kutulari_fn.items():
+                def kutu_fn(dt: float, _aid=aid, _fn=kutu_fn_ham):
+                    anahtar = (_aid, int(round(dt * self.fps)))
+                    if anahtar not in kutu_onbellek:
+                        kutu_onbellek[anahtar] = _fn(dt)
+                    return kutu_onbellek[anahtar]
                 en_erken_ttc: Optional[float] = None
                 kesisim = (0.0, 0.0)
                 seritte = False
@@ -110,7 +126,7 @@ class GuvenlikMotoru:
                     if idx >= N:
                         continue
                     dt = (idx + 1) / self.fps
-                    ayak = yaya_ayak_noktasi(gelecek_poz[idx])
+                    ayak = (float(ayaklar[idx][0]), float(ayaklar[idx][1]))
                     kutu, (sx, sy) = kutu_fn(dt)
 
                     # Ufka gore conformal belirsizlik yaricapi
@@ -144,5 +160,73 @@ class GuvenlikMotoru:
                         )
                     )
 
+        uyarilar.sort(key=lambda u: u.ttc_s)
+        return uyarilar
+
+    def _degerlendir_vektorel(
+        self,
+        yaya_ongoruler: Dict[int, Tuple[np.ndarray, Dict[str, float]]],
+        arac_kutulari_fn: Dict[int, object],
+        ufuk_adimlari: Sequence[int],
+        N: int,
+    ) -> List[TTCUyari]:
+        """``degerlendir`` dongusunun (yaya x arac x ufuk) vektorel karsiligi; sonuc ve uyari sirasi ayni.
+
+        Ayni formuller ve float64 aritmetigi kullanilir; her (yaya, arac) icin ilk eslesen ufuk, dongunun
+        ``break`` ettigi ufuktur. Kalabalik ve cok aracli sahnede Python dongusu kartta ~3 ms/kare tutuyordu.
+        """
+        idxler = [int(i) for i in ufuk_adimlari if int(i) < N]
+        if not idxler:
+            return []
+        dts = [(i + 1) / self.fps for i in idxler]
+        yidler = list(yaya_ongoruler.keys())
+        aidler = list(arac_kutulari_fn.keys())
+        # Arac kutulari ve belirsizlikleri: (V, I)
+        kutular = np.empty((len(aidler), len(idxler), 4), dtype=np.float64)
+        sig = np.empty((len(aidler), len(idxler)), dtype=np.float64)
+        for v, aid in enumerate(aidler):
+            fn = arac_kutulari_fn[aid]
+            for j, dt in enumerate(dts):
+                kutu, (sx, sy) = fn(dt)
+                kutular[v, j] = kutu
+                sig[v, j] = math.hypot(sx, sy)
+        # Yaya ayak noktalari (P, I, 2): yaya_ayak_noktasi ile ayni float32 deger, float64'e genisletilir
+        G = np.stack([np.asarray(yaya_ongoruler[y][0], dtype=np.float32)[idxler] for y in yidler])
+        ayak = (0.5 * (G[:, :, 15] + G[:, :, 16])).astype(np.float64)                  # (P, I, 2)
+        # Ufka gore conformal belirsizlik yaricapi (P, I)
+        q_r = np.empty((len(yidler), len(idxler)), dtype=np.float64)
+        for p, y in enumerate(yidler):
+            bel = yaya_ongoruler[y][1]
+            for j, dt in enumerate(dts):
+                if dt <= 0.6:
+                    q_r[p, j] = float(bel.get("0.5", 12.0))
+                elif dt <= 1.2:
+                    q_r[p, j] = float(bel.get("1.0", 20.0))
+                else:
+                    q_r[p, j] = float(bel.get("2.0", 30.0))
+        esik = self.guvenlik_tampon_px + 0.5 * q_r[:, None, :] + 0.5 * sig[None, :, :]   # (P, V, I)
+        x, yv = ayak[:, None, :, 0], ayak[:, None, :, 1]
+        dx = np.maximum(np.maximum(kutular[None, :, :, 0] - x, 0.0), x - kutular[None, :, :, 2])
+        dy = np.maximum(np.maximum(kutular[None, :, :, 1] - yv, 0.0), yv - kutular[None, :, :, 3])
+        isabet = np.hypot(dx, dy) <= esik                                                 # (P, V, I)
+        if self.serit_poligonlari:
+            serit = np.array([[self._serit_icinde_mi((float(ayak[p, j, 0]), float(ayak[p, j, 1])))
+                               for j in range(len(idxler))] for p in range(len(yidler))], dtype=bool)
+            isabet &= serit[:, None, :]
+        uyarilar: List[TTCUyari] = []
+        var = isabet.any(axis=2)
+        ilk = isabet.argmax(axis=2)
+        for p, yid in enumerate(yidler):
+            for v, aid in enumerate(aidler):
+                if not var[p, v]:
+                    continue
+                j = int(ilk[p, v])
+                ttc = dts[j]
+                if ttc <= self.uyari_esigi_s:
+                    uyarilar.append(TTCUyari(
+                        yaya_id=yid, arac_id=aid, ttc_s=round(ttc, 2),
+                        seviye="TEHLIKE" if ttc <= self.kritik_esigi_s else "DIKKAT",
+                        kesisim_noktasi=(float(ayak[p, j, 0]), float(ayak[p, j, 1])), serit_icinde=True,
+                    ))
         uyarilar.sort(key=lambda u: u.ttc_s)
         return uyarilar

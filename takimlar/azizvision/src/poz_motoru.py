@@ -33,7 +33,8 @@ def letterbox_uint8(
     h, w = goruntu.shape[:2]
     olcek = min(hedef / max(h, 1), hedef / max(w, 1))
     nw, nh = int(round(w * olcek)), int(round(h * olcek))
-    yeniden = cv2.resize(goruntu, (nw, nh), interpolation=cv2.INTER_LINEAR)
+    # Kare zaten hedef boyuttaysa (ornegin 640 genislik canli hat) yeniden boyutlandirma gereksiz
+    yeniden = goruntu if (nw, nh) == (w, h) else cv2.resize(goruntu, (nw, nh), interpolation=cv2.INTER_LINEAR)
     tuval = np.full((hedef, hedef, 3), 114, dtype=np.uint8)
     pad_x = (hedef - nw) // 2
     pad_y = (hedef - nh) // 2
@@ -53,7 +54,12 @@ class PozMotoru:
         kp_guven_esigi: float = 0.30,
         nms_esigi: float = 0.45,
         cpu_only: bool = False,
+        c7x_cekirdek: Optional[int] = None,
     ) -> None:
+        # c7x_cekirdek: TIDL "core_number" (1 = ilk C7x, 2 = ikinci C7x; AM67A'da iki cekirdek).
+        # None -> TIDL varsayilani (ilk cekirdek). Kartta olculdu: iki ayri oturum 1 ve 2'de
+        # paralel ~2x verim verir; ayni cekirdekte paylasirlar.
+        self.c7x_cekirdek = c7x_cekirdek
         self.girdi_boyut = girdi_boyut
         self.skor_esigi = skor_esigi
         self.kp_guven_esigi = kp_guven_esigi
@@ -74,12 +80,22 @@ class PozMotoru:
         provider_options: List[dict] = []
         if not cpu_only and "TIDLExecutionProvider" in mevcut and tidl_dizin and tidl_dizin.is_dir():
             providers.append("TIDLExecutionProvider")
-            provider_options.append({"tidl_tools_path": "", "artifacts_folder": str(tidl_dizin)})
+            secenek = {"tidl_tools_path": "", "artifacts_folder": str(tidl_dizin)}
+            if self.c7x_cekirdek is not None:
+                secenek["core_number"] = str(int(self.c7x_cekirdek))
+            provider_options.append(secenek)
         providers.append("CPUExecutionProvider")
         provider_options.append({})
+        so = ort.SessionOptions()
+        if providers[0] == "TIDLExecutionProvider":
+            # Tum dugumler C7x'te (274/274); ORT'nin CPU is parcacigi havuzu bos kalir. Varsayilan dort
+            # donen (spin) is parcacigi her oturumda A53 cekirdeklerini calmasin.
+            so.intra_op_num_threads = 1
+            so.inter_op_num_threads = 1
+            so.add_session_config_entry("session.intra_op.allow_spinning", "0")
         try:
             self.sess = ort.InferenceSession(
-                str(onnx_yolu), providers=providers, provider_options=provider_options
+                str(onnx_yolu), sess_options=so, providers=providers, provider_options=provider_options
             )
         except Exception as hata:  # TIDL acilamadi (ornegin root degil): CPU'ya dus
             if providers[0] != "TIDLExecutionProvider":
@@ -113,10 +129,9 @@ class PozMotoru:
 
         kp_bas = ham.shape[1] - 51
         sonuclar: List[PozTespiti] = []
-        for satir in ham:
+        # Esik filtresi once vektorel (200 satirin cogu esik alti); sonuc eski donguyle ayni
+        for satir in ham[ham[:, 4] >= self.skor_esigi]:
             skor = float(satir[4])
-            if skor < self.skor_esigi:
-                continue
             x1 = float((satir[0] - px) / olcek)
             y1 = float((satir[1] - py) / olcek)
             x2 = float((satir[2] - px) / olcek)

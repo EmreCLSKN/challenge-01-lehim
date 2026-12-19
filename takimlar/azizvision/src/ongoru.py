@@ -128,10 +128,19 @@ class SingerKalman1D:
         """Filtre durumunu degistirmeden dt sn sonraki (konum, 1-sigma) dondurur."""
         if dt <= 0.0:
             return float(self.x[0]), math.sqrt(max(float(self.P[0, 0]), 0.0))
-        F = self._F(dt)
-        x_f = F @ self.x
-        P_f = F @ self.P @ F.T + self._Q(dt)
-        return float(x_f[0]), math.sqrt(max(float(P_f[0, 0]), 0.0))
+        # Yalniz konum ve varyansi gerektigi icin F'nin ilk satiri f = [1, dt, f02] ile kapali bicim:
+        #   x_f[0] = f . x,   P_f[0,0] = f P f^T + Q[0,0]   (F @ x ve F P F^T + Q ile birebir ayni)
+        # Canli TTC hatti bunu kare basina onlarca kez cagirir; 3x3 numpy matrisleri kurmak A53'te pahali.
+        a = self.alpha
+        e = math.exp(-a * dt)
+        f02 = (a * dt - 1.0 + e) / (a * a)
+        x0, x1, x2 = self.x.tolist()
+        (p00, p01, p02), (p10, p11, p12), (p20, p21, p22) = self.P.tolist()
+        konum = x0 + dt * x1 + f02 * x2
+        var = (p00 + dt * (p01 + p10) + f02 * (p02 + p20)
+               + dt * dt * p11 + dt * f02 * (p12 + p21) + f02 * f02 * p22
+               + 2.0 * a * (self.sigma_a ** 2) * (dt ** 5) / 20.0)
+        return float(konum), math.sqrt(max(var, 0.0))
 
     @property
     def konum(self) -> float:
@@ -149,11 +158,13 @@ def makul_gelecek(
     olcek: float,
     v_max: float = 4.0,
     oran: Tuple[float, float] = (0.8, 1.25),
+    bacak_ik: bool = True,
 ) -> np.ndarray:
     """Canli gorsellestirme emniyeti: ongorulen (N,17,2) gelecegi fiziksel sinirlara ceker.
 
     - Kok yer degistirmesi en fazla ``v_max`` govde boyu/sn (hizli yuruyus ~3).
     - Iskelet buyuklugu (kok etrafinda RMS yayilim) simdiki pozun ``oran`` araliginda.
+    - Bacak kalcaya katlanmaz (``_bacak_ik_toplu``; kemik boylari korunur).
     Degerlendirme (degerlendir.py) bu fonksiyonu KULLANMAZ; resmi metrik degismez.
     """
     gel = np.asarray(gel, dtype=np.float32)
@@ -170,7 +181,102 @@ def makul_gelecek(
         yay_g = np.sqrt((lokal ** 2).sum(-1).mean(-1))  # (N,)
         r = yay_g / yay_m
         lokal = lokal * (np.clip(r, oran[0], oran[1]) / np.maximum(r, 1e-6))[:, None, None]
-    return (lokal + (kok_m + d)[:, None, :]).astype(np.float32)
+    sonuc = (lokal + (kok_m + d)[:, None, :]).astype(np.float32)
+    return _bacak_ik_toplu(sonuc[None], np.asarray(mevcut, dtype=np.float32)[None])[0] if bacak_ik else sonuc
+
+
+BACAK_TABANI = 0.8  # kalca-ayak bilegi mesafesi mevcut durusun bu oranindan kisaya katlanmaz (canli gorsel emniyet)
+_IK_KALCA = np.array([11, 12])
+_IK_AYAK = np.array([15, 16])
+
+
+def _bacak_ik_toplu(out: np.ndarray, mevcut: np.ndarray, oran: float = BACAK_TABANI) -> np.ndarray:
+    """(B,N,17,2) gelecek, (B,17,2) mevcut: yuruyen yayada ongorulen bacak kalcaya katlanmasin.
+
+    Kalca-ayak bilegi mesafesi mevcut durusun ``oran``'indan kisaysa diz acilir (iki eklemli IK):
+    uyluk ve baldir boylari korunur (kemik uzunlugu hatasi artmaz), diz ayni tarafta kalir. Canli
+    kalabalik videoda hayaletin "havada asili" gorunmesinin bir kaynagi buydu. Gercek JAAD dizilerinde
+    (88 pencere, 10->20 Hz yeniden ornekleme) N-MPJPE@1.0s 0.5896 -> 0.5879; her karede tespitte 0.5552 -> 0.5536.
+    """
+    out = out.copy()
+    # Iki bacak birlikte (son eksen: sol, sag). Sol bacak IK'si yalniz 13/15'i degistirir, sag bacak 12/14/16'yi
+    # okur: bacaklar bagimsizdir, sonuc bacak bacak islemeyle bit bit ayni; numpy cagrisi yariya iner (kartta
+    # ana is parcacigindaki her kucuk cagri GIL beklemesiyle pahali).
+    L0 = np.linalg.norm(mevcut[:, _IK_AYAK] - mevcut[:, _IK_KALCA], axis=-1)       # (B, 2)
+    v_t = out[:, :, _IK_AYAK] - out[:, :, _IK_KALCA]
+    L_t = np.sqrt((v_t * v_t).sum(-1))                                              # (B, N, 2)
+    # Hizli on eleme: taban (oran*L0) altinda kalan oge yoksa bacak degismez. IK yalniz bu ogelerde
+    # hesaplanir (tum tabloda hesaplamak kartta ~4.8 ms/tam kare tutuyordu); sonuc ayni.
+    aday = (L_t < oran * L0[:, None, :]) & (L_t > 1e-6) & (L0[:, None, :] >= 1.0)
+    if not aday.any():
+        return out.astype(np.float32, copy=False)
+    bi, ni, li = np.nonzero(aday)
+    kalca, diz, ayak = li + 11, li + 13, li + 15
+    H, K, A = out[bi, ni, kalca], out[bi, ni, diz], out[bi, ni, ayak]              # (k, 2)
+    a = np.linalg.norm(K - H, axis=-1); b = np.linalg.norm(A - K, axis=-1)
+    v = A - H; L = L_t[bi, ni, li]
+    hedef = np.minimum(oran * L0[bi, li], (a + b) * 0.999)
+    duz = L < hedef
+    if not duz.any():
+        return out.astype(np.float32, copy=False)
+    bi, ni, diz, ayak = bi[duz], ni[duz], diz[duz], ayak[duz]
+    H, K, a, b, v, L, hedef = H[duz], K[duz], a[duz], b[duz], v[duz], L[duz], hedef[duz]
+    u = v / np.maximum(L, 1e-6)[:, None]
+    x = (a ** 2 - b ** 2 + hedef ** 2) / (2.0 * np.maximum(hedef, 1e-6))
+    h = np.sqrt(np.maximum(a ** 2 - x ** 2, 0.0))
+    dik = np.stack([-u[:, 1], u[:, 0]], -1)
+    isaret = np.sign(((K - H) * dik).sum(-1)); isaret[isaret == 0] = 1.0
+    out[bi, ni, diz] = H + u * x[:, None] + dik * (h * isaret)[:, None]
+    out[bi, ni, ayak] = H + u * hedef[:, None]
+    return out.astype(np.float32, copy=False)
+
+
+def makul_gelecek_toplu(
+    gel: np.ndarray,
+    mevcut: np.ndarray,
+    dt_kare: float,
+    olcek: np.ndarray,
+    v_max: float = 4.0,
+    oran: Tuple[float, float] = (0.8, 1.25),
+    bacak_ik: bool = True,
+    satirlar: Optional[Sequence[int]] = None,
+) -> np.ndarray:
+    """``makul_gelecek``'in B kisilik surumu: (B,N,17,2), (B,17,2), (B,) -> (B,N,17,2). Ayni islemler kisi
+    ekseninde vektorel yapilir (kalabalikta kisi basina cagri kartta ~1.4 ms tutuyordu).
+
+    ``satirlar`` verilirse yalniz o gelecek adimlari islenir, digerleri ham birakilir. Tum islemler adim
+    basina bagimsiz oldugundan islenen adimlarda sonuc tam hesapla ayni (canli hat yalniz TTC ve hayalet
+    adimlarini okur; 40 adimin 6'si)."""
+    if satirlar is not None:
+        s = np.asarray(sorted(set(int(x) for x in satirlar)), dtype=np.int64)
+        gel = np.asarray(gel, dtype=np.float32)
+        tam = gel.copy()
+        tam[:, s] = _makul_gelecek_toplu_cekirdek(gel[:, s], mevcut, dt_kare, olcek, v_max, oran, bacak_ik,
+                                                 t=((s + 1).astype(np.float32) * float(dt_kare)))
+        return tam
+    return _makul_gelecek_toplu_cekirdek(gel, mevcut, dt_kare, olcek, v_max, oran, bacak_ik)
+
+
+def _makul_gelecek_toplu_cekirdek(gel, mevcut, dt_kare, olcek, v_max, oran, bacak_ik, t=None) -> np.ndarray:
+    gel = np.asarray(gel, dtype=np.float32)
+    mevcut = np.asarray(mevcut, dtype=np.float32)
+    kok_m = 0.5 * (mevcut[:, 11] + mevcut[:, 12])                  # (B, 2)
+    kok_g = 0.5 * (gel[:, :, 11] + gel[:, :, 12])                  # (B, N, 2)
+    lokal = gel - kok_g[:, :, None, :]
+    d = kok_g - kok_m[:, None, :]
+    if t is None:
+        t = (np.arange(1, gel.shape[1] + 1, dtype=np.float32) * float(dt_kare))
+    # tekil surumdeki gibi: v_max * max(olcek, 1) float64'te hesaplanip float32'ye iner, t ile float32 carpilir
+    sinir = (float(v_max) * np.maximum(np.asarray(olcek, dtype=np.float64), 1.0)).astype(np.float32)[:, None] * t
+    norm = np.linalg.norm(d, axis=-1)
+    d = d * np.minimum(1.0, sinir / np.maximum(norm, 1e-6))[:, :, None]
+    yay_m = np.sqrt(((mevcut - kok_m[:, None, :]) ** 2).sum(-1).mean(-1))  # (B,)
+    yay_g = np.sqrt((lokal ** 2).sum(-1).mean(-1))                          # (B, N)
+    r = yay_g / np.where(yay_m > 1e-3, yay_m, 1.0)[:, None]
+    carpan = np.where((yay_m > 1e-3)[:, None], np.clip(r, oran[0], oran[1]) / np.maximum(r, 1e-6), 1.0)
+    lokal = lokal * carpan[:, :, None, None]
+    sonuc = (lokal + (kok_m[:, None, :] + d)[:, :, None, :]).astype(np.float32)
+    return _bacak_ik_toplu(sonuc, mevcut) if bacak_ik else sonuc
 
 
 @dataclass
@@ -200,15 +306,45 @@ class SingerKalman2D:
         kovaryanslari (P) ozdestir; P bir kez ilerletilir, durumlar (3, 2) matris olarak guncellenir.
         ``tahmin_et`` + ``guncelle`` cagrilarinin eksen basina ayri yapilmasiyla ayni sonuc."""
         fx, fy = self._fx, self._fy
-        F = fx._F(dt)
-        P = F @ fx.P @ F.T + fx._Q(dt)
-        X = F @ np.stack([fx.x, fy.x], axis=1)  # (3, 2)
+        # F @ X, F P F^T + Q ve Joseph guncellemesinin 3x3 skaler acilimi (numpy surumuyle ayni matematik;
+        # canli takipcide her iz icin her karede calisir, A53'te numpy cagri maliyeti baskindi).
+        a = fx.alpha
+        e = math.exp(-a * dt)
+        f01, f02, f12, f22 = dt, (a * dt - 1.0 + e) / (a * a), (1.0 - e) / a, e
+        # _Q(dt) ile ayni degerler (q * her eleman), numpy dizisi kurmadan
+        q = 2.0 * a * (fx.sigma_a ** 2)
+        dt2, dt3, dt4, dt5 = dt ** 2, dt ** 3, dt ** 4, dt ** 5
+        q00, q01, q02 = q * (dt5 / 20.0), q * (dt4 / 8.0), q * (dt3 / 6.0)
+        q10, q11, q12 = q * (dt4 / 8.0), q * (dt3 / 3.0), q * (dt2 / 2.0)
+        q20, q21, q22 = q * (dt3 / 6.0), q * (dt2 / 2.0), q * dt
+        (p00, p01, p02), (p10, p11, p12), (p20, p21, p22) = fx.P.tolist()
+        ax0, ax1, ax2 = fx.x.tolist()
+        ay0, ay1, ay2 = fy.x.tolist()
+        ax0, ax1, ax2 = ax0 + f01 * ax1 + f02 * ax2, ax1 + f12 * ax2, f22 * ax2
+        ay0, ay1, ay2 = ay0 + f01 * ay1 + f02 * ay2, ay1 + f12 * ay2, f22 * ay2
+        g00, g01, g02 = p00 + f01 * p10 + f02 * p20, p01 + f01 * p11 + f02 * p21, p02 + f01 * p12 + f02 * p22
+        g10, g11, g12 = p10 + f12 * p20, p11 + f12 * p21, p12 + f12 * p22
+        g20, g21, g22 = f22 * p20, f22 * p21, f22 * p22
+        p00, p01, p02 = g00 + f01 * g01 + f02 * g02 + q00, g01 + f12 * g02 + q01, f22 * g02 + q02
+        p10, p11, p12 = g10 + f01 * g11 + f02 * g12 + q10, g11 + f12 * g12 + q11, f22 * g12 + q12
+        p20, p21, p22 = g20 + f01 * g21 + f02 * g22 + q20, g21 + f12 * g22 + q21, f22 * g22 + q22
         r = fx.r
-        K = P[:, 0] / (P[0, 0] + r)
-        X = X + np.outer(K, np.array([x, y]) - X[0])
-        I_KH = _I3 - np.outer(K, _E0)
-        P = I_KH @ P @ I_KH.T + np.outer(K, K) * r
-        fx.x, fy.x = X[:, 0].copy(), X[:, 1].copy()
+        s = p00 + r
+        k0, k1, k2 = p00 / s, p10 / s, p20 / s
+        vx, vy = x - ax0, y - ay0
+        ax0, ax1, ax2 = ax0 + k0 * vx, ax1 + k1 * vx, ax2 + k2 * vx
+        ay0, ay1, ay2 = ay0 + k0 * vy, ay1 + k1 * vy, ay2 + k2 * vy
+        b0 = 1.0 - k0
+        h00, h01, h02 = b0 * p00, b0 * p01, b0 * p02
+        h10, h11, h12 = -k1 * p00 + p10, -k1 * p01 + p11, -k1 * p02 + p12
+        h20, h21, h22 = -k2 * p00 + p20, -k2 * p01 + p21, -k2 * p02 + p22
+        P = np.array([
+            [h00 * b0 + k0 * k0 * r, -k1 * h00 + h01 + k0 * k1 * r, -k2 * h00 + h02 + k0 * k2 * r],
+            [h10 * b0 + k1 * k0 * r, -k1 * h10 + h11 + k1 * k1 * r, -k2 * h10 + h12 + k1 * k2 * r],
+            [h20 * b0 + k2 * k0 * r, -k1 * h20 + h21 + k2 * k1 * r, -k2 * h20 + h22 + k2 * k2 * r],
+        ], dtype=np.float64)
+        fx.x = np.array([ax0, ax1, ax2], dtype=np.float64)
+        fy.x = np.array([ay0, ay1, ay2], dtype=np.float64)
         fx.P, fy.P = P, P.copy()
 
     @property
@@ -294,21 +430,45 @@ def singer_kok_ongor(
     tek (3, 2) durumda birlikte filtrelenir ve ufuk matrisleri onbellege alinir.
     """
     a = max(float(alpha), 1e-3)
-    z = np.asarray(olcumler, dtype=np.float64)
-    F = _singer_F(a, dt)
-    Q = _singer_Q(a, float(sigma_a), dt)
-    X = np.zeros((3, 2), dtype=np.float64)
-    X[0] = z[0]
-    P = np.diag([float(r), float(hiz_belirsizligi), float(sigma_a) ** 2])
-    I3 = np.eye(3)
-    e0 = np.array([1.0, 0.0, 0.0])
-    for i in range(1, z.shape[0]):
-        X = F @ X
-        P = F @ P @ F.T + Q
-        K = P[:, 0] / (P[0, 0] + r)
-        X = X + np.outer(K, z[i] - X[0])
-        I_KH = I3 - np.outer(K, e0)
-        P = I_KH @ P @ I_KH.T + np.outer(K, K) * r
+    r = float(r)
+    z = np.asarray(olcumler, dtype=np.float64).tolist()
+    # Asagidaki dongu F @ X, F P F^T + Q ve Joseph bicimli guncellemenin 3x3 skaler acilimidir
+    # (eski numpy surumuyle birebir ayni sonuc). Kucuk matrislerde numpy cagri maliyeti A53'te baskindir.
+    e = math.exp(-a * dt)
+    f01, f02, f12, f22 = dt, (a * dt - 1.0 + e) / (a * a), (1.0 - e) / a, e
+    (q00, q01, q02), (q10, q11, q12), (q20, q21, q22) = _singer_Q(a, float(sigma_a), dt).tolist()
+    ax0, ax1, ax2 = z[0][0], 0.0, 0.0  # x ekseni [konum, hiz, ivme]
+    ay0, ay1, ay2 = z[0][1], 0.0, 0.0  # y ekseni
+    p00, p01, p02 = r, 0.0, 0.0
+    p10, p11, p12 = 0.0, float(hiz_belirsizligi), 0.0
+    p20, p21, p22 = 0.0, 0.0, float(sigma_a) ** 2
+    for i in range(1, len(z)):
+        # X = F X  (F ust ucgen: [[1,f01,f02],[0,1,f12],[0,0,f22]])
+        ax0, ax1, ax2 = ax0 + f01 * ax1 + f02 * ax2, ax1 + f12 * ax2, f22 * ax2
+        ay0, ay1, ay2 = ay0 + f01 * ay1 + f02 * ay2, ay1 + f12 * ay2, f22 * ay2
+        # FP = F P
+        g00, g01, g02 = p00 + f01 * p10 + f02 * p20, p01 + f01 * p11 + f02 * p21, p02 + f01 * p12 + f02 * p22
+        g10, g11, g12 = p10 + f12 * p20, p11 + f12 * p21, p12 + f12 * p22
+        g20, g21, g22 = f22 * p20, f22 * p21, f22 * p22
+        # P = FP F^T + Q
+        p00, p01, p02 = g00 + f01 * g01 + f02 * g02 + q00, g01 + f12 * g02 + q01, f22 * g02 + q02
+        p10, p11, p12 = g10 + f01 * g11 + f02 * g12 + q10, g11 + f12 * g12 + q11, f22 * g12 + q12
+        p20, p21, p22 = g20 + f01 * g21 + f02 * g22 + q20, g21 + f12 * g22 + q21, f22 * g22 + q22
+        # K = P[:,0] / (P00 + r); X += K (z - X0)
+        s = p00 + r
+        k0, k1, k2 = p00 / s, p10 / s, p20 / s
+        vx, vy = z[i][0] - ax0, z[i][1] - ay0
+        ax0, ax1, ax2 = ax0 + k0 * vx, ax1 + k1 * vx, ax2 + k2 * vx
+        ay0, ay1, ay2 = ay0 + k0 * vy, ay1 + k1 * vy, ay2 + k2 * vy
+        # Joseph: P = A P A^T + K K^T r,  A = I - K e0^T = [[1-k0,0,0],[-k1,1,0],[-k2,0,1]]
+        b0 = 1.0 - k0
+        h00, h01, h02 = b0 * p00, b0 * p01, b0 * p02
+        h10, h11, h12 = -k1 * p00 + p10, -k1 * p01 + p11, -k1 * p02 + p12
+        h20, h21, h22 = -k2 * p00 + p20, -k2 * p01 + p21, -k2 * p02 + p22
+        p00, p01, p02 = h00 * b0 + k0 * k0 * r, -k1 * h00 + h01 + k0 * k1 * r, -k2 * h00 + h02 + k0 * k2 * r
+        p10, p11, p12 = h10 * b0 + k1 * k0 * r, -k1 * h10 + h11 + k1 * k1 * r, -k2 * h10 + h12 + k1 * k2 * r
+        p20, p21, p22 = h20 * b0 + k2 * k0 * r, -k1 * h20 + h21 + k2 * k1 * r, -k2 * h20 + h22 + k2 * k2 * r
+    X = np.array([[ax0, ay0], [ax1, ay1], [ax2, ay2]], dtype=np.float64)  # (3, 2)
     anahtar = (a, round(float(dt), 9), int(N))
     Fs = _SINGER_ILERI_ONBELLEK.get(anahtar)
     if Fs is None:
@@ -441,6 +601,14 @@ def singer_kok_ongor_toplu(
     B = z.shape[0]
     sig = np.asarray(sigma_a, dtype=np.float64).reshape(B)
     rr = np.asarray(r, dtype=np.float64).reshape(B)
+    if B <= 16:
+        # Kucuk B'de kisi basina skaler acilim (singer_kok_ongor) toplu numpy'dan cok daha hizli
+        # (A53'te 3x3 toplu matmul cagri maliyeti baskin). Matematik ayni; fark yalniz yuvarlama duzeyinde.
+        return np.stack([
+            singer_kok_ongor(z[b], dt, N, alpha=a, sigma_a=float(sig[b]), r=float(rr[b]),
+                             hiz_belirsizligi=hiz_belirsizligi)
+            for b in range(B)
+        ]).astype(np.float32)
     F = _singer_F(a, dt)
     Q = _singer_Q(a, 1.0, dt)[None] * (sig ** 2)[:, None, None]
     X = np.zeros((B, 3, 2), dtype=np.float64)
@@ -554,15 +722,16 @@ class KokAg:
 
     def duzelt(self, gecmis_kok: np.ndarray, kalman_gel: np.ndarray, olcek: np.ndarray) -> np.ndarray:
         """(B, T, 2) kok gecmisi, (B, N, 2) Kalman ongorusu, (B,) olcek -> (B, N, 2) duzeltilmis ongoru."""
-        olcek = np.asarray(olcek, dtype=np.float32).reshape(-1)
+        o3 = np.asarray(olcek, dtype=np.float32).reshape(-1)[:, None, None]
         son = gecmis_kok[:, -1:, :]
-        g = (gecmis_kok - son) / olcek[:, None, None]
-        k = (kalman_gel - son) / olcek[:, None, None]
-        h = (np.concatenate([g.reshape(len(g), -1), k.reshape(len(k), -1)], 1).astype(np.float32) - self.mu) / self.sd
+        # Once birlestirip sonra normalize etmek, ayri ayri normalize edip birlestirmekle ogeden ogeye ayni
+        # (ayni dtype yukseltmesi, ayni sira); kartta daha az kucuk numpy cagrisi.
+        x = np.concatenate([gecmis_kok, kalman_gel], 1)
+        h = (((x - son) / o3).reshape(len(x), -1).astype(np.float32, copy=False) - self.mu) / self.sd
         for i in range(2):
             h = np.maximum(h @ self.W[i] + self.b[i], 0.0)
         d = (h @ self.W[2] + self.b[2]).reshape(-1, self.N, 2)
-        return (kalman_gel + d * olcek[:, None, None]).astype(np.float32)
+        return (kalman_gel + d * o3).astype(np.float32, copy=False)
 
 
 class PozOngorucu:
@@ -579,7 +748,12 @@ class PozOngorucu:
         K: int = 24,
         fps: float = 20.0,
         kok_ag_yolu: Optional[str | Path] = None,
+        cpu_is_parcacigi: Optional[int] = None,
     ) -> None:
+        # cpu_is_parcacigi: CPU oturumunun intra-op is parcacigi sayisi (None = ONNX Runtime varsayilani).
+        # Canli hatta 1 verilir: model kucuk (~1.7 ms) ve varsayilan dort donen (spin) is parcacigi
+        # kartin dort A53 cekirdegini tespit/cizim islerinden calar.
+        self.cpu_is_parcacigi = cpu_is_parcacigi
         self.T = T
         self.N = N
         self.K = K
@@ -588,6 +762,7 @@ class PozOngorucu:
         self.C_gelecek = self.C[:, T:]               # (K, N)
         self.aktif_saglayici = "none"
         self.sess = None
+        self.sess_toplu = None  # CPU'da batch boyutu sembolik kopya (simlpe_2d_toplu.onnx); TIDL batch=1 sabit
         self.girdi_adi = "dct_girdi"
 
         self.kalibrasyon: Dict[str, object] = {
@@ -628,9 +803,15 @@ class PozOngorucu:
             )
         providers.append("CPUExecutionProvider")
         provider_options.append({})
+        so = ort.SessionOptions()
+        if self.cpu_is_parcacigi is not None:
+            so.intra_op_num_threads = max(1, int(self.cpu_is_parcacigi))
+            so.inter_op_num_threads = 1
+            so.add_session_config_entry("session.intra_op.allow_spinning", "0")
         try:
             self.sess = ort.InferenceSession(
                 str(onnx_yolu),
+                sess_options=so,
                 providers=providers,
                 provider_options=provider_options,
             )
@@ -638,21 +819,59 @@ class PozOngorucu:
             if providers[0] != "TIDLExecutionProvider":
                 raise
             log.warning("TIDL oturumu acilamadi (%s); CPU'ya dusuluyor", str(hata)[:120])
-            self.sess = ort.InferenceSession(str(onnx_yolu), providers=["CPUExecutionProvider"])
+            self.sess = ort.InferenceSession(str(onnx_yolu), sess_options=so, providers=["CPUExecutionProvider"])
         self.aktif_saglayici = self.sess.get_providers()[0]
         self.girdi_adi = self.sess.get_inputs()[0].name
         log.info("PozOngorucu aktif saglayici: %s (%s)", self.aktif_saglayici, onnx_yolu.name)
+        if self.aktif_saglayici == "CPUExecutionProvider":
+            self._toplu_oturum_ac(onnx_yolu.with_name(onnx_yolu.stem + "_toplu.onnx"), so)
+
+    def _toplu_oturum_ac(self, yol: Path, so) -> None:
+        """CPU'da kisileri tek ``run``'da isleyen oturum. Yalniz toplu sonuc tekli calistirmayla bit bit ayniysa
+        kullanilir (acilista sinanir): ongoru sonucu degismez, kisi basina ``run`` (GIL birakip geri alma) azalir."""
+        if not yol.is_file():
+            return
+        import onnxruntime as ort
+
+        try:
+            s = ort.InferenceSession(str(yol), sess_options=so, providers=["CPUExecutionProvider"])
+            X = np.random.default_rng(0).normal(0.0, 1.0, (3, 34, 1, self.K)).astype(np.float32)
+            Y = s.run(None, {s.get_inputs()[0].name: X})[0]
+            ayni = all(np.array_equal(self.sess.run(None, {self.girdi_adi: X[i:i + 1]})[0], Y[i:i + 1]) for i in range(3))
+        except Exception as hata:  # noqa: BLE001
+            log.warning("Toplu DCT-MLP oturumu acilamadi (%s); kisi basina calistirilacak", str(hata)[:120])
+            return
+        if not ayni:
+            log.warning("Toplu DCT-MLP sonucu tekli calistirmayla ayni degil; kisi basina calistirilacak")
+            return
+        self.sess_toplu = s
+        log.info("Toplu DCT-MLP oturumu etkin (%s; tekli calistirmayla bit bit ayni)", yol.name)
+
+    def _ml_dct_girdi(self, p_gecmis: np.ndarray) -> np.ndarray:
+        """(T, 17, 2) normalize gecmis -> (1, 34, 1, K) DCT girdisi (son kareyle doldurulmus)."""
+        son = np.repeat(p_gecmis[-1:], self.N, axis=0)
+        girdi_pad = np.concatenate([p_gecmis, son], axis=0).reshape(self.T + self.N, 34)
+        return (self.C @ girdi_pad).T[None, :, None, :].astype(np.float32)  # (1, 34, 1, K)
+
+    def _ml_dct_cikti(self, x_dct: np.ndarray, y_hat: np.ndarray) -> np.ndarray:
+        pred_dct = (x_dct + y_hat)[0, :, 0, :]  # (34, K)
+        return (pred_dct @ self.C_gelecek).T.reshape(self.N, 17, 2).astype(np.float32)
 
     def _ml_lokal_ongor(self, p_gecmis: np.ndarray) -> np.ndarray:
         """(T, 17, 2) normalize gecmis pozdan (N, 17, 2) gelecek lokal poz uretir."""
-        son = np.repeat(p_gecmis[-1:], self.N, axis=0)
         if self.sess is None:
-            return son
-        girdi_pad = np.concatenate([p_gecmis, son], axis=0).reshape(self.T + self.N, 34)
-        x_dct = (self.C @ girdi_pad).T[None, :, None, :].astype(np.float32)  # (1, 34, 1, K)
+            return np.repeat(p_gecmis[-1:], self.N, axis=0)
+        x_dct = self._ml_dct_girdi(p_gecmis)
         y_hat = self.sess.run(None, {self.girdi_adi: x_dct})[0]
-        pred_dct = (x_dct + y_hat)[0, :, 0, :]  # (34, K)
-        return (pred_dct @ self.C_gelecek).T.reshape(self.N, 17, 2).astype(np.float32)
+        return self._ml_dct_cikti(x_dct, y_hat)
+
+    def _ml_lokal_ongor_toplu(self, p_listesi: Sequence[np.ndarray]) -> List[np.ndarray]:
+        """``_ml_lokal_ongor``'un cok kisilik surumu; sonuc kisi kisi ayni. Toplu oturum varsa tek ``run``."""
+        if self.sess_toplu is None or len(p_listesi) < 2:
+            return [self._ml_lokal_ongor(p) for p in p_listesi]
+        X = np.concatenate([self._ml_dct_girdi(p) for p in p_listesi], axis=0)  # (B, 34, 1, K)
+        Y = self.sess_toplu.run(None, {self.girdi_adi: X})[0]
+        return [self._ml_dct_cikti(X[b:b + 1], Y[b:b + 1]) for b in range(len(p_listesi))]
 
     def ongor(
         self,
@@ -743,7 +962,10 @@ class PozOngorucu:
             sonuc = self.ongor(gecmisler[0], mod="hibrit", fps=fps)
             self.son_lokal_ml = [self._son_tekil_lokal]
             return [sonuc]
-        k = np.stack([np.asarray(g, dtype=np.float32) for g in gecmisler])
+        if isinstance(gecmisler, np.ndarray) and gecmisler.ndim == 4:
+            k = np.ascontiguousarray(gecmisler, dtype=np.float32)  # or. takipci.gecmis_yeniden_toplu ciktisi
+        else:
+            k = np.stack([np.asarray(g, dtype=np.float32) for g in gecmisler])
         if k.shape[1:] != (self.T, 17, 2):
             raise ValueError(f"Beklenen sekil (B, {self.T}, 17, 2), gelen: {k.shape}")
         dt_kare = 1.0 / float(fps or self.fps)
@@ -770,10 +992,10 @@ class PozOngorucu:
         if self._kok_ag_uygun(dt_kare):
             kok_gel = self.kok_ag.duzelt(kok, kok_gel.astype(np.float32), olcek)
 
-        lokal_ml = np.stack([
-            ml_onbellek[b] if (ml_onbellek is not None and ml_onbellek[b] is not None) else self._ml_lokal_ongor(p)
-            for b, p in enumerate(p_norm)
-        ])  # (B, N, 17, 2)
+        gerek = [b for b in range(len(p_norm)) if not (ml_onbellek is not None and ml_onbellek[b] is not None)]
+        hesaplanan = dict(zip(gerek, self._ml_lokal_ongor_toplu([p_norm[b] for b in gerek])))
+        lokal_ml = np.stack([hesaplanan[b] if b in hesaplanan else ml_onbellek[b]
+                             for b in range(len(p_norm))])  # (B, N, 17, 2)
         self.son_lokal_ml = list(lokal_ml)
         lokal_proj = kemik_uzunlugu_projeksiyonu_toplu(lokal_ml, p_norm, max_eklem_hiz=0.65)
         gelecek = kok_gel[:, :, None, :] + lokal_proj * olcek[:, None, None, None].astype(np.float32)

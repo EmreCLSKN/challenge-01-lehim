@@ -72,14 +72,16 @@ def test_ml_onbellek_ayni_sonuc_ve_model_atlanir():
     lokal = list(ong.son_lokal_ml)
     assert len(lokal) == len(gecmisler)
 
+    # Model girdisi (DCT) kisi basina bir kez kurulur: hem tekli hem toplu (tek run) yolda modelin kac kisi
+    # icin calistigini sayar.
     cagri = {"n": 0}
-    asil = ong._ml_lokal_ongor
+    asil = ong._ml_dct_girdi
 
     def sayac(p):
         cagri["n"] += 1
         return asil(p)
 
-    ong._ml_lokal_ongor = sayac
+    ong._ml_dct_girdi = sayac
     onbellek = [lokal[0], None, lokal[2], None, lokal[4], None]
     ikinci = ong.ongor_toplu(gecmisler, ml_onbellek=onbellek)
     assert cagri["n"] == 3
