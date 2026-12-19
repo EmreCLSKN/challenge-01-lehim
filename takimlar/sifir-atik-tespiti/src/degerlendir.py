@@ -113,7 +113,8 @@ def main():
     m = map50(tahminler, gts)
     gec = float(np.mean(sureler))
     sonuc = {"metrik_adi": "mAP@0.5", "metrik_degeri": round(m, 4),
-             "fps": round(1000.0 / gec, 2), "gecikme_ms": round(gec, 2)}
+             "fps": round(1000.0 / gec, 2), "gecikme_ort_ms": round(gec, 2),
+             "gecikme_p95_ms": round(float(np.percentile(sureler, 95)), 2), "ornek_sayisi": len(sureler)}
     with open(a.cikti, "w") as f:
         json.dump(sonuc, f, indent=2)
     print(json.dumps(sonuc, indent=2), "| provider:", sess.get_providers())
