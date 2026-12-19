@@ -27,7 +27,8 @@ değişirse web sayfasındaki "Boş kutuyu referans al" düğmesine basın.
 O1'de TIDL ile (root ve Edge AI ortamı gerekir; video çekiminde CPU'ya düşmesin diye --tidl-zorunlu):
   sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py --kamera /dev/video2 --tidl-zorunlu'
 
-Web uç noktaları: /  (sayfa), /akis.mjpg (MJPEG görüntü), /durum (JSON), POST /referans.
+Web uç noktaları: /  (sayfa), /akis.mjpg (MJPEG görüntü), /kare.jpg (son kare; /?tunel bunu kullanır),
+/durum (JSON), POST /referans.
 """
 from __future__ import annotations
 
@@ -53,6 +54,7 @@ from canli_mantik import (CanliKarar, KareHizi, KareKapisi, OkumaDenetimi, Oynat
 SINIR = b"kare"
 DUZ_METIN = "text/plain; charset=utf-8"
 BULUNAMADI = "bulunamadı".encode("utf-8")
+KARE_YOK = "henüz kare yok".encode("utf-8")
 KUTU_RENGI = (0, 200, 255)  # BGR: turuncu-sarı
 
 
@@ -103,6 +105,10 @@ class Yayin:
             self._jpeg, self._durum = jpeg, dict(durum)
             self._sira += 1
             self._kosul.notify_all()
+
+    def son_kare(self) -> bytes | None:
+        with self._kosul:
+            return self._jpeg
 
     def durum(self) -> dict:
         """Son durum; `sira` her yeni karede artar (sayfa donmuş akışı buradan anlar)."""
@@ -212,7 +218,7 @@ SAYFA = """<!DOCTYPE html>
 <button id="sunumDugme" title="Tam ekran: görüntü, karar ve enerji ölçeği">Sunum modu <kbd>F</kbd></button></header>
 <main class="kap">
 <section class="sol">
- <img id="akis" src="/akis.mjpg" alt="Kamera görüntüsü">
+ <img id="akis" alt="Kamera görüntüsü">
  <div class="ayrinti">
   <div class="gecmisBaslik"><span>Son kararlar (<span id="gecmisSayi">0</span>)</span>
    <button id="kopyalaDugme" class="kucukDugme">Kopyala</button><button id="gecmisSilDugme" class="kucukDugme">Temizle</button></div>
@@ -250,6 +256,8 @@ SAYFA = """<!DOCTYPE html>
 // Saf hesaplar (DOM'a dokunmaz; tests/test_canli_web.py node ile çalıştırır).
 // Enerji ölçeği: eşiğin 2 birim solu ile 1 birim sağı; sol = düşük enerji = daha emin.
 const OLCEK_SOL=2,OLCEK_SAG=1;
+// Tünel modunda iki kare isteği arası en az 40 ms (en çok 25 FPS); yavaş bağlantıda beklenmez.
+function kareBekleme(gecenMs){return Math.max(0,40-gecenMs);}
 function enerjiKonum(e,esik){
  if(e==null||!Number.isFinite(e))return null;
  const alt=esik==null?-4:esik-OLCEK_SOL,ust=esik==null?0:esik+OLCEK_SAG;
@@ -312,9 +320,31 @@ function bildir(metin,tur){
  const e=$('bildirim');e.textContent=metin;e.className=tur;clearTimeout(bildirimZamani);
  bildirimZamani=setTimeout(()=>{e.textContent="";e.className="";},3000);
 }
-// Sunucu yeniden başlar ya da ağ kısa süre koparsa görüntü akışı kendini yeniden açar.
-function akisiAc(){img.src="/akis.mjpg?t="+Date.now();}
-img.onerror=()=>setTimeout(akisiAc,1000);
+// Görüntü akışı. Sunucu yeniden başlar ya da ağ kısa süre koparsa kendini yeniden açar.
+// /?tunel: SSH tüneli gibi yavaş bağlantıda MJPEG kareleri yolda birikir, görüntü saniyelerce geride
+// kalır. Bu modda kare gelmeden yenisi istenmez: FPS düşer, görüntü güncel kalır.
+const TUNEL=new URLSearchParams(location.search).has('tunel');
+let akisZamani=0,kareIptal=null,kareAdresi="";
+function akisiErtele(ms){clearTimeout(akisZamani);akisZamani=setTimeout(akisiAc,ms);}
+function akisiAc(){
+ clearTimeout(akisZamani);
+ if(TUNEL)kareAl();else img.src="/akis.mjpg?t="+Date.now();
+}
+async function kareAl(){
+ if(kareIptal)kareIptal.abort();  // bağlantı dönünce takılı kalan eski istek bırakılır
+ const ac=kareIptal=new AbortController(),bas=Date.now();let bekle=1000;
+ try{
+  const r=await fetch("/kare.jpg?t="+bas,{signal:ac.signal,cache:'no-store'});
+  if(r.ok){
+   // Önce arka planda çözülür: doğrudan img.src verilirse yavaş hatta görüntü titrer.
+   const adres=URL.createObjectURL(await r.blob()),on=new Image();on.src=adres;await on.decode();
+   img.src=adres;URL.revokeObjectURL(kareAdresi);kareAdresi=adres;bekle=kareBekleme(Date.now()-bas);
+  }
+ }catch{/* kare gelmedi: 1 sn sonra yeniden istenir */}
+ if(!ac.signal.aborted)akisiErtele(bekle);
+}
+img.onerror=()=>akisiErtele(1000);
+akisiAc();
 function ilerleme(d){
  if(d.karar)return adimlar(3,"");
  if(d.durum==="hareketli")return adimlar(1,Math.min(d.sabit_sayac||0,d.sabit_gerekli)+"/"+d.sabit_gerekli);
@@ -463,6 +493,12 @@ def sunucu_olustur(host: str, port: int, yayin: Yayin, referans_iste: Callable[[
                 self._gonder(200, "application/json; charset=utf-8", govde)
             elif yol == "/akis.mjpg":
                 self._akis()
+            elif yol == "/kare.jpg":
+                jpeg = yayin.son_kare()
+                if jpeg is None:
+                    self._gonder(503, DUZ_METIN, KARE_YOK)
+                else:
+                    self._gonder(200, "image/jpeg", jpeg)
             else:
                 self._gonder(404, DUZ_METIN, BULUNAMADI)
 

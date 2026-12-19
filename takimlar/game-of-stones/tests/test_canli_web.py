@@ -12,6 +12,7 @@ import subprocess
 import sys
 import threading
 import unittest
+import urllib.error
 import urllib.request
 from pathlib import Path
 from unittest import mock
@@ -352,6 +353,50 @@ referansAl().then(()=>process.stdout.write(JSON.stringify(kayit)));"""
             parca = yanit.read(len(beklenen))
         self.assertEqual(parca, beklenen)
 
+    def test_tek_kare_istegi_son_kareyi_verir(self):
+        self.yayin.guncelle(JPEG, {})
+        self.yayin.guncelle(JPEG + b"yeni", {})
+        with urllib.request.urlopen(self.adres + "/kare.jpg?t=1", timeout=5) as r:
+            self.assertEqual(r.headers["Content-Type"], "image/jpeg")
+            self.assertEqual(r.headers["Cache-Control"], "no-store")
+            self.assertEqual(r.read(), JPEG + b"yeni")
+
+    def test_kare_yokken_tek_kare_istegi_503(self):
+        with self.assertRaises(urllib.error.HTTPError) as hata:
+            urllib.request.urlopen(self.adres + "/kare.jpg", timeout=5)
+        self.addCleanup(hata.exception.close)
+        self.assertEqual(hata.exception.code, 503)
+
+    @unittest.skipUnless(shutil.which("node"), "node yok")
+    def test_tunel_modu_yalniz_istenince_acilir(self):
+        """Varsayılan sayfa MJPEG akışında kalır; /?tunel'de kare gelmeden yenisi istenmez."""
+        yardimci = canli.SAYFA.split('<script id="yardimcilar">', 1)[1].split("</script>", 1)[0]
+        akis = canli.SAYFA.split("// Görüntü akışı.", 1)[1].split("\nfunction ilerleme", 1)[0]
+        betik = yardimci + """
+const location={search:process.argv[1]},istekler=[],ekran=[];let bekleyen=0,enCok=0,cozuldu=false,no=0;
+const uyku=ms=>new Promise(r=>setTimeout(r,ms));
+const img={set src(u){ekran.push(u.startsWith("blob:")?cozuldu:u.split("?")[0]);cozuldu=false;}};
+class Image{async decode(){await uyku(2);cozuldu=true;}}
+URL.createObjectURL=()=>"blob:"+(++no);URL.revokeObjectURL=()=>{};
+async function fetch(u){
+ istekler.push(u.split("?")[0]);enCok=Math.max(enCok,++bekleyen);
+ if(istekler.length>3)await uyku(5000);
+ await uyku(5);bekleyen--;return {ok:true,blob:async()=>({})};
+}
+// Görüntü akışı.""" + akis + """
+setTimeout(()=>{process.stdout.write(JSON.stringify([ekran,istekler,enCok]));process.exit();},600);"""
+
+        def dene(arama):
+            cikti = subprocess.run(["node", "-e", betik, arama], capture_output=True, text=True,
+                                   timeout=20, check=True)
+            return json.loads(cikti.stdout)
+
+        # Etikette adres olursa tünel modunda da MJPEG açılıp yavaş hattı doldurur.
+        self.assertNotRegex(canli.SAYFA, r'<img[^>]*\ssrc=')
+        self.assertEqual(dene(""), [["/akis.mjpg"], [], 0])
+        # Ekrandaki kare ancak yenisi çözülünce değişir (True); yoksa yavaş hatta görüntü titrer.
+        self.assertEqual(dene("?tunel"), [[True] * 3, ["/kare.jpg"] * 4, 1])
+
     def test_bilinmeyen_yol_404(self):
         with self.assertRaises(urllib.error.HTTPError) as hata:
             urllib.request.urlopen(self.adres + "/yok", timeout=5)
@@ -368,6 +413,10 @@ class SayfaYardimcilariTesti(unittest.TestCase):
         betik = yardimci + "\nprocess.stdout.write(JSON.stringify(" + ifade + "));"
         cikti = subprocess.run(["node", "-e", betik], capture_output=True, text=True, timeout=20, check=True)
         return json.loads(cikti.stdout)
+
+    def test_tunelde_kareler_arasi_bekleme(self):
+        """Hızlı bağlantıda istekler sınırlanır, yavaşta hemen yenisi istenir."""
+        self.assertEqual(self.calistir("[kareBekleme(0),kareBekleme(10),kareBekleme(400)]"), [40, 30, 0])
 
     def test_esik_olcegin_ucte_ikisinde(self):
         self.assertAlmostEqual(self.calistir("enerjiKonum(-1.0159,-1.0159)"), 200 / 3, places=3)
