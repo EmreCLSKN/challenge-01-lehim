@@ -5,3 +5,25 @@
    `cd edgeai-tensorlab/edgeai-modelmaker && ./setup_gpu.sh`
 3. `modelmaker_config.yaml` dosyasını kopyala, `./run_modelmaker.sh AM67A /content/modelmaker_config.yaml` ile çalıştır.
 4. Çıktı (`data/projects/sifir_atik/run/<tarih>/yolox_s_lite/`): `training/` (ONNX), `compilation/` (artifacts). Bunlar karta kopyalanır.
+
+## Kurulum düzeltmesi + kontrol + eğitimi arka planda başlat (tek hücre)
+`setup_gpu.sh`'ın son adımı (`pip install -r requirements_freeze.txt`) openxlab (setuptools~=60) ile setuptools==73 çakışmasından düşer; bu adım yalnızca sürüm sabitlemedir, çakışan satırlar çıkarılarak tekrarlanır.
+```
+%%bash
+source /content/mm310/bin/activate
+cd /content/edgeai-tensorlab/edgeai-modelmaker
+grep -v -i -E "^(openxlab|opendatalab|setuptools|pip)==" requirements_freeze.txt > /content/freeze_duzgun.txt
+pip install --no-input -r /content/freeze_duzgun.txt 2>&1 | tail -3
+echo "=== kontrol ==="
+python - <<'PY'
+import torch, onnxruntime
+print("torch", torch.__version__, "cuda:", torch.cuda.is_available())
+print("ort", onnxruntime.get_available_providers())
+import mmdet, edgeai_benchmark
+print("mmdet", mmdet.__version__, "| edgeai_benchmark tamam")
+PY
+ls ../edgeai-benchmark/tools/tidl_tools_package 2>&1 | head
+cp /content/challenge-01/takimlar/sifir-atik-tespiti/training/modelmaker_config.yaml /content/
+setsid nohup ./run_modelmaker.sh AM67A /content/modelmaker_config.yaml > /content/mm.log 2>&1 &
+sleep 90; tail -25 /content/mm.log
+```
