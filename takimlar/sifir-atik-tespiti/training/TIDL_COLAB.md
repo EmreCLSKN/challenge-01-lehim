@@ -22,12 +22,23 @@ mkdir -p /content/kalib && ls /content/veri/images/val/*.jpg | head -50 | xargs 
 cp /content/challenge-01/takimlar/sifir-atik-tespiti/training/runs/detect/runs/sifir_atik/weights/best.onnx /content/sifir_atik_320.onnx
 ```
 
-Hücre 3: derleme
+Hücre 3: derleme (tek hücre; hata verirse çıktısını gönderin)
 ```
 %%bash
+set +e
+cat /etc/os-release | grep PRETTY
+apt-get -qq install -y libyaml-cpp-dev libglib2.0-dev > /dev/null 2>&1
+R=https://software-dl.ti.com/jacinto7/esd/tidl-tools/11_00_08_00/OSRT_TOOLS/X86_64_LINUX/UBUNTU_22_04
+mkdir -p /content/tidl/osrt_deps/opencv_4.2.0_x86_u22 && cd /content/tidl/osrt_deps
+[ -d opencv_4.2.0_x86_u22/opencv ] || (wget -q $R/opencv_4.2.0_x86_u22.tar.gz && tar xf opencv_4.2.0_x86_u22.tar.gz -C opencv_4.2.0_x86_u22 --strip-components 1)
 export TIDL_TOOLS_PATH=/content/tidl/tidl_tools
-export LD_LIBRARY_PATH=$TIDL_TOOLS_PATH:$LD_LIBRARY_PATH
-cd /content/challenge-01/takimlar/sifir-atik-tespiti/training
+export LD_LIBRARY_PATH=$TIDL_TOOLS_PATH:/content/tidl/osrt_deps:/content/tidl/osrt_deps/opencv_4.2.0_x86_u22/opencv:$LD_LIBRARY_PATH
+echo "--- eksik kütüphaneler (boşsa iyi) ---"
+ldd $TIDL_TOOLS_PATH/libtidl_onnxrt_EP.so | grep "not found"
+echo "--- derleme ---"
+cd /content/challenge-01 && git pull -q origin claude/project-thread-rv7098
+cd takimlar/sifir-atik-tespiti/training
+rm -rf /content/artifacts
 /content/tidl310/bin/python tidl_derle.py --model /content/sifir_atik_320.onnx --kalibrasyon-klasor /content/kalib --artifacts /content/artifacts 2>&1 | tail -60
 ```
 

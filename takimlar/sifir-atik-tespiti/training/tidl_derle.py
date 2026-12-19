@@ -14,6 +14,8 @@ provider_options anahtarlarının tamamı SDK 11.0 belgelerinde tek tek doğrula
 import argparse
 import glob
 import os
+import shutil
+import subprocess
 import sys
 import time
 
@@ -62,8 +64,27 @@ def kalibrasyon_listesi(klasor, adet_min=MIN_KALIBRASYON, adet_max=MAX_KALIBRASY
     return dosyalar
 
 
+def kutuphaneleri_denetle(tidl_tools):
+    """libtidl_onnxrt_EP.so'nun bağımlılıklarından eksik olanları yazdırır (EP açılmazsa ilk bakılacak yer)."""
+    yol = os.path.join(tidl_tools, "libtidl_onnxrt_EP.so")
+    if not os.path.isfile(yol):
+        sys.exit(f"{yol} yok; tidl_tools doğru açılmamış.")
+    try:
+        cikti = subprocess.run(["ldd", yol], capture_output=True, text=True).stdout
+    except OSError:
+        return
+    eksik = [s.strip() for s in cikti.splitlines() if "not found" in s]
+    if eksik:
+        print("[derle] EKSİK KÜTÜPHANELER (LD_LIBRARY_PATH ya da apt paketi gerekli):")
+        print("\n".join("   " + e for e in eksik))
+        sys.exit("Eksik kütüphaneler yüzünden TIDL açılamaz.")
+
+
 def derle(args):
     kalibrasyon = kalibrasyon_listesi(args.kalibrasyon_klasor)
+    # TIDL boş olmayan klasörü reddeder ("artifacts_folder is not empty"); önce temizle.
+    if os.path.isdir(args.artifacts):
+        shutil.rmtree(args.artifacts)
     os.makedirs(args.artifacts, exist_ok=True)
     artifacts = os.path.abspath(args.artifacts)
     if not artifacts.endswith(os.sep):
@@ -96,6 +117,11 @@ def derle(args):
         provider_options["advanced_options:output_feature_16bit_names_list"] = adlar
         print(f"[derle] 16 bit çıktılar: {adlar}")
 
+    kutuphaneleri_denetle(tidl_tools)
+    if "TIDLCompilationProvider" not in ort.get_available_providers():
+        sys.exit("TIDLCompilationProvider yok: onnxruntime_tidl tekerleği kurulu değil "
+                 f"(görünen provider'lar: {ort.get_available_providers()}).")
+
     so = ort.SessionOptions()
     print(f"[derle] Model: {args.model}")
     print(f"[derle] Kalibrasyon görüntüsü: {len(kalibrasyon)}")
@@ -109,6 +135,11 @@ def derle(args):
         providers=[provider, "CPUExecutionProvider"],
         provider_options=[provider_options, {}],
     )
+    # EP açılamazsa onnxruntime sessizce CPU'ya düşer; bu durumda derleme olmaz, hata ver.
+    if sess.get_providers()[0] != "TIDLCompilationProvider":
+        sys.exit(f"HATA: TIDLCompilationProvider başlatılamadı (provider'lar: {sess.get_providers()}). "
+                 "Yukarıdaki 'EP Error' ve eksik kütüphane çıktısına bakın; LD_LIBRARY_PATH'in "
+                 "tidl_tools klasörünü içerdiğinden emin olun.")
     girdi_adi = sess.get_inputs()[0].name
 
     # Kalibrasyon: her görüntü ile bir çıkarım çalıştırılır.
@@ -118,6 +149,12 @@ def derle(args):
         if i % 10 == 0 or i == len(kalibrasyon):
             print(f"[derle] kalibrasyon {i}/{len(kalibrasyon)}")
 
+    del sess  # derleme çıktıları oturum kapanırken de yazılabilir
+    cikti = [f for f in os.listdir(artifacts) if f.endswith(".bin")]
+    if not cikti:
+        sys.exit(f"HATA: {artifacts} içinde derlenmiş .bin dosyası yok; derleme başarısız. "
+                 f"İçerik: {sorted(os.listdir(artifacts))}")
+    print(f"[derle] Derlenmiş dosyalar: {sorted(cikti)}")
     print(f"[derle] Bitti: {time.time() - t0:.1f} sn")
     print(f"[derle] Artifacts klasörü: {artifacts}")
     print("[derle] Derleme raporu ve alt graf bilgisi artifacts içinde aranmalı (README'ye yazılacak).")
