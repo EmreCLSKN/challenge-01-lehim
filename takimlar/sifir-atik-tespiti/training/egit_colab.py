@@ -60,7 +60,7 @@ def egit(args):
     relu_modunu_etkinlestir()  # ReLU istenirse yukarıdaki fonksiyon içindeki satırı açın
 
     model = YOLO(args.agirlik)  # yolov8n.pt (COCO ön eğitimli)
-    model.train(
+    sonuc = model.train(
         data=args.data,
         imgsz=IMGSZ,
         epochs=args.epochs,
@@ -73,7 +73,10 @@ def egit(args):
         seed=42,
     )
 
-    en_iyi = os.path.join("runs", "sifir_atik", "weights", "best.pt")
+    # Ultralytics, project yolunu görev klasörünün (runs/detect/) altına koyabilir; gerçek yolu eğiticiden al.
+    kayit = getattr(sonuc, "save_dir", None) or getattr(model.trainer, "save_dir", None)
+    en_iyi = os.path.join(str(kayit), "weights", "best.pt")
+    print(f"En iyi ağırlık: {en_iyi}")
     model = YOLO(en_iyi)
     metrikler = model.val(data=args.data, imgsz=IMGSZ, split="val")
     print(f"mAP@0.5 (val): {metrikler.box.map50:.4f}")
