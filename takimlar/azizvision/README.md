@@ -11,7 +11,7 @@ AzizVision, bulut gecikmesi ve gizlilik riski olmadan tamamen **T3 Gemstone O1**
 ## Donanım düzeneği
 
 - **Hedef kart:** T3 Gemstone O1 (TI AM67A / J722S — 4× Cortex-A53, 2× C7x DSP + MMA, 4 TOPS INT8).
-- **Kamera:** Sabit sokak/yaya geçidi konumuna yerleştirilmiş USB UVC veya MIPI CSI RGB kamera (20 FPS, 640×360 / 640×480 yerel okuma).
+- **Kamera:** Sabit sokak/yaya geçidi konumuna yerleştirilmiş USB UVC veya MIPI CSI RGB kamera. USB kameradan doğrudan 640×480 istenir; hat kamera hızında çalışır, öngörü geçmişi 20 Hz'e yeniden örneklenir.
 - **İşletim sistemi ve SDK:** T3 Gemstone OS Minimal v2026.1 (Ubuntu 22.04) + `t3-gem-o1-edgeai 11.0` (`edgeai-tidl-tools 11_00_06_00`).
 - **Ağ:** Çıkarım ve değerlendirme sırasında %100 çevrimdışı (sıfır bulut/sunucu bağlantısı).
 
@@ -32,12 +32,16 @@ python3 takimlar/azizvision/training/tidl_derle.py \
   --onnx takimlar/azizvision/model/simlpe_2d.onnx \
   --cikti-dir takimlar/azizvision/model/simlpe_2d_tidl --tensor-bits 16
 
-# Canlı uygulamayı çalıştırma (C7x için root gerekir)
-# Varsayılanlar: titreme telafisi otomatik, araç tespiti 2 karede bir, iki aşamalı boru hattı
-cd takimlar/azizvision && sudo python3 src/canli.py --kaynak 0 --model-dir model
+# Canlı demo: USB kamera + web paneli (http://<kart-ip>:8080/), C7x için root gerekir
+cd takimlar/azizvision && sudo python3 src/canli.py --kaynak 0 --model-dir model --web-port 8080 \
+  --tespit-aralik 3 --ongoru-cpu --titreme-telafi kapali
+#   --tespit-aralik 3          tespit 3 karede bir (iki C7x çekirdeği); ara karede çizim Kalman hızıyla kaydırılır
+#   --ongoru-cpu               DCT-MLP CPU'da toplu çalışır; C7x çekirdekleri tespit modellerine kalır
+#   --titreme-telafi kapali    sabit kamerada kamera hareketi telafisi kapalı (varsayılan: otomatik, uyarlamalı)
+#   --gizlilik kapali          canlı yüz/plaka gizlemeyi kapat (varsayılan: açık)
+#   --cikti kayit.mp4          işlenmiş görüntüyü kaydet (gizleme kayda da uygulanır)
 #   --seri                     en düşük gecikme (boru hattı kapalı)
-#   --titreme-telafi kapali    kamera hareketi telafisini kapat
-#   --arac-aralik 1            araç tespiti her karede
+#   --arac-aralik 1            araç tespiti her tespit karesinde
 
 # Uzun süreli uçtan uca stres testi (4 yaya, tam sistem)
 sudo python3 src/stres_testi.py --kare 2000 --yaya 4 --arac-aralik 2 --boru --titreme
@@ -57,7 +61,7 @@ sudo python3 olcum/calistir.py --takim azizvision
 - **Test verisi:** `takimlar/azizvision/test-seti/` iki kaynaktan oluşur. (1) 5 kontrollü sentetik senaryo × 80 kare = **400 kare** (640×360 JPG, araç ve TTC olayları içerir; `dizi_001..005`). (2) **JAAD resmî test bölümünden 24 gerçek video dizisi** (14 video, 1.803 kare @20 FPS, `dizi_101..124`). Bu diziler sabit kameralıdır, yani yalnız ego aracın durduğu anlar seçilmiştir (kavşak kamerası senaryosu). Seçim kuralları önceden sabitlendi (`training/gercek_test_seti_uret.py`) ve yalnız `etiketler.json` (sayısal eklemler) içerir, görüntü içermez. Hiçbir test videosu eğitimde ya da model seçiminde kullanılmamıştır. `degerlendir.sh`, kaynak bazlı metrikleri (`sentetik_*`, `jaad_gercek_*`) `ek_metrikler` altında ayrıca raporlar.
 - **Eğitim süreci:** `training/egit_ongorucu.py` ile PyTorch üzerinde (RTX 4060) eğitilmiştir: 15 epoch, AdamW (`lr=1.5e-3`, CosineAnnealingLR) ve fizik-bilgili kayıp (`L = L_pos + 0.5*L_vel + 0.3*L_bone + 0.1*L_acc`). Eğitim verisi CMU ile 4 kez tekrarlanan JAAD eğitim pencerelerinin karışımıdır. En iyi epoch, **JAAD gerçek-video doğrulama** `N-MPJPE@1.0s` değerine göre seçilir. Singer Kalman parametreleri (α, σ ölçeği, R çarpanı; 36 aday) yine yalnız JAAD doğrulamasında seçilmiştir (`training/gercek_kalibre.py`). Split-conformal `q90` belirsizlik eşikleri `training/kalibre_et.py` ile hesaplanır. Gerçek videoda, kökü de içeren tam hata için ayrı bir kalibrasyon yapılmıştır; JAAD testinde %88,6 kapsama verir (hedef %90).
 - **Hızlandırıcıya derleme:** `training/tidl_derle.py` ile `edgeai-tidl-tools 11_00_06_00` (AM67A araç seti, WSL Ubuntu 22.04) kullanılarak **16-bit** (`--tensor-bits 16`) derlenmiştir (`model/simlpe_2d_tidl/`). Kalibrasyon seti 64 penceredir: girdi ve çıktı tepe değerine göre seçilmiş 24 uç pencere + 40 rastgele CMU/JAAD eğitim penceresi. INT8 ile 16-bit TIDL PC emülatöründe karşılaştırıldı; emülatörün sonucu kart ölçümüyle birebir aynıdır (0.52871). INT8, gerçek videoda ML kazancının yaklaşık üçte ikisini siliyordu (aşağıdaki nicemleme satırına bakın). Doğrulanan `allowedNode.txt` çıktısı: **43 / 43 düğüm C7x DSP, 0 CPU düğümü, 1 alt-graf**.
-- **Hızlandırıcıda / CPU'da çalışan kısım:** `YOLOX-Pose`, `YOLOX-Nano` ve `simlpe_2d.onnx` C7x/MMA hızlandırıcısında (`TIDLExecutionProvider`); çoklu takipçi, Singer Kalman, kemik projeksiyonu ve TTC poligon kesişimi (<1 ms) Cortex-A53 CPU üzerinde çalışır.
+- **Hızlandırıcıda / CPU'da çalışan kısım:** `YOLOX-Pose`, `YOLOX-Nano` ve `simlpe_2d.onnx` C7x/MMA hızlandırıcısında (`TIDLExecutionProvider`); çoklu takipçi, Singer Kalman, kök öngörü ağı, kemik projeksiyonu, TTC poligon kesişimi ve yüz/plaka gizleme Cortex-A53 CPU üzerinde çalışır. Canlı demoda iki tespit modeli kartın iki C7x çekirdeğine ayrılır; öngörü modeli `--ongoru-cpu` ile CPU'da kalabalıktaki tüm yayalar için tek toplu çağrıyla çalışır (`model/simlpe_2d_toplu.onnx`, aynı ağırlıklar, batch boyutu sembolik).
 - **Hazır model kullanıldıysa:** Ön uç tespit için TI Edge AI Model Zoo (Apache-2.0) `YOLOX-s-human-pose-ti-lite` ve `YOLOX-nano-lite` kullanılır; ana öngörü modeli `simlpe_2d.onnx` sıfırdan tarafımızca eğitilmiştir.
 
 ## Sonuçlar
@@ -73,7 +77,7 @@ Gerçek **T3 Gemstone O1 (`o1-04`, TI AM67A / J722S, `t3-gem-o1-edgeai 11.0`)** 
 | Kök (kalça merkezi) uç hata `root_fde_1.0s` | **0.37586** |
 | Kemik uzunluğu hatası (`bone_len_err_pct`) | **0.00008%** (~%0,0) |
 | TTC Erken Uyarı F1 / Ortalama Erken Uyarı Süresi (yalnız sentetik diziler; **sağlık kontrolü**, kanıt değil) | 0.9226 / 0.401 s |
-| Resmî `olcum/calistir.py` öngörü aşaması FPS / Ort. / p95 (bkz. Ölçüm notları) | **69.29 FPS** / **14.43 ms** / **15.70 ms** (2. koşu). Aynı kodla 1. koşu: 56.37 FPS / 17.74 ms / 42.58 ms. Doğruluk iki koşuda birebir aynıdır. 1. koşudaki p95 sıçraması, aynı oturumdaki kontrollü ölçümde (+~1 ms) tekrar etmedi. Kök ağı öncesi: 74.18 FPS / 13.48 ms / 14.59 ms. |
+| Resmî `olcum/calistir.py` öngörü aşaması FPS / Ort. / p95 (bkz. Ölçüm notları) | **91.75 FPS** / **10.90 ms** / **14.26 ms** (19 Aralık 2026, güncel kod). Canlı hat için yapılan skaler Kalman ve toplu hesap iyileştirmeleri öngörü aşamasını da hızlandırdı; doğruluk alanlarının tamamı önceki ölçümle birebir aynıdır. Önceki ölçüm: 69.29 FPS / 14.43 ms / 15.70 ms; kök ağı öncesi: 74.18 FPS / 13.48 ms / 14.59 ms. |
 | JAAD resmî test bölümü, hibrit `N-MPJPE@1.0s` (1.337 pencere, 117 video, FP32) | **1.128** (önceki model 1.209, **−%6,7**; Zero-Vel 2.350) |
 | CMU MoCap Doğrulama `N-MPJPE@1.0s` (20.928 pencere) | **0.2468** (Zero-Vel: 0.2884, **−%14,4**) |
 | JAAD gerçek-video doğrulama, lokal poz `N-MPJPE@1.0s` (297 pencere) | **0.231** (Zero-Vel: 0.294, **−%21**) |
@@ -151,6 +155,27 @@ Telafili sonuç ~0,504'te sabitlenir; kusursuz telafiye göre kalan ~%2,5'lik fa
 
 Kök öngörü ağıyla hibrit, üç ufkun üçünde de ortalamada en iyi yöntemdir. Önceki sürüm (D) 1,0 s'de Kalman'ın 0,001 gerisindeydi; teslim sürümü (E) ortalamada 0,048 öndedir. Kazanç gerçek JAAD dizilerinden gelir (0.59740 → 0.50826) ve orada istatistiksel olarak anlamlıdır. Sentetik dizilerde ise E, Kalman'ın gerisindedir (0.37741'e karşı 0.30354). Bu iki kaynak ters yönde çektiği için birleşik sette 1,0 s farkının güven aralığı 0'ı içerir (aşağıdaki dürüst metrik paketine bakın). Ayrıntı "Kök öngörü ağı" bölümündedir.
 
+### Canlı hat: hız, hayalet kararlılığı ve yüz/plaka gizleme
+
+Yukarıdaki stres testi üç modeli tek iş parçacığında art arda çalıştırır. Canlı demoda kullanılan `src/canli.py` hattı, kartın CPU'su darboğaz olduğu için (takip, öngörü ve çizim tek Python iş parçacığında) ayrıca düzenlendi. Bu çalışmadan önce canlı panel 720p videoda 4–5 FPS'te, kalabalık bir caddede 8–10 FPS'te çalışıyordu.
+
+- **İki C7x çekirdeği:** YOLOX-Pose ve YOLOX-Nano iki ayrı C7x çekirdeğinde (`--c7x-cekirdek 1,2`) paralel çalışır. Aynı çekirdekte saniyede ~24, ayrı çekirdeklerde ~36–42 tespit yapılır.
+- **Seyrek tespit:** `--tespit-aralik 3` ile tespit, takip ve öngörü üç karede bir yapılır. Ara karelerde son çizim Kalman kök hızıyla kaydırılır; geçmişe uydurma eklem girmez. Kaçırma testinde (JAAD, 20 FPS) ara kare sapması ortalama gövde boyunun 0,127'sidir; yeni giren yaya en fazla 2 kare (66 ms) geç görünür.
+- **20 Hz öngörü geçmişi:** Her yayanın geçmişi zaman damgasıyla 20 Hz'e yeniden örneklenir. Böylece model eğitildiği hızda girdi alır ve kök öngörü ağı canlıda da çalışır.
+- **Ana iş parçacığı yükü:** Video okuma ve JPEG kodlama ayrı iş parçacıklarındadır. Kalman skaler açılımla, IoU eşleştirme ve TTC vektörel hesaplanır. DCT-MLP kalabalıkta tek toplu CPU çağrısıyla çalışır (`model/simlpe_2d_toplu.onnx`; açılışta tekli çalıştırmayla bit bit aynı olduğu sınanır). Bu değişikliklerin hiçbiri resmî değerlendirme sonucunu değiştirmez (aynı 0.47499).
+- **Görsel emniyet:** Bacak IK tabanı (kalça–ayak bileği mesafesi mevcut duruşun 0,8 katından kısa olamaz) hayaletin "havaya uçmasını" önler; tam hayalet siluet en yakın 5 kişiye çizilir (`--hayalet-max`).
+
+Kart ölçümü (T3-GEM-O1, 640 px giriş, `--tespit-aralik 3 --ongoru-cpu --titreme-telafi kapali`, 900 kare, izleyiciye teslim edilen kare hızı; ortalama / en kötü 30 karelik pencere; gizleme açık ve kapalı koşular aynı kodla sırayla iki tur dönüşümlü yapıldı). İki halka açık sokak videosu yalnız yerel ölçüm için kullanıldı, depoya ve demoya girmez:
+
+| Sahne | Gizleme kapalı | Gizleme açık (varsayılan) |
+|---|---:|---:|
+| Kalabalık yaya caddesi (11–16 yaya) | 26,4 / 22,8 FPS | 24,8 / 22,0 FPS |
+| Araçlı cadde (yaya + araç) | 33,3 / 27,0 FPS | 32,0 / 26,0 FPS |
+
+Hayalet doğruluğu, canlı koşulda: 88 gerçek JAAD penceresinde, 3 karede bir tespit emüle edilerek gösterilen öngörünün hatası N-MPJPE@0,5 s 0,335 → 0,294, @1,0 s 0,649 → 0,588 (her karede tespitle referans: 0,553). Kalabalık videoda "ayağı gövde boyunun 0,15'inden fazla yukarı kalkan" hayalet oranı %4,69'dan %2,72'ye, "1,3 kattan fazla büyüyen" hayalet oranı %0,88'den %0,26'ya indi.
+
+**Yüz ve plaka gizleme (şartname md. 8):** `src/gizlilik.py`. Canlı panel, kayıt ve pencere çıktısında yüzler kare mozaikle gizlenir; bölge poz modelinin baş eklemlerinden, bunlar yoksa omuzlardan, o da yoksa kişi kutusunun üstünden kestirilir. Plakalar araç kutusunun alt bandında (yüksekliğin %50–95'i; otobüs, kamyon, motosiklet için ayrı oranlar) yumuşak bulanıklıkla gizlenir. Ek model çalışmaz. İki yöntemde de c×c hücre başına tek değer kalır; görüntü geri döndürülemez. Gizleme, hayalet siluet kurulmadan önce yapılır, çünkü hayalet kişinin kendi pikselinden kurulur. Kısa süre kaçırılan izler Kalman ile şimdiki konuma taşınıp gizlenmeye devam eder; ara karelerde bölgeler kök hızıyla kaydırılır. Kartta her bölge tek `cv2.resize` çağrısıdır (kutu başına ~60–75 µs). Gizleme tespit edilemeyen kişi ya da aracı kapsamaz; bu yüzden rızanın yerini tutmaz ve demo yalnızca onay vermiş yetişkinlerle çekilir. `--arac-kapali` ile araç tespiti kapatılırsa plaka gizlenmez. Testler: `tests/test_gizlilik.py`.
+
 ### Kök öngörü ağı (yaya konumu düzeltmesi)
 
 Dürüst metrik paketi, 1,0 s'deki başarının neredeyse tamamının **kök (kalça merkezi) konum öngörüsünden** geldiğini gösterdi. İskelet şeklini öngören DCT-MLP'nin bu ufka katkısı yok denecek kadar azdı. Bu yüzden iyileştirmeyi kök öngörüsüne yönelttik. `training/kok_ag.py` ile eğitilen küçük bir MLP, Singer Kalman'ın 40 karelik kök öngörüsüne bir **artık düzeltme** ekler (`src/ongoru.py`, `KokAg`).
@@ -168,7 +193,7 @@ Dürüst metrik paketi, 1,0 s'deki başarının neredeyse tamamının **kök (ka
 Sınırlamalar, açıkça:
 
 - **Sentetik dizilerde Kalman daha iyidir** (C7x @1.0s: 0.377'ye karşı 0.304). Sentetik düzenlileştirme bu kaybı küçülttü ama kapatmadı. Kök ağı gerçek yaya yürüyüşüne uyarlanmıştır; sentetik dizilerin pürüzsüz yörüngesinde küçük bir fazla-düzeltme kalır.
-- **Kök ağı yalnız 20 FPS'te devreye girer** (`PozOngorucu._kok_ag_uygun`). Ağ 20 FPS pencereleriyle eğitildi. Canlı kamera hattı (`src/canli.py`) 30 FPS'te çalıştığı için **canlı demoda şimdilik devrede değildir**; canlı demoda önceki hibrit çalışır. Değerlendirme hattında (`degerlendir.sh`, 20 FPS test seti) ise devrededir.
+- **Kök ağı yalnız 20 Hz geçmişle çalışır** (`PozOngorucu._kok_ag_uygun`), çünkü 20 FPS pencereleriyle eğitildi. Canlı hat (`src/canli.py`) kamera hızından ve seyrek tespitten bağımsız olarak her yayanın geçmişini zaman damgasıyla 20 Hz'e yeniden örnekler (`takipci.gecmis_yeniden_toplu`); bu yüzden kök ağı hem değerlendirme hattında hem canlı demoda devrededir.
 - JAAD gerçek etiketleri dedektör çıktısı olan sözde etiketlerdir (aşağıdaki ölçüm notlarına bakın).
 
 ### Dürüst metrik paketi (taban yöntemler, %95 güven aralığı, rejim kırılımı)
@@ -202,7 +227,7 @@ Yeniden üretmek için (kartta, root): `source /opt/t3-edgeai-env; python3 takim
 ### Ölçüm notları ve sınırlamalar
 
 - **Metrik gerekçesi:** Proje bir yayanın geleceğini öngörür; bu yüzden ana metrik, gövde boyuna göre normalize edilmiş ortalama eklem hatasıdır (`N-MPJPE@1.0s`). Normalizasyon, kameraya yakın ve uzak yayaları aynı ölçekte karşılaştırır. 1,0 s, kentsel hızda bir aracın fren kararı için anlamlı bir uyarı süresidir. 0,5 s ve 2,0 s ufukları ayrıca raporlanır.
-- **`fps` ve gecikme alanları** `degerlendir.sh` içinde yalnızca öngörü aşamasını (`PozOngorucu.ongor`) ölçer. Uçtan uca kamera hattının hızı (YOLOX-Pose + YOLOX-Nano + öngörü, seri) yukarıdaki model bazlı tablodaki toplam satırdır.
+- **`fps` ve gecikme alanları** `degerlendir.sh` içinde yalnızca öngörü aşamasını (`PozOngorucu.ongor`) ölçer. Üç modelin seri toplamı yukarıdaki model bazlı tablodaki toplam satırıdır; canlı demodaki uçtan uca kamera hattının hızı "Canlı hat" bölümündedir.
 - **Değerlendirme girdisi:** `degerlendir.sh` eklem konumlarını test setinin etiketlerinden okur; YOLOX dedektörleri yalnızca canlı demoda (`src/canli.py`) çalışır. Sentetik dizilerde doğruluk algılama hatasını içermez. JAAD dizilerinin etiketleri ise YOLOX-Pose çıktısıdır; yani dedektörün titreşimini ve eklem kaçırmalarını taşır.
 - **Test seti:** Sentetik kısım (`training/sentetik_test_seti_uret.py`, 5 dizi, 30 pencere) TTC/araç senaryolarını, gerçek JAAD kısmı (24 dizi, 88 pencere) gerçek yürüyüş ve dedektör gürültüsünü ölçer. Birleşik `N-MPJPE@1.0s` gerçek diziler eklendiği için önceki yalnız-sentetik sürümle (0.33588) doğrudan karşılaştırılamaz; karşılaştırma için kaynak bazlı satırlara bakın.
 - **Gerçek etiketlerin niteliği:** JAAD dizilerindeki eklemler insan eliyle değil, yüksek çözünürlüklü kırpılmış kutularda `YOLOX-s-pose` ile çıkarılmış sözde etiketlerdir. Bu nedenle ölçülen hata, "dedektörün göreceği iskeletin geleceğini" tahmin etme hatasıdır; bu da sahadaki kullanım biçimiyle örtüşür.
@@ -220,13 +245,22 @@ Proje bu yarışma için sıfırdan geliştirilmiştir.
 
 ## Kullanılan yapay zekâ araçları
 
-Geliştirme sürecinde mimari tasarım incelemesi, veri ön işleme betikleri, PyTorch/ONNX eğitim hattı, birim testleri ve dokümantasyon taslakları için Devin (Cognition AI) kodlama asistanı; kart üzerindeki kurulum, model/TIDL artefakt entegrasyonu, hata ayıklama, kök öngörü ağı ve ölçümler için Claude Code (Anthropic) kullanılmıştır. Kök öngörü ağı aşamasında JAAD poz dosyalarının toplanması, pencere üretimi ve ek ablasyon deneyleri için Google Antigravity (Gemini) de kullanılmıştır; iki aracın ürettiği aday modeller aynı doğrulama ölçütüyle karşılaştırılmıştır. Tüm kodlar ve deney sonuçları ekip tarafından denetlenmektedir.
+Geliştirme sürecinde mimari tasarım incelemesi, veri ön işleme betikleri, PyTorch/ONNX eğitim hattı, birim testleri ve dokümantasyon taslakları için Devin (Cognition AI) kodlama asistanı; kart üzerindeki kurulum, model/TIDL artefakt entegrasyonu, hata ayıklama, kök öngörü ağı, canlı hattın hız optimizasyonu, canlı yüz/plaka gizleme ve ölçümler için Claude Code (Anthropic) kullanılmıştır. Kök öngörü ağı aşamasında JAAD poz dosyalarının toplanması, pencere üretimi ve ek ablasyon deneyleri için Google Antigravity (Gemini) de kullanılmıştır; iki aracın ürettiği aday modeller aynı doğrulama ölçütüyle karşılaştırılmıştır. Tüm kodlar ve deney sonuçları ekip tarafından denetlenmektedir.
 
 ## Takım ve lisans
 
-- **Takım:** AzizVision
+- **Takım:** AzizVision (5 üye; yazılım, veri bilimi, yapay zekâ, makine öğrenimi, web ve siber güvenlik)
 - **Takım Kaptanı:** `zynordev`
-- **Üyeler:** `zynordev` (diğer ekip üyelerinin GitHub kullanıcı adları teslim öncesi eklenecektir)
+- **Üyeler ve uzmanlık alanları** (şartname md. 8 gereği ad soyad yerine GitHub kullanıcı adları; kaptan dışındaki üyelerin kullanıcı adları teslim öncesi eklenecektir):
+
+  | GitHub kullanıcı adı | Alan | Projedeki görev |
+  |---|---|---|
+  | `zynordev` (kaptan) | Yazılım, web sitesi | Yazılım mimarisi, T3-GEM-O1 üzerinde uçtan uca entegrasyon, canlı web paneli |
+  | eklenecek | Veri bilimi, yapay zekâ | Veri setlerinin hazırlanması ve analizi, modellerin eğitimi ve değerlendirilmesi |
+  | eklenecek | Makine öğrenimi, veri bilimi | Hareket öngörü modelinin eğitimi, ölçüm metrikleri ve karşılaştırmalı (ablasyon) deneyler |
+  | eklenecek | Web sitesi | Proje web sitesinin tasarımı ve geliştirilmesi |
+  | eklenecek | Siber güvenlik | Sistem güvenliği ve veri gizliliği: çevrimdışı çalışma, canlı yüz ve plaka gizleme |
+
 - **Danışman:** Takım başvuru formunda beyan edilecektir
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
 - **Üçüncü taraf model, veri seti ve kütüphaneler:** CMU MoCap (`una-dinosauria/cmu-mocap`, akademik/açık kullanım), JAAD (`ykotseruba/JAAD`; anotasyonlar MIT, video klipleri CC BY 4.0 — Rasouli, Kotseruba, Tsotsos, "Are They Going to Cross?", ICCVW 2017; videolardan yalnızca sayısal eklem koordinatları türetilmiş, görüntü depoya konmamıştır), TI Edge AI Model Zoo / YOLOX-Lite (Apache-2.0), PyTorch (BSD-3-Clause), OpenCV (Apache-2.0), NumPy (BSD-3-Clause), ONNX Runtime (MIT).
