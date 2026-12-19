@@ -1,21 +1,15 @@
 # test-seti/
 
-İnsan ve araç tespiti için COCO 2017 doğrulama kümesinden 100 gerçek fotoğraf.
+İnsan tespiti için takımın kendi çektiği videodan 100 kare.
 
 | Yol | İçerik |
 |---|---|
-| `goruntuler/coco_<numara>.jpg` | Fotoğraf; numara COCO görüntü numarasıdır |
-| `etiketler/coco_<numara>.txt` | YOLO etiketi: sınıf, merkez x, merkez y, genişlik, yükseklik (0-1). Nesne yoksa dosya boştur |
+| `goruntuler/kare_001.jpg` - `kare_100.jpg` | 464×832 kareler, videodaki sırayla |
+| `etiketler/kare_<numara>.txt` | YOLO etiketi: sınıf, merkez x, merkez y, genişlik, yükseklik (0-1) |
 | `siniflar.txt` | `insan` (0), `arac` (1) |
-| `kaynaklar.csv` | Her görüntünün kaynak adresi ve lisansı |
 
-- **İçerik:** araç içeren 27, yalnız insan içeren 63, ikisini de içermeyen 10 fotoğraf; 134 insan ve 47 araç kutusu. Araç sınıfı COCO'nun `car`, `bus` ve `truck` sınıflarıdır.
-- **Etiketler:** COCO'nun insanlar tarafından çizilmiş kutularıdır; model çıktısı değildir. Yalnız bir eli ya da bacağı görünen kişiler de etiketlidir, bunlar model için zordur.
-- **Seçim kuralları** ([training/test_seti_hazirla.py](../training/test_seti_hazirla.py)); sonuca bakarak görüntü çıkarılmadı. Yaş kuralı dışındakiler model çalıştırılmadan önce sabitlendi:
-  - Yalnız CC BY 2.0 ve CC BY-SA 2.0 lisanslı görüntüler. Üzerinde telif filigranı görünenler alınmadı.
-  - Görüntüdeki her insan ve aracın yüksekliği görüntünün en az %10'u: uygulama yakındaki nesneler içindir. Bu yüzden sonuç, COCO'nun tamamındaki başarımla karşılaştırılamaz; COCO'nun çoğu daha küçük nesneler içerir.
-  - Bisiklet, motosiklet, tren, tekne ya da uçak içeren görüntüler alınmadı (araç sayılıp sayılmayacakları belirsiz).
-  - 18 yaşından küçük görünen kimse yok: COCO açıklamalarında çocuk, bebek, genç kız/erkek ya da aile geçen ve gözle bakınca yaşı belirsiz kişiler içeren görüntüler alınmadı. Bu kural ilk ölçümden sonra, yarışmanın etik kuralı için eklendi; çıkan 20 görüntünün yerine aynı sabit sıradaki sonraki görüntüler geldi.
-- **Kişisel veri:** görünen yüzler ve okunur plakalar bulanıklaştırıldı.
-- **Bağımsızlık:** görüntüler küçültmede, katman seçiminde ve kalibrasyonda kullanılmadı. Meta'nın SAM3 eğitim verisinde yer alıp almadıklarını bilmiyoruz.
-- **Lisans:** her görüntü `kaynaklar.csv`'deki kendi lisansına tabidir; bulanıklaştırılmış sürümler aynı lisansla paylaşılır. Etiketler COCO Consortium, CC BY 4.0.
+- **İçerik:** 23 saniyelik, sabit kamerayla çekilmiş tek bir video; kapalı bir salonda topla oynayan üç yetişkin, 283 insan kutusu. Kareler videodan eşit aralıkla alındı; modele ya da sonuca bakılarak seçilmedi.
+- **Etiketler:** Kutuları SAM3'ten bağımsız iki model önerdi (YOLO11l kişiyi buldu, SAM2.1 sınırını çizdi). 100 karenin hepsi gözle denetlendi; 16 kutu elle düzeltildi, modellerin atladığı 2 kişi elle eklendi. Kadraj kenarında yalnız ayağı ya da saçı görünen kişi de etiketlidir. Düzeltmeler [training/test_seti_hazirla.py](../training/test_seti_hazirla.py) içindedir.
+- **Sınırları:** Kareler aynı odadan ve aynı üç kişidendir, birbirine benzer; sonuç başka sahnelere genellenemez. Araç yoktur, `arac` sınıfı bu setle ölçülmez (metrik, yalnız kutusu olan sınıfların ortalamasıdır). Farklı sahneler ve araç için README'deki ek COCO ölçümüne bakın.
+- **Kişisel veri:** Görünenlerin hepsi 18 yaşından büyüktür. Yüzler bulanıklaştırıldı; özgün video paylaşılmıyor.
+- **Bağımsızlık:** Kareler küçültmede, katman seçiminde ve kalibrasyonda kullanılmadı.

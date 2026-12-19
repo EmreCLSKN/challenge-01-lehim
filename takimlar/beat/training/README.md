@@ -4,7 +4,8 @@ Takım model eğitmedi. Bu klasör, SAM3'ün küçültülüp C7x için derlenmes
 
 | Yol | İçerik |
 |---|---|
-| `test_seti_hazirla.py` | `test-seti/`'ni COCO'dan kurallı ve tekrarlanabilir biçimde üretir |
+| `test_seti_hazirla.py` | `test-seti/`'ni takımın videosundan hazırlar: kare seçimi, kutu önerisi, elle düzeltmeler, yüz bulanıklaştırma |
+| `coco_olcumu_hazirla.py` | README'deki ek ölçümün 100 COCO fotoğrafını kurallı ve tekrarlanabilir biçimde üretir |
 | `secim/` | Hangi katman, sorgu ve giriş boyunun seçileceğini ölçen deneyler (bırakılan ikisi dahil: `40_noron_buda.py`, `42_kucuk_izgara.py`) |
 | `donusum/` | Ağı C7x'te çalışan parçalara ayırma, derleme ve paketleme |
 

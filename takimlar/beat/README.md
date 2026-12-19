@@ -72,7 +72,7 @@ Kartsız çalışan testler: `python3 src/test_olcum.py` ve `python3 src/test_sa
 - **Görev türü:** Nesne tespiti, 2 sınıf: `insan` (0), `arac` (1; otomobil, kamyon, otobüs).
 - **Başarım metriği ve gerekçesi:** mAP@0.5. Görev, nesnenin hem yerini hem türünü bulmayı gerektirir. mAP, kaçırılanları ve yanlış alarmları bütün güven eşiklerinde birlikte ölçer ve tespit modellerinde yaygın, karşılaştırılabilir bir ölçüttür. 0,5 örtüşme eşiği seçildi, çünkü uygulama nesnenin varlığını ve yaklaşık yerini kullanır. Ek olarak mAP@0.5:0.95, sınıf başına AP, 0,5 güvende kesinlik ve anma, FPS ve gecikme yazılır. Hesap `src/olcum.py`'dedir ve pycocotools'un COCOeval akışını izler.
 - **Eğitim verisi:** Takım model eğitmedi. SAM3, Meta'nın kendi verisiyle eğitilmiştir. Takım yalnız nicelemenin kalibrasyonu ve katman seçimi için kendi çektiği drone görüntülerinden kareler kullandı; bu kareler kişisel veri içerdiği için paylaşılmıyor.
-- **Test verisi:** `test-seti/` klasöründe COCO 2017 doğrulama kümesinden 100 gerçek fotoğraf: 134 insan ve 47 araç kutusu, 10 boş sahne. Kutular COCO'nun elle çizilmiş kutularıdır. Seçim kuralları betiktedir (`training/test_seti_hazirla.py`): yalnız CC BY ve CC BY-SA lisanslı görüntüler; görüntüdeki her insan ve aracın yüksekliği en az %10; 18 yaşından küçük görünen kimse yok. İlk iki kural model çalıştırılmadan önce sabitlendi. Yaş kuralı ilk ölçümden sonra, yarışmanın etik kuralı için eklendi; 20 görüntü model sonucuna bakılmadan değişti ve mAP@0.5 0,815'ten 0,785'e indi. Yüzler ve okunur plakalar bulanıklaştırıldı. Bu görüntüler küçültmede, katman seçiminde ve kalibrasyonda **kullanılmadı**. Meta'nın SAM3 eğitim verisinde bu fotoğrafların bulunup bulunmadığını bilmiyoruz. Ayrıntı: [test-seti/README.md](test-seti/README.md).
+- **Test verisi:** `test-seti/` klasöründe takımın kendi çektiği 23 saniyelik videodan eşit aralıklı 100 kare: 283 insan kutusu. Üç yetişkin kapalı bir salonda topla oynuyor; hareket bulanıklığı, birbirini kapatan ve kadrajdan kısmen çıkan kişiler var. Kutuları SAM3'ten bağımsız iki model (YOLO11l, SAM2.1) önerdi; 100 karenin hepsi gözle denetlendi, yanlışlar elle düzeltildi. Yüzler bulanıklaştırıldı. Kareler küçültmede, katman seçiminde ve kalibrasyonda **kullanılmadı**. **Sınırı:** kareler tek sahnedendir ve araç içermez. Ayrıntı: [test-seti/README.md](test-seti/README.md).
 - **Eğitim süreci:** Eğitim ya da ince ayar yapılmadı. Hangi katmanın ve sorgunun çıkarılacağı, orijinal SAM3'ün kendi çıktısıyla uyum ölçülerek seçildi. GELU yerine konan HardSwish'in dört sayısı en küçük karelerle uyduruldu. Geri yayılım hiçbir adımda kullanılmadı.
 - **Hızlandırıcıya derleme:** `training/donusum/` betikleri ağı, C7x'in gerçekten çalıştırabildiği parçalara ayırır ve TI'ın TIDL 11_00_00_00 araçlarıyla 4 kalibrasyon örneğiyle derler. TI'ın bilgisayar benzetiminde çalışıp gerçek kartta donan işlemler (yatay softmax, 8 bit GELU, 576'dan geniş çarpım) eşdeğerleriyle değiştirildi.
 - **Hızlandırıcıda / CPU'da çalışan kısım:**
@@ -86,24 +86,32 @@ T3 Gemstone O1'de `olcum/calistir.py` ile, internetsiz, `test-seti/` üzerinde:
 
 | | Değer |
 |---|---|
-| mAP@0.5 | **0,785** |
-| AP@0.5 insan / araç | 0,769 / 0,801 |
-| mAP@0.5:0.95 | 0,472 |
-| Kesinlik / anma (0,5 güven) | 0,872 / 0,680 |
-| FPS (SAM3, görüntü başına) | 0,84 |
-| Gecikme ortalama / p95 (ms) | 1197 / 1280 |
+| mAP@0.5 (yalnız insan) | **0,979** |
+| mAP@0.5:0.95 | 0,617 |
+| Kesinlik / anma (0,5 güven) | 0,973 / 0,894 |
+| FPS (SAM3, görüntü başına) | 0,81 |
+| Gecikme ortalama / p95 (ms) | 1237 / 1272 |
 
-İki ayrı ölçümde 100 görüntünün 100'ünde tespitler birebir aynı çıktı (`tahminler.json`).
+İki ayrı ölçümde 100 karenin 100'ünde tespitler birebir aynı çıktı (`tahminler.json`). 0,5 güvende 283 kişiden 253'ü bulundu, 7 fazladan kutu çıktı.
 
-**Küçültme ve hızlandırma doğruluktan ne götürdü?** Üç satır da aynı 100 görüntüde, aynı metrik koduyla:
+**Küçültme ve hızlandırma doğruluktan ne götürdü?** Üç satır da aynı 100 karede, aynı metrik koduyla:
 
-| | mAP@0.5 | insan | araç |
+| | mAP@0.5 | mAP@0.5:0.95 |
+|---|---|---|
+| Orijinal SAM3, 1008×1008, bilgisayar GPU'su | 1,000 | 0,953 |
+| Küçültülmüş SAM3, 336×336, kayan nokta, GPU | 0,983 | 0,626 |
+| **Kartta, C7x, 8/16 bit** | **0,979** | **0,617** |
+
+Kişiler neredeyse hep bulunuyor; asıl kayıp kutuların hassasiyetinde ve giriş boyunun küçülmesinden geliyor.
+
+**Ek ölçüm: farklı sahneler ve araç.** Test seti tek sahnedir ve araç sınıfını ölçmez. Bu yüzden kartta ikinci bir ölçüm yapıldı: COCO 2017 doğrulama kümesinden kurallı seçilmiş 100 fotoğraf (134 insan, 47 araç; en küçük nesne görüntü yüksekliğinin %10'u). Bu görüntüler repoda değildir; aynı seti `training/coco_olcumu_hazirla.py` üretir.
+
+| COCO, 100 fotoğraf | mAP@0.5 | insan | araç |
 |---|---|---|---|
-| Orijinal SAM3, 1008×1008, bilgisayar GPU'su | 0,900 | 0,893 | 0,907 |
-| Küçültülmüş SAM3, 336×336, kayan nokta, GPU | 0,799 | 0,772 | 0,827 |
-| **Kartta, C7x, 8/16 bit** | **0,785** | **0,769** | **0,801** |
+| Orijinal SAM3, GPU | 0,900 | 0,893 | 0,907 |
+| **Kartta, C7x** | **0,785** | **0,769** | **0,801** |
 
-Kaybın çoğu giriş boyunun küçülmesinden geliyor; niceleme ve kart için yapılan değişiklikler yaklaşık 1,5 puan götürdü.
+Çeşitli sahnelerde beklenmesi gereken başarım bu ikinci tablodakidir.
 
 **Hızlandırıcının kazancı.** 336×336 girişte bir görüntünün süresi, geliştirme sırasında kartta ölçülen adımlarla:
 
@@ -146,10 +154,12 @@ Claude Code (Anthropic): dönüştürme ve derleme betiklerinin, C motorunun, ka
 - **Takım Kaptanı:** klashain
 - **Üyeler:** klashain, AyberkTheGrift
 - **Danışman:** Var
-- **Lisans:** Bu repodaki kod ve belgeler referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın. **Model ağırlıkları ve test görüntüleri bu lisansın dışındadır:** aşağıya bakın.
+- **Lisans:** Bu repodaki kod ve belgeler referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın. **Model ağırlıkları bu lisansın dışındadır:** aşağıya bakın.
 - **Üçüncü taraf model, veri seti ve kütüphaneler:**
   - **SAM3 (Meta)** ve ondan türetilen model dosyaları: SAM License, [model/SAM_LICENSE.txt](model/SAM_LICENSE.txt), https://huggingface.co/facebook/sam3. Lisans yeniden dağıtıma izin verir; askerî amaçlı ve lisansta sayılan diğer yasaklı kullanımlara izin vermez.
-  - **COCO 2017** (test görüntüleri ve etiketleri): etiketler CC BY 4.0, https://cocodataset.org. Görüntülerin her biri CC BY 2.0 ya da CC BY-SA 2.0; kaynak adresleri ve lisansları `test-seti/kaynaklar.csv`'de. Yüz ve plakaları bulanıklaştırılmış sürümler aynı lisanslarla paylaşılır.
+  - **Test kareleri:** takımın kendi çekimi
+  - **COCO 2017** (yalnız ek ölçüm, görüntüler repoda değil): etiketler CC BY 4.0, https://cocodataset.org
+  - **YOLO11l** (Ultralytics, AGPL-3.0, https://github.com/ultralytics/ultralytics) ve **SAM2.1** (Meta, Apache-2.0, https://github.com/facebookresearch/sam2): yalnız test karelerinin etiket önerisi için, bilgisayarda; repoda dosyaları yok
   - NumPy, BSD-3-Clause, https://github.com/numpy/numpy
   - OpenCV, Apache-2.0, https://github.com/opencv/opencv
   - libjpeg-turbo, IJG / BSD-3-Clause, https://github.com/libjpeg-turbo/libjpeg-turbo

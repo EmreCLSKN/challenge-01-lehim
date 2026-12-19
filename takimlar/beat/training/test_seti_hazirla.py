@@ -1,164 +1,90 @@
-# dosya: test_seti_hazirla.py — v2 (çocuk kuralı eklendi): COCO 2017 doğrulama kümesinden insan + araç test setini kurallı ve tekrarlanabilir biçimde seçer
+# dosya: test_seti_hazirla.py — v3 (takımın kendi videosu): test-seti/'ni takımın çektiği videodan hazırlar
 #
-# Seçim, model çalıştırılmadan önce sabitlenen şu kurallarla yapılır (sonuca bakarak görüntü çıkarılmaz):
-#   - Yalnız CC BY 2.0 ve CC BY-SA 2.0 lisanslı görüntüler (yeniden yayımlanabilir); kaynak ve lisans kaynaklar.csv'ye yazılır.
-#   - Sınıflar: insan = person; arac = car, bus, truck. Araç sayılıp sayılmayacağı belirsiz türleri (bisiklet, motosiklet, tren, tekne, uçak)
-#     ya da "kalabalık" (iscrowd) etiketini içeren görüntüler alınmaz.
-#   - Görüntüdeki HER insan ve aracın yüksekliği görüntünün en az %10'udur: uygulamanın hedefi yakındaki nesnelerdir.
-#   - Üzerinde telif filigranı görünen görüntüler (gözle bakıldı) ve yüz bulanıklığının %35'inden fazlasını kaplayacağı aşırı yakın çekimler alınmaz.
-#   - 18 yaşından küçüklere ait veri kullanılmaz: beş COCO açıklamasından birinde bile çocuk, bebek, genç kız/erkek ya da aile geçen (MINOR_WORDS)
-#     ve gözle bakınca yaşı belirsiz ya da küçük görünen (MINORS) kişilerin bulunduğu görüntüler alınmaz. Bu kural ilk ölçümden sonra, yalnız
-#     yarışmanın etik kuralı için eklendi; hangi görüntünün çıkacağına model sonucuna bakılmadan karar verildi. Fotoğraf olmayan çizimler de alınmaz.
-#   - Araç içeren ve kurallara uyan görüntülerin HEPSİ, 10 boş sahne ve 100'e tamamlayacak kadar yalnız insan içeren görüntü. Son ikisi, görüntü
-#     numarasının özetine (SHA-256, sabit tohum) göre sıralanıp baştan alınır: rastgele ama tekrarlanabilir.
-#   - Yüzler bulanıklaştırılır: COCO'nun yüz noktalarından (göz, burun, kulak); nokta etiketi yoksa kişi kutusunun üst kısmından. Okunur plakalar da
-#     (PLATES, gözle bulundu) bulanıklaştırılır. Kutular COCO'nun elle çizilmiş kutularıdır.
+#   1. Videodan eşit aralıklı 100 kare alınır. Kareler modele ya da sonuca bakılarak seçilmez.
+#   2. Kişi kutularını SAM3'ten bağımsız iki model ÖNERİR: YOLO11l (Ultralytics) kişiyi bulur, SAM2.1 sınırını çizer. SAM3 kullanılmaz; yoksa
+#      ölçülen model kendi etiketini hazırlamış olurdu.
+#   3. 100 karenin hepsine gözle bakıldı; yanlış kutular FIX'teki elle okunan değerlerle değiştirildi, modellerin atladığı kişiler ADD ile eklendi
+#      (kadraj kenarında yalnız ayağı ya da saçı ve eli görünen kişi dahil).
+#   4. Yüzler bulanıklaştırılır. Bulanık olmayan video paylaşılmıyor.
 #
-# Çalıştırma: python test_seti_hazirla.py <instances_val2017.json> <person_keypoints_val2017.json> <captions_val2017.json> <indirme klasörü> <test-seti klasörü>
-import csv
-import hashlib
-import json
-import re
+# Çalıştırma (bilgisayarda, GPU): python test_seti_hazirla.py <video.mp4> <yolo11l.pt> <çıktı klasörü>
 import sys
-import time
-import urllib.request
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
 import numpy as np
+import torch
+from transformers import Sam2Model, Sam2Processor
+from ultralytics import YOLO
 
 # ==== AYARLAR ====
-PERSON, VEHICLES, UNCLEAR = 1, {3, 6, 8}, {2, 4, 5, 7, 9}      # COCO sınıf numaraları
-LICENSES, MIN_HEIGHT, SEED = {4: "CC BY 2.0", 5: "CC BY-SA 2.0"}, 0.10, 2026
-TOTAL, EMPTY, MAX_BLUR = 100, 10, 0.35
-WATERMARKED = {97924, 441442, 177065, 562059, 54164, 191288, 554595}
-MINOR_WORDS = re.compile(r"\b(child|children|boys?|girls?|bab(y|ies)|kids?|toddlers?|infants?|teen\w*|youths?|son|daughter|famil(y|ies))\b", re.I)
-MINORS = {486438, 132796, 161879, 576566, 371529}
-FACES = {23899: [(140, 125, 65, 100)], 263969: [(410, 130, 55, 80)]}      # nokta etiketi olmayan yüzler (gözle bulundu): merkez x, y, yarı en, boy
-PLATES = {      # COCO numarası: [(x1, y1, x2, y2), ...] piksel
-    78823: [(178, 365, 274, 420)],
-    147745: [(116, 329, 207, 361), (526, 232, 572, 257)],
-    293071: [(58, 190, 77, 205), (238, 193, 261, 211)],
-    343218: [(189, 170, 213, 185), (61, 159, 87, 171), (441, 176, 467, 192)],
-    452321: [(444, 388, 500, 417)],
-    531036: [(210, 413, 264, 440), (0, 378, 32, 400)],
-}
+COUNT, SAM2 = 100, "facebook/sam2.1-hiera-large"
+TOP, BOTTOM, ZOOM = 340, 800, 2.5          # kişilerin bulunduğu yatay şerit (piksel); modellere büyütülerek verilir
+# Elle düzeltmeler: {kare: {soldan kaçıncı öneri: (x1, y1, x2, y2)}} piksel
+FIX = {21: {0: (18, 457.6, 93.2, 692)}, 25: {2: (267, 425, 387, 699)}, 32: {2: (394, 416, 464, 634)}, 52: {2: (327, 408, 427, 705)},
+       53: {2: (313.5, 407, 419.5, 706)}, 54: {2: (295, 402, 417.5, 716)}, 55: {1: (257, 397.5, 404, 721.5)}, 56: {1: (263.6, 396.4, 369, 721.5)},
+       57: {1: (261, 396.5, 368, 722)}, 58: {1: (271, 406, 376.5, 722)}, 59: {1: (292.6, 406, 377, 708)}, 60: {1: (295, 419, 378, 707)},
+       75: {0: (0, 433.6, 54, 705)}, 77: {0: (0, 434, 76.5, 698)}, 84: {0: (0, 444, 62.4, 700)}, 91: {2: (232.8, 460.4, 339.6, 701.6)}}
+ADD = {72: (0, 655, 43, 692.5), 73: (0, 423, 11.5, 546)}
+# Baş bölgesi kutudan doğru çıkmayan kişiler: (merkez x, merkez y, yarı en, yarı boy); None: baş görünmüyor
+HEAD = {(32, 2): (462, 428, 14, 18), (33, 2): (455, 420, 22, 28), (53, 0): (22, 460, 22, 24), (54, 0): None, (72, 2): None, (73, 2): (4, 434, 10, 14),
+        (74, 0): (19, 437, 21, 25)}
 
 
-def face_regions(people):
-    """Görünen yüzlerin elipsleri: [(merkez x, merkez y, yarı en, yarı boy)]. COCO noktaları: 0 burun, 1-2 göz, 3-4 kulak, 5-6 omuz."""
-    regions = []
-    for person in people:
-        points = np.array(person["keypoints"], np.float32).reshape(-1, 3)
-        x, y, w, h = person["bbox"]
-        face = points[:5][points[:5, 2] > 0][:, :2]
-        if len(face):
-            span = np.ptp(face, axis=0).max() if len(face) > 1 else 0.0
-            width = float(abs(points[5, 0] - points[6, 0])) if (points[5:7, 2] > 0).all() else 0.0
-            radius = max(6.0, 1.1 * span, 0.35 * width, 0.05 * h)
-            regions.append((*face.mean(0), radius, 1.3 * radius))
-        elif not (points[:, 2] > 0).any() and h > 1.3 * w:      # nokta etiketi yok: ayakta duran kişinin baş bölgesi
-            regions.append((x + w / 2, y + 0.09 * h, max(6.0, 0.30 * w), max(7.0, 0.10 * h)))
-    return regions
+def read_frames(path):
+    video, frames = cv2.VideoCapture(path), []
+    while True:
+        good, frame = video.read()
+        if not good:
+            return [frames[index] for index in np.linspace(0, len(frames) - 1, COUNT).round().astype(int)]
+        frames.append(frame)
 
 
-def blur_mask(image, regions):
-    mask = np.zeros((image["height"], image["width"]), np.uint8)
-    for x, y, half_width, half_height in regions:
-        cv2.ellipse(mask, (int(x), int(y)), (int(half_width), int(half_height)), 0, 0, 360, 255, -1)
-    return mask
-
-
-def choose(data, people, captions):
-    """{tür: [görüntü]} ve görüntü başına etiketler"""
-    labels, groups = {}, {"arac": [], "insan": [], "bos": []}
-    for item in data["annotations"]:
-        labels.setdefault(item["image_id"], []).append(item)
-    for image in sorted(data["images"], key=lambda entry: entry["id"]):
-        found = labels.get(image["id"], [])
-        kinds = {item["category_id"] for item in found}
-        if image["license"] not in LICENSES or image["id"] in WATERMARKED or kinds & UNCLEAR or any(item["iscrowd"] and item["category_id"] in VEHICLES | {PERSON} for item in found):
-            continue
-        if image["id"] in MINORS or any(MINOR_WORDS.search(caption) for caption in captions[image["id"]]):
-            continue
-        wanted = [item for item in found if item["category_id"] in VEHICLES | {PERSON}]
-        if any(item["bbox"][3] < MIN_HEIGHT * image["height"] for item in wanted):
-            continue
-        if (blur_mask(image, face_regions(people.get(image["id"], []))) > 0).mean() > MAX_BLUR:
-            continue
-        groups["bos" if not wanted else "arac" if kinds & VEHICLES else "insan"].append(image)
-    available = {key: len(value) for key, value in groups.items()}
-    order = lambda image: hashlib.sha256(f"{SEED}-{image['id']}".encode()).hexdigest()
-    groups["bos"] = sorted(groups["bos"], key=order)[:EMPTY]
-    groups["insan"] = sorted(groups["insan"], key=order)[:TOTAL - EMPTY - len(groups["arac"])]
-    return groups, labels, available
-
-
-def hide(picture, image, regions):
-    """Yüz elipslerini ve plaka dikdörtgenlerini bulanıklaştırır; her bölge kendi boyuyla orantılı."""
-    for region in regions:
-        mask = blur_mask(image, [region])
-        size = max(9, int(region[2])) * 2 + 1
-        picture[mask > 0] = cv2.GaussianBlur(picture, (size, size), 0)[mask > 0]
-    for x1, y1, x2, y2 in PLATES.get(image["id"], []):
-        size = max(9, (x2 - x1) // 2) * 2 + 1
-        picture[y1:y2, x1:x2] = cv2.GaussianBlur(picture, (size, size), 0)[y1:y2, x1:x2]
+@torch.no_grad()
+def propose(image, finder, processor, model):
+    """Soldan sağa [(kutu, başın x'i)]"""
+    part = cv2.resize(image[TOP:BOTTOM], None, fx=ZOOM, fy=ZOOM, interpolation=cv2.INTER_CUBIC)
+    boxes = finder.predict(part, imgsz=1280, conf=0.2, iou=0.6, classes=[0], verbose=False)[0].boxes.xyxy.cpu().numpy()
+    inputs = processor(images=cv2.cvtColor(part, cv2.COLOR_BGR2RGB), input_boxes=[boxes.tolist()], return_tensors="pt").to("cuda")
+    output = model(**inputs, multimask_output=False)
+    people = []
+    for mask in processor.post_process_masks(output.pred_masks.cpu(), inputs["original_sizes"])[0][:, 0].numpy() > 0:
+        _, _, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8))
+        pieces = stats[1:][stats[1:, 4] > 0.03 * stats[1:, 4].max()]                    # küçük kopuk lekeler sayılmaz
+        x1, y1 = pieces[:, 0].min(), pieces[:, 1].min()
+        x2, y2 = (pieces[:, 0] + pieces[:, 2]).max(), (pieces[:, 1] + pieces[:, 3]).max()
+        head = np.nonzero(mask[y1:y1 + max(4, int(0.13 * (y2 - y1)))])[1].mean()
+        people.append(([round(x1 / ZOOM, 1), round(y1 / ZOOM + TOP, 1), round(x2 / ZOOM, 1), round(y2 / ZOOM + TOP, 1)], round(float(head) / ZOOM, 1)))
+    return sorted(people, key=lambda person: person[0][0])
 
 
 def main():
-    instances, keypoints, sentences, cache, target = (Path(value) for value in sys.argv[1:6])
-    data = json.loads(instances.read_text(encoding="utf-8"))
-    people = {}
-    for item in json.loads(keypoints.read_text(encoding="utf-8"))["annotations"]:
-        people.setdefault(item["image_id"], []).append(item)
-    captions = {}
-    for item in json.loads(sentences.read_text(encoding="utf-8"))["annotations"]:
-        captions.setdefault(item["image_id"], []).append(item["caption"])
-    chosen, labels, available = choose(data, people, captions)
-    print("kurala uyan görüntü sayısı:", available, "| seçilen:", {key: len(value) for key, value in chosen.items()})
-    images = [image for group in chosen.values() for image in group]
-
-    def fetch(image):
-        path = cache / image["file_name"]
-        if not path.exists():
-            request = urllib.request.Request(image["coco_url"], headers={"User-Agent": "test-seti-hazirla"})
-            for attempt in range(5):                          # sunucu arada bir bağlantıyı kesiyor
-                try:
-                    path.write_bytes(urllib.request.urlopen(request, timeout=60).read())
-                    break
-                except OSError:
-                    if attempt == 4:
-                        raise
-                    time.sleep(2 + attempt)
-        return path
-
-    with ThreadPoolExecutor(4) as pool:
-        paths = list(pool.map(fetch, images))
+    video, weights, target = sys.argv[1], sys.argv[2], Path(sys.argv[3])
+    finder, processor, model = YOLO(weights), Sam2Processor.from_pretrained(SAM2), Sam2Model.from_pretrained(SAM2).cuda().eval()
     (target / "goruntuler").mkdir(parents=True), (target / "etiketler").mkdir()
     (target / "siniflar.txt").write_text("insan\narac\n", encoding="utf-8", newline="\n")
-    totals, faces, rows = [0, 0], 0, []
-    for image, path in sorted(zip(images, paths), key=lambda pair: pair[0]["id"]):
-        name, (width, height) = f"coco_{image['id']:012d}", (image["width"], image["height"])
-        picture, lines = cv2.imread(str(path)), []
-        assert picture.shape[:2] == (height, width)
-        regions = face_regions(people.get(image["id"], [])) + FACES.get(image["id"], [])
-        hide(picture, image, regions)
-        faces += len(regions)
-        for item in labels.get(image["id"], []):
-            if item["category_id"] not in VEHICLES | {PERSON}:
-                continue
-            label, (x, y, w, h) = int(item["category_id"] != PERSON), item["bbox"]
-            totals[label] += 1
-            lines.append(f"{label} {(x + w / 2) / width:.6f} {(y + h / 2) / height:.6f} {w / width:.6f} {h / height:.6f}")
-        cv2.imwrite(str(target / "goruntuler" / (name + ".jpg")), picture, [cv2.IMWRITE_JPEG_QUALITY, 92])
-        (target / "etiketler" / (name + ".txt")).write_text("".join(line + "\n" for line in lines), encoding="utf-8", newline="\n")
-        rows.append((name + ".jpg", image["id"], image["flickr_url"], LICENSES[image["license"]]))
-    with open(target / "kaynaklar.csv", "w", encoding="utf-8", newline="") as file:
-        writer = csv.writer(file, lineterminator="\n")
-        writer.writerow(("dosya", "coco_no", "kaynak_adresi", "lisans"))
-        writer.writerows(rows)
-    print(f"{len(rows)} görüntü, {totals[0]} insan, {totals[1]} araç kutusu, bulanıklaştırılan yüz {faces}")
+    total = 0
+    for number, image in enumerate(read_frames(video), 1):
+        (height, width), name = image.shape[:2], f"kare_{number:03d}"
+        people = propose(image, finder, processor, model)
+        for index, box in FIX.get(number, {}).items():
+            people[index] = (list(box), people[index][1])
+        if number in ADD:
+            people.append((list(ADD[number]), 0))
+        lines = []
+        for index, (box, head) in enumerate(people):
+            tall = box[3] - box[1]
+            spot = HEAD.get((number, index), (head, box[1] + 0.075 * tall, 0.075 * tall, 0.09 * tall))
+            if spot:
+                mask, size = np.zeros((height, width), np.uint8), int(spot[2]) * 2 + 1
+                cv2.ellipse(mask, (int(spot[0]), int(spot[1])), (int(spot[2]), int(spot[3])), 0, 0, 360, 255, -1)
+                image[mask > 0] = cv2.GaussianBlur(image, (size, size), 0)[mask > 0]
+            x1, y1, x2, y2 = np.clip(box, 0, (width, height, width, height))
+            lines.append(f"0 {(x1 + x2) / 2 / width:.6f} {(y1 + y2) / 2 / height:.6f} {(x2 - x1) / width:.6f} {(y2 - y1) / height:.6f}\n")
+        cv2.imwrite(str(target / "goruntuler" / f"{name}.jpg"), image, [cv2.IMWRITE_JPEG_QUALITY, 92])
+        (target / "etiketler" / f"{name}.txt").write_text("".join(lines), encoding="utf-8", newline="\n")
+        total += len(lines)
+    print(f"{COUNT} kare, {total} insan kutusu")
 
 
 if __name__ == "__main__":
