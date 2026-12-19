@@ -1,6 +1,5 @@
 """Convert BGR crops to 80 by 80 grayscale inputs."""
 
-import cv2
 import numpy as np
 
 SIZE = 80
@@ -8,6 +7,8 @@ CLASSES = ("ayakta", "yatiyor")
 
 
 def patch(image, box):
+    import cv2  # Only the full-frame detector crops and resizes images.
+
     h, w = image.shape[:2]
     x, y, u, v = box
     if not (0 <= x < u <= 1 and 0 <= y < v <= 1):
