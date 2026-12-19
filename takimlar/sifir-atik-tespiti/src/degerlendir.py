@@ -16,7 +16,8 @@ UZANTILAR = (".jpg", ".jpeg", ".png", ".bmp")
 
 def etiket_yolu(img_yolu, kok):
     ad = os.path.splitext(os.path.basename(img_yolu))[0] + ".txt"
-    for d in (os.path.dirname(img_yolu), os.path.join(kok, "labels"),
+    for d in (os.path.dirname(img_yolu), os.path.join(kok, "labels"), os.path.join(kok, "etiketler"),
+              os.path.join(os.path.dirname(os.path.dirname(img_yolu)), "etiketler"),
               os.path.join(os.path.dirname(os.path.dirname(img_yolu)), "labels")):
         yol = os.path.join(d, ad)
         if os.path.isfile(yol):

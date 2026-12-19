@@ -1,6 +1,7 @@
 # Eğitim ve TIDL Derleme Notu
 
-1. `data.yaml` dosyasını hazırlayın; 5 sınıf sırası: plastik, kagit, cam, metal, organik.
+0. Veri: `python veri_hazirla.py --cikti /content/veri --test-seti /content/test-seti` (TACO, CC BY 4.0) `data.yaml` ve `test-seti/` üretir; `test-seti/` içeriğini repoya kopyalayın.
+1. `data.yaml` hazır değilse hazırlayın; 5 sınıf sırası: plastik, kagit, cam, metal, organik.
 2. Colab'da GPU'yu açın ve `pip install ultralytics onnx onnxsim onnxslim` komutunu çalıştırın.
 3. `python egit_colab.py --data data.yaml --epochs 100` ile eğitin; betik mAP@0.5 değerini yazdırır.
 4. Aynı komut sonunda `model/sifir_atik_320.onnx` dosyasını (opset 11, simplify) üretir.
