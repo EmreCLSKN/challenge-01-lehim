@@ -180,10 +180,13 @@ def main():
     p.add_argument("--debug-level", type=int, default=0)
     p.add_argument("--accuracy-level", type=int, default=1)
     p.add_argument("--kalibrasyon-iterasyon", type=int, default=10)
+    p.add_argument("--girdi-boyutu", type=int, default=320, help="kare girdi kenarı (zoo testi için 224)")
     p.add_argument("--tensor-bits", type=int, default=8, choices=[8, 16])
     p.add_argument("--deny-tur", default="", help='CPU\'da kalacak katman türleri, ör. "Sigmoid,Mul"')
     p.add_argument("--cikti-16bit", action="store_true", help="çıktı tensörlerini 16 bit tut (deneysel)")
     args = p.parse_args()
+    global IMGSZ
+    IMGSZ = args.girdi_boyutu
 
     if not os.path.isfile(args.model):
         sys.exit(f"ONNX dosyası bulunamadı: {args.model}")
