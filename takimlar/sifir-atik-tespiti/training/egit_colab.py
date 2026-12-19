@@ -1,0 +1,113 @@
+"""
+YOLOv8n ile 5 sınıflı çöp tespiti ince ayarı (plastik, kagit, cam, metal, organik).
+Girdi boyutu: 320x320. Eğitim Google Colab GPU üzerinde çalışacak şekilde tasarlandı.
+
+Colab'da kullanım:
+    !pip install -q ultralytics onnx onnxsim onnxslim
+    !python egit_colab.py --data /content/veri/data.yaml --epochs 100
+
+Çıktılar:
+    runs/sifir_atik/weights/best.pt   -> en iyi PyTorch ağırlığı
+    model/sifir_atik_320.onnx         -> TIDL derlemesi için ONNX (opset 11, simplify)
+"""
+import argparse
+import os
+import shutil
+
+import yaml
+import torch.nn as nn
+from ultralytics import YOLO
+from ultralytics.nn.modules import conv as ultralytics_conv
+
+SINIFLAR = ["plastik", "kagit", "cam", "metal", "organik"]
+IMGSZ = 320
+
+
+def data_yaml_dogrula(data_yaml):
+    """data.yaml içindeki sınıf sayısı ve adlarını kontrol eder."""
+    with open(data_yaml, "r", encoding="utf-8") as f:
+        veri = yaml.safe_load(f)
+    names = veri.get("names")
+    if isinstance(names, dict):
+        names = [names[k] for k in sorted(names)]
+    if names != SINIFLAR:
+        raise ValueError(
+            f"data.yaml sınıfları beklenenden farklı.\n"
+            f"  beklenen: {SINIFLAR}\n  bulunan : {names}"
+        )
+
+
+def relu_modunu_etkinlestir():
+    """
+    YOLOv8 Conv blokları varsayılan olarak SiLU kullanır.
+    TIDL, SiLU'yu zayıf destekler; bu yüzden aktivasyonu ReLU'ya çevirmek
+    derleme uyumluluğunu artırabilir. Ancak doğruluk düşebilir; bu yüzden
+    varsayılan olarak KAPALIDIR.
+
+    Kullanmak için aşağıdaki satırın yorumunu kaldırıp betiği yeniden çalıştırın.
+    Pretrained ağırlıklar SiLU ile eğitildiği için ReLU'ya geçişte ağırlıklar
+    kısmen uyumsuz olur; eğitim (fine-tune) bu farkı kapatır.
+
+    DOĞRULA: Conv.default_act atamasının kurulu ultralytics sürümünde
+    Conv.__init__ tarafından kullanıldığını `inspect.getsource` ile kontrol edin.
+    """
+    # ultralytics_conv.Conv.default_act = nn.ReLU()
+    pass
+
+
+def egit(args):
+    data_yaml_dogrula(args.data)
+    relu_modunu_etkinlestir()  # ReLU istenirse yukarıdaki fonksiyon içindeki satırı açın
+
+    model = YOLO(args.agirlik)  # yolov8n.pt (COCO ön eğitimli)
+    model.train(
+        data=args.data,
+        imgsz=IMGSZ,
+        epochs=args.epochs,
+        batch=args.batch,
+        device=0 if torch_gpu_var() else "cpu",
+        project="runs",
+        name="sifir_atik",
+        exist_ok=True,
+        patience=20,
+        seed=42,
+    )
+
+    en_iyi = os.path.join("runs", "sifir_atik", "weights", "best.pt")
+    model = YOLO(en_iyi)
+    metrikler = model.val(data=args.data, imgsz=IMGSZ, split="val")
+    print(f"mAP@0.5 (val): {metrikler.box.map50:.4f}")
+
+    # ONNX'e aktarım. Ultralytics export ONNX dosyasını best.pt yanına yazar.
+    onnx_yolu = model.export(
+        format="onnx",
+        imgsz=IMGSZ,
+        opset=11,        # TIDL için opset 11 kullanılıyor
+        simplify=True,   # onnxslim/onnxsim ile graf sadeleştirme
+        dynamic=False,   # sabit girdi: 1x3x320x320
+        half=False,      # FP32 çıkar; int8 kuantizasyonu TIDL tarafında yapılır
+    )
+
+    os.makedirs(args.cikti_klasor, exist_ok=True)
+    hedef = os.path.join(args.cikti_klasor, "sifir_atik_320.onnx")
+    shutil.copy(onnx_yolu, hedef)
+    print(f"ONNX kaydedildi: {hedef}")
+
+
+def torch_gpu_var():
+    import torch
+    return torch.cuda.is_available()
+
+
+def main():
+    p = argparse.ArgumentParser(description="YOLOv8n çöp tespiti ince ayarı ve ONNX aktarımı")
+    p.add_argument("--data", required=True, help="data.yaml yolu (5 sınıf)")
+    p.add_argument("--agirlik", default="yolov8n.pt", help="başlangıç ağırlığı")
+    p.add_argument("--epochs", type=int, default=100)
+    p.add_argument("--batch", type=int, default=32)
+    p.add_argument("--cikti-klasor", default="model", help="ONNX'in kopyalanacağı klasör")
+    egit(p.parse_args())
+
+
+if __name__ == "__main__":
+    main()
