@@ -50,7 +50,7 @@ scp video.mp4 gemstone@192.168.7.2:      # bilgisayarda: videoyu USB kablosuyla 
 sudo beat ~/video.mp4                    # kartta: video oynar, kutular üstünde çıkar
 ```
 
-Video kendi hızında oynar ve bitince program kapanır. Yakındaki insan ve araçlar bulunur; görüntü yüksekliğinin %10'undan küçük nesneler kaçabilir.
+Video önce hazırlanır (720p'de yaklaşık videonun süresi kadar, 1080p'de iki katı), sonra gerçek hızında oynar ve bitince program kapanır. Yakındaki insan ve araçlar bulunur; görüntü yüksekliğinin %10'undan küçük nesneler kaçabilir.
 
 ### Test seti ile değerlendirme
 
@@ -113,7 +113,7 @@ Kaybın çoğu giriş boyunun küçülmesinden geliyor; niceleme ve kart için y
 | C7x, parçalar sırayla yüklenerek (`src/yedek_motor`) | 1,44 sn |
 | C7x, bütün parçalar hep yüklü (`src/c7x_zincir.c`) | **1,20 sn** |
 
-**Canlı kamera.** SAM3 saniyede yaklaşık 0,8 kare işler. Aradaki karelerde kutuları ARM'da çalışan optik akışlı takipçi taşır; ekrandaki kutular bu yüzden **yaklaşık 10 FPS** güncellenir (640×480 görüntüyle; karta bağlı monitörde 1280×720 görüntüyle yaklaşık 7 FPS). Gerçek kamerayla 15 dakikalık kesintisiz çalışmada görüntü en az 8,8, ortanca 9,6 FPS oldu, bellek sızıntısı görülmedi.
+**Canlı kamera.** SAM3 saniyede yaklaşık 0,8 kare işler. Aradaki karelerde kutuları ARM'da çalışan optik akışlı takipçi taşır; ekrandaki kutular bu yüzden **yaklaşık 10 FPS** güncellenir (640×480 görüntüyle; karta bağlı monitörde 1280×720 görüntüyle 5-7 FPS). Gerçek kamerayla 15 dakikalık kesintisiz çalışmada görüntü en az 8,8, ortanca 9,6 FPS oldu, bellek sızıntısı görülmedi.
 
 **Sınırları:**
 - Görüntüye yeni giren nesne hemen değil, yaklaşık 1,4-2,6 saniye sonra işaretlenir.

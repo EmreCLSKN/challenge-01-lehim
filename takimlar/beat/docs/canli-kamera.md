@@ -26,7 +26,7 @@ Durum satırında iki hız ayrı yazar: `goruntu` kutuların güncellenme hızı
 
 ## Kamera
 
-- Web görüntüsünde 640×480, monitörde (`--ekran`) 1280×720 kullanılır. Kartta 1366×768 monitörle ölçülen kutu hızı 1280×720'de yaklaşık 7, 640×480'de yaklaşık 9 FPS'tir; SAM3'ün hızı değişmez.
+- Web görüntüsünde 640×480, monitörde (`--ekran`) 1280×720 kullanılır. Kartta 1366×768 monitörle ölçülen kutu hızı 1280×720'de 5-7, 640×480'de yaklaşık 9 FPS'tir; SAM3'ün hızı değişmez.
 - Görüntü bulanıksa merceğin odak halkasını elle çevirin; denenen kamerada yazılımdan odak ayarı yoktur.
 - C7x belleği yoğun kullanırken 640×480'de USB'den gelen karelerin %5-10'u eksik veriyle gelir, 1280×720'de daha çoğu; program bunları anlayıp atlar (`atlanan kare`).
 - Kablo çıkarsa program kamerayı kendisi yeniden açar; 60 saniyede geri gelmezse durur. Web sayfası da bağlantı kopunca kendisi yeniden bağlanır.
@@ -34,7 +34,7 @@ Durum satırında iki hız ayrı yazar: `goruntu` kutuların güncellenme hızı
 
 ## Video dosyası
 
-`sudo beat video.mp4` kamera yerine dosyayı oynatır. Saniyede en çok 15 kare alınır, uzun kenarı 1280 pikselden büyük kareler küçültülür. Kart videoyu çözmeye yetişemezse video yavaşlar. Ses çalınmaz.
+`sudo beat video.mp4` kamera yerine dosyayı oynatır. Kareler açılışta bir kez çözülür (`video hazırlanıyor: %40`), sonra video gerçek hızında, kameradan geliyormuş gibi oynar. Saniyede 10 kare alınır, uzun kenarı 1280 pikselden büyük kareler küçültülür. En çok ilk 120 saniye oynatılır. 4K videoların hazırlanması uzun sürer; 1080p ya da 720p önerilir. Monitörde ölçülen kutu hızı yaklaşık 5 FPS'tir. Ses çalınmaz.
 
 ## Sorun olursa
 

@@ -31,7 +31,7 @@ from model_yukle import MODEL, load_model
 # ==== AYARLAR (buradan değiştir) ====
 TARGET_FPS = 10              # kutuların en çok bu hızda güncellenmesi istenir (kart yetişemezse düşer)
 CAMERA_SIZE = (640, 480)     # kameradan istenen boy. 1280x720 de olur, ama yük altında eksik gelen kare daha çoktur
-VIDEO_FPS, VIDEO_SIDE = 15, 1280      # video dosyasından saniyede en çok bu kadar kare alınır; uzun kenarı bundan büyük kareler küçültülür
+VIDEO_SIDE, VIDEO_SECONDS = 1280, 120      # video dosyası: uzun kenarı bundan büyük kareler küçültülür; en çok bu kadar saniyesi oynatılır (bellek)
 SCREEN_SIZE = (1280, 720)    # --ekran ile istenen boy: monitörde 640x480 bulanık kalıyor. Kamera vermiyorsa CAMERA_SIZE kullanılır
 JPEG_QUALITY = 75
 PATIENCE = 0.25              # saniye: eksik gelen kare atlanır; son sağlam kare bundan eskiyse görüntü donmasın diye o da kullanılır
@@ -113,38 +113,48 @@ class VideoDevice:
 
 
 class VideoFile:
-    """Video dosyasını (mp4, mov, avi ...) kamera yerine kendi hızında oynatır. Kart çözmeye yetişemezse video yavaşlar, kareler yığılmaz."""
+    """Video dosyasını (mp4, mov, avi ...) kamera yerine gerçek hızında oynatır. Kareler açılışta bir kez çözülüp kameradaki gibi JPEG olarak
+    hazırlanır: oynarken çözmek takibin işlemcisini alıyordu (9 yerine 4 FPS ve ağır çekim)."""
 
     def __init__(self, path):
         if not os.path.isfile(path):
             raise SystemExit(f"Video bulunamadı: {path}")
-        self.video = cv2.VideoCapture(path)
-        if not self.video.isOpened():
-            raise SystemExit(f"Video açılamadı: {path}. mp4 (H.264) ya da avi deneyin.")
-        rate = self.video.get(cv2.CAP_PROP_FPS)
-        self.fps, self.began, self.count = rate if 1 <= rate <= 240 else 25.0, None, 0
-        self.step = max(1, round(self.fps / VIDEO_FPS))
+        video = cv2.VideoCapture(path)
+        rate, total = video.get(cv2.CAP_PROP_FPS), video.get(cv2.CAP_PROP_FRAME_COUNT)
+        rate = rate if 1 <= rate <= 240 else 25.0
+        step, limit = max(1, round(rate / TARGET_FPS)), int(VIDEO_SECONDS * rate)
+        self.frames, self.fps, self.began, self.count, number, shown = [], rate / step, None, 0, 0, time.monotonic()
+        try:
+            while number < limit and video.grab():
+                if number % step == 0:
+                    good, frame = video.retrieve()
+                    if good:
+                        scale = VIDEO_SIDE / max(frame.shape[:2])
+                        frame = frame if scale >= 1 else cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_LINEAR)
+                        self.frames.append(cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 90])[1].ravel())
+                number += 1
+                if time.monotonic() - shown > 1.0:
+                    shown = time.monotonic()
+                    print(f"\rvideo hazırlanıyor: %{min(99, int(100 * number / max(1, min(total, limit))))} ", end="", flush=True)
+        except KeyboardInterrupt:
+            raise SystemExit("\nDurduruldu.")
+        video.release()
+        if not self.frames:
+            raise SystemExit(f"Video açılamadı: {path}. mp4 (H.264) olarak kaydedip deneyin.")
+        cut = f", videonun yalnız ilk {VIDEO_SECONDS} saniyesi" if number >= limit and total > limit else ""
+        print(f"\rvideo hazır: {number / rate:.0f} saniye{cut}      ", flush=True)
 
     def read(self):
         self.began = self.began or time.monotonic()
-        while self.video.grab():
-            number, self.count = self.count, self.count + 1
-            if number % self.step:
-                continue
-            moment = self.began + number / self.fps
-            late = time.monotonic() - moment
-            if late > 0.5:
-                self.began, moment = self.began + late, moment + late
-            time.sleep(max(0.0, -late))
-            good, frame = self.video.retrieve()
-            if not good:
-                continue
-            scale = VIDEO_SIDE / max(frame.shape[:2])
-            return moment, frame if scale >= 1 else cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-        return None
+        if self.count >= len(self.frames):
+            return None
+        moment = self.began + self.count / self.fps
+        time.sleep(max(0.0, moment - time.monotonic()))
+        self.count += 1
+        return moment, self.frames[self.count - 1]
 
     def close(self):
-        self.video.release()
+        pass
 
 
 def open_source(name, size):

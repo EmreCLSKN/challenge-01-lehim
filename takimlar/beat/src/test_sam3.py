@@ -78,12 +78,13 @@ class Video(unittest.TestCase):
             for _ in range(30):
                 writer.write(np.full((1080, 1920, 3), 90, np.uint8))
             writer.release()
-            video, began, items = VideoFile(path), time.monotonic(), []
+            video = VideoFile(path)
+            began, items = time.monotonic(), []
             while (item := video.read()) is not None:
                 items.append(item)
             video.close()
-        self.assertEqual(len(items), 15)                               # 30 kare/sn'den saniyede 15'i alınır
-        self.assertEqual(items[0][1].shape, (720, 1280, 3))
+        self.assertEqual(len(items), 10)                               # 30 kare/sn'den saniyede 10'u alınır
+        self.assertEqual(jpeg_size(items[0][1]), (1280, 720))
         self.assertGreater(time.monotonic() - began, 0.85)             # 1 saniyelik video ~1 saniye sürer
         self.assertTrue(all(second[0] > first[0] for first, second in zip(items, items[1:])))
 
