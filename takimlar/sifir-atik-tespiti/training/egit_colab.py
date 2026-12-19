@@ -42,7 +42,9 @@ def relu_modunu_etkinlestir():
     Model kurulmadan ÖNCE çağrılmalıdır. Ön eğitimli ağırlıklar yüklenir, fine-tune farkı kapatır."""
     import torch.nn as nn
     from ultralytics.nn.modules import conv as ultralytics_conv
-    ultralytics_conv.Conv.default_act = nn.ReLU()
+    for sinif in ("Conv", "ConvTranspose", "RepConv"):
+        if hasattr(ultralytics_conv, sinif):
+            getattr(ultralytics_conv, sinif).default_act = nn.ReLU()
     print("[BİLGİ] Aktivasyon: ReLU")
 
 
@@ -82,6 +84,14 @@ def egit(args):
         dynamic=False,   # sabit girdi: 1x3x320x320
         half=False,      # FP32 çıkar; int8 kuantizasyonu TIDL tarafında yapılır
     )
+
+    if args.relu:
+        # Doğrulama: ReLU gerçekten uygulandıysa grafte "/act/Sigmoid" (SiLU'nun sigmoid kolu) kalmamalı.
+        import onnx
+        silu = [n.name for n in onnx.load(onnx_yolu).graph.node if n.op_type == "Sigmoid" and "/act/" in n.name]
+        if silu:
+            raise SystemExit(f"HATA: --relu verildi ama ONNX'te {len(silu)} SiLU sigmoid düğümü var: {silu[:3]}")
+        print("[BİLGİ] Doğrulandı: ONNX'te SiLU yok (ReLU).")
 
     os.makedirs(args.cikti_klasor, exist_ok=True)
     hedef = os.path.join(args.cikti_klasor, "sifir_atik_320.onnx")
