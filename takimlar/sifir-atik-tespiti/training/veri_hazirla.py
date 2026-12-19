@@ -16,6 +16,7 @@ import argparse
 import json
 import random
 import shutil
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -35,15 +36,38 @@ ESLEME = {
 KIMLIK_SINIF = {k: SINIFLAR.index(ad) for ad, kl in ESLEME.items() for k in kl}
 
 
-def indir(url, hedef):
+UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36"}
+
+
+def indir(adresler, hedef):
+    """Adresleri sırayla dener (tarayıcı User-Agent'ı ile; boş adresler atlanır). 640 px'e küçültür."""
     if hedef.exists():
         return True
+    for url in [u for u in adresler if u]:
+        for _ in range(3):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as yanit:
+                    veri = yanit.read()
+                hedef.write_bytes(veri)
+                kucult(hedef)
+                return True
+            except Exception as e:  # noqa: BLE001
+                son = f"{url} ({e})"
+                time.sleep(1)
+    print(f"[UYARI] indirilemedi: {son if 'son' in dir() else adresler}")
+    return False
+
+
+def kucult(yol, en_buyuk=640):
+    """Uzun kenarı 640 px'ten büyükse küçültür (etiketler oranlı olduğu için değişmez)."""
     try:
-        urllib.request.urlretrieve(url, hedef)
-        return True
-    except Exception as e:  # noqa: BLE001
-        print(f"[UYARI] indirilemedi: {url} ({e})")
-        return False
+        from PIL import Image
+        with Image.open(yol) as im:
+            if max(im.size) > en_buyuk:
+                oran = en_buyuk / max(im.size)
+                im.convert("RGB").resize((round(im.width * oran), round(im.height * oran))).save(yol, quality=92)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def main():
@@ -93,7 +117,7 @@ def main():
             img_d, lab_d = cikti / "images" / ad, cikti / "labels" / ad
         img_d.mkdir(parents=True, exist_ok=True)
         lab_d.mkdir(parents=True, exist_ok=True)
-        if not a.indirme_yok and not indir(r["flickr_640_url"], img_d / f"{stem}.jpg"):
+        if not a.indirme_yok and not indir([r.get("flickr_640_url"), r.get("flickr_url")], img_d / f"{stem}.jpg"):
             return None
         w, h = r["width"], r["height"]
         satirlar = []
@@ -107,6 +131,9 @@ def main():
         sonuc = list(ex.map(isle, isler))
     for ad in bolme:
         print(f"{ad}: {sum(s == ad for s in sonuc)} görüntü")
+    if sum(s is not None for s in sonuc) < 0.5 * len(sonuc):
+        raise SystemExit("Görüntülerin yarısından fazlası indirilemedi; ağ bağlantısını kontrol edip yeniden çalıştırın "
+                         "(inenler atlanır).")
 
     sayim = [0] * 5
     for lst in kutular.values():
