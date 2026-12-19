@@ -7,7 +7,7 @@
   "kalibrasyon_karesi": 40,
   "kalibrasyon_iterasyonu": 15,
   "hassas_katmanlar": "",
-  "derleme_suresi_sn": 434.41,
+  "derleme_suresi_sn": 479.5,
   "subgraph_sayisi": 1,
   "io_dosya_sayisi": 1,
   "dosya_sayisi": 4,
@@ -49,7 +49,7 @@
       "k11_uygun": true
     }
   ],
-  "model_sha256": "3aa68aaa761ce159007aca6cfda25c67bd76e34018af7876bf950e6d7ff97e77",
+  "model_sha256": "5f63656810da2b68715d4ab8d9f9b00fb3d60aee35cb1790d60d96ffb39d91c3",
   "tidl_tools_surumu": "11_00_06_00",
   "c7x_firmware_surumu": "11_00_00_00",
   "o1_gercek_kart": {
