@@ -136,7 +136,8 @@ def derle(args):
         provider_options=[provider_options, {}],
     )
     # EP açılamazsa onnxruntime sessizce CPU'ya düşer; bu durumda derleme olmaz, hata ver.
-    if sess.get_providers()[0] != "TIDLCompilationProvider":
+    # Derleme oturumu provider listesinde TIDLExecutionProvider adıyla görünebilir; ikisi de geçerli.
+    if sess.get_providers()[0] not in ("TIDLCompilationProvider", "TIDLExecutionProvider"):
         sys.exit(f"HATA: TIDLCompilationProvider başlatılamadı (provider'lar: {sess.get_providers()}). "
                  "Yukarıdaki 'EP Error' ve eksik kütüphane çıktısına bakın; LD_LIBRARY_PATH'in "
                  "tidl_tools klasörünü içerdiğinden emin olun.")
