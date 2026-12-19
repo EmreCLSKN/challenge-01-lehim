@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# dosya: sam3_canli.py — v5 (--ekran: görüntü karta bağlı monitörde): T3 Gemstone O1'de canlı kameradan insan + araç tespiti (SAM3 + takipçi)
+# dosya: sam3_canli.py — v6 (monitörde 1280x720 kamera görüntüsü): T3 Gemstone O1'de canlı kameradan insan + araç tespiti (SAM3 + takipçi)
 #
 #   sudo su; source /opt/t3-edgeai-env
 #   python3 sam3_canli.py --adres 192.168.7.2                     USB kamera; bilgisayardan http://192.168.7.2:8080
@@ -31,6 +31,7 @@ from model_yukle import MODEL, load_model
 # ==== AYARLAR (buradan değiştir) ====
 TARGET_FPS = 10              # kutuların en çok bu hızda güncellenmesi istenir (kart yetişemezse düşer)
 CAMERA_SIZE = (640, 480)     # kameradan istenen boy. 1280x720 de olur, ama yük altında eksik gelen kare daha çoktur
+SCREEN_SIZE = (1280, 720)    # --ekran ile istenen boy: monitörde 640x480 bulanık kalıyor. Kamera vermiyorsa CAMERA_SIZE kullanılır
 JPEG_QUALITY = 75
 PATIENCE = 0.25              # saniye: eksik gelen kare atlanır; son sağlam kare bundan eskiyse görüntü donmasın diye o da kullanılır
 SILENCE, RECONNECT = 3.0, 60.0     # saniye: kamera bu kadar susarsa yeniden açılır; bu kadar sürede geri gelmezse program durur
@@ -46,6 +47,9 @@ class UsbCamera:
         self.lib.kamera_kare.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_long, ctypes.c_double, ctypes.POINTER(ctypes.c_long), ctypes.POINTER(ctypes.c_double)]
         self.buffer, self.number, self.moment = np.empty(4 << 20, np.uint8), ctypes.c_long(0), ctypes.c_double(0)
         status = self.lib.kamera_ac(*size)
+        if status == -2 and size != CAMERA_SIZE:              # kamerada bu boy yok
+            self.size = size = CAMERA_SIZE
+            status = self.lib.kamera_ac(*size)
         for _ in range(3):
             if status not in (-4, -5):
                 break
@@ -53,7 +57,7 @@ class UsbCamera:
             time.sleep(0.5)
             status = self.lib.kamera_ac(*size)
         if status:
-            raise SystemExit({-1: "USB kamera bulunamadı: kablosunu kontrol edin (lsusb).", -2: f"Kamera {size[0]}x{size[1]} MJPEG vermiyor: CAMERA_SIZE'ı değiştirin.",
+            raise SystemExit({-1: "USB kamera bulunamadı: kablosunu kontrol edin (lsusb).", -2: f"Kamera {size[0]}x{size[1]} MJPEG vermiyor: --boy ile başka boy deneyin.",
                               -3: "Kameraya erişilemedi: 'sudo su' ile root olun; başka program kullanıyor olabilir."}.get(status, f"Kamera başlatılamadı (kod {status}): söküp takın."))
 
     def read(self):
@@ -181,7 +185,7 @@ class Decoder:
 
 class Live:
     def __init__(self, args):
-        self.source = open_source(args.kaynak, CAMERA_SIZE)             # önce kamera: yoksa modelin yüklenmesi boşuna beklenmez
+        self.source = open_source(args.kaynak, args.boy)             # önce kamera: yoksa modelin yüklenmesi boşuna beklenmez
         try:
             self.model = load_model(args.model, args.yedek)
         except BaseException:
@@ -264,7 +268,9 @@ class Live:
                 time.sleep(0.003)
                 continue
             last, moment, data = item
-            frame, clean = decode(data, self.half)
+            sharp = self.screen is not None and self.half      # monitöre tam boy, takipçiye ve SAM3'e yarı boy
+            whole, clean = decode(data, self.half and not sharp)
+            frame = cv2.resize(whole, self.shape[::-1], interpolation=cv2.INTER_AREA) if sharp and whole is not None else whole
             if frame is None or (not clean and moment - clean_moment < PATIENCE):
                 skipped += 1
                 continue
@@ -285,10 +291,10 @@ class Live:
             if self.viewers:
                 self.publish(draw(frame.copy(), boxes, names, note))      # kopyaya çizilir: aynı kareyi SAM3 de okuyor olabilir
             if self.screen:
-                large, scale = self.screen.fit(frame)
+                large = self.screen.fit(whole)
                 totals = [(f"{name}: {sum(1 for box in boxes if box[1] == label)}", 1.0) for label, name in enumerate(names)]
-                self.screen.show(draw(large, boxes, names, "" if self.screen.free >= ekran.PANEL_MIN else note, scale), [("BEAT Goz", 1.2), ("SAM3 | T3 Gemstone O1", 0.6), ("", 1.0), *totals, ("", 1.0), (f"Kutular: {rate:.1f} FPS", 0.65),
-                                  (f"SAM3: {period:.1f} sn'de bir", 0.65), (f"Sonuc yasi: {age:.1f} sn", 0.65), ("", 1.0), ("Durdurmak icin Ctrl+C", 0.45)])
+                self.screen.show(draw(large, boxes, names, "", large.shape[1] / self.shape[1]), [
+                    ("BEAT Goz", 1.2), ("SAM3 / T3 Gemstone O1", 0.6), ("", 1.0), *totals, ("", 1.0), (f"Kutular {rate:.1f} FPS", 0.65), (f"SAM3 {period:.1f} sn'de bir", 0.65), (f"Sonuc yasi {age:.1f} sn", 0.65)])
             if record:
                 self.log.append({"kare": last, "an": moment, "gecikme": time.monotonic() - moment, "kutular": [[int(box[1]), round(box[2], 4), *[round(float(value) / self.shape[1 - side % 2], 5) for side, value in enumerate(box[3:])]] for box in boxes]})
             if tick - report > 2.0:
@@ -378,9 +384,11 @@ def main():
     parser.add_argument("--adres", default="127.0.0.1", help="192.168.7.2: yalnız USB kablosuyla bağlı bilgisayardan izlenir")
     parser.add_argument("--port", type=int, default=8080, help="0: web görüntüsü yok")
     parser.add_argument("--ekran", action="store_true", help="görüntüyü karta bağlı HDMI monitöre çiz")
+    parser.add_argument("--boy", type=lambda text: tuple(int(value) for value in text.lower().split("x")), help="kameradan istenen boy (varsayılan 640x480, --ekran ile 1280x720)")
     parser.add_argument("--esik", type=float, help="en düşük skor (varsayılan 0.5)"), parser.add_argument("--sure", type=float, default=0, help="saniye sonra dur (0: Ctrl+C'ye kadar)")
     parser.add_argument("--kayit", help="ekrandaki kutuları JSON olarak buraya yaz (ölçüm için)")
     args = parser.parse_args()
+    args.boy = args.boy or (SCREEN_SIZE if args.ekran else CAMERA_SIZE)
     if args.ekran:
         ekran.check()                                         # monitör yoksa model boşuna yüklenmesin
     live = Live(args)

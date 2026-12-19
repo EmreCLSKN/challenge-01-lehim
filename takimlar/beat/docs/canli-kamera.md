@@ -21,6 +21,7 @@ Minimal imajda masaüstü gerekmez; görüntü doğrudan ekran belleğine çizil
 | `--kaynak usb` | USB kamera (varsayılan). `/dev/video` numarası ya da MJPEG video dosyası da verilebilir |
 | `--adres`, `--port` | Web görüntüsünün adresi; `--port 0` kapatır |
 | `--ekran` | Görüntüyü karta bağlı HDMI monitöre çizer |
+| `--boy 640x480` | Kameradan istenen boy. Varsayılan 640×480, `--ekran` ile 1280×720 |
 | `--esik 0.5` | En düşük güven |
 | `--sure 60` | Bu kadar saniye sonra dur |
 | `--yedek` | Hızlı motor yerine parçaları sırayla yükleyen motoru kullan |
@@ -29,7 +30,9 @@ Durum satırında iki hız ayrı yazar: `goruntu` kutuların güncellenme hızı
 
 ## Kamera
 
-- 640×480 kullanılır. C7x belleği yoğun kullanırken USB'den gelen karelerin %5-10'u eksik veriyle gelir; program bunları anlayıp atlar (`atlanan kare`).
+- Web görüntüsünde 640×480, monitörde (`--ekran`) 1280×720 kullanılır. Kartta 1366×768 monitörle ölçülen kutu hızı 1280×720'de yaklaşık 7, 640×480'de yaklaşık 9 FPS'tir; SAM3'ün hızı değişmez.
+- Görüntü bulanıksa merceğin odak halkasını elle çevirin; denenen kamerada yazılımdan odak ayarı yoktur.
+- C7x belleği yoğun kullanırken 640×480'de USB'den gelen karelerin %5-10'u eksik veriyle gelir, 1280×720'de daha çoğu; program bunları anlayıp atlar (`atlanan kare`).
 - Kablo çıkarsa program kamerayı kendisi yeniden açar; 60 saniyede geri gelmezse durur. Web sayfası da bağlantı kopunca kendisi yeniden bağlanır.
 - Karanlıkta kamera pozlamayı uzatır ve kendi hızı saniyede 5-10 kareye düşer.
 

@@ -8,7 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import takip
-from ekran import SHADE, strip
+from ekran import SHADE, Screen, strip
 from sam3_canli import COLORS, draw, jpeg_size
 from sam3_hizli import suppress, to_patches
 
@@ -78,6 +78,16 @@ class Cizim(unittest.TestCase):
         row = strip("cok uzun bir bilgi satiri, sutundan genis", 1.0, 480, 70)
         self.assertEqual(row.shape, (70, 480, 4))
         self.assertTrue((row[:, -10:, :3] == SHADE).all() and (row[:, :, :3] != SHADE).any())
+
+    def test_seridi_goruntunun_ustundeki_bos_yere_yazar(self):
+        screen = Screen.__new__(Screen)                                # gerçek monitör açılmadan: 1366x768, görüntü 1280x720
+        screen.width, screen.height, screen.drawn, screen.bar, screen.panel = 1366, 768, 0.0, None, {}
+        screen.pixels = np.zeros((768, 1366, 4), np.uint8)
+        large = screen.fit(np.full((720, 1280, 3), 200, np.uint8))
+        self.assertEqual(large.shape, (720, 1280, 4))                  # büyütülmedi
+        screen.show(large, [("BEAT", 1.0), ("insan: 1", 1.0)])
+        self.assertTrue((screen.pixels[48:, 43:1323, :3] == 200).all())
+        self.assertTrue((screen.pixels[:48, :, :3] == 255).any())
 
 
 if __name__ == "__main__":
