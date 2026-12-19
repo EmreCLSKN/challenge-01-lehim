@@ -1,2 +1,2 @@
-# Sistem paketleri (paket=sürüm). Stockfish: Ubuntu 22.04 deposundaki sürüm, kartta apt-cache policy ile doğrulanacak.
-stockfish=14.1-1
+# Değerlendirme (degerlendir.sh) için ek sistem paketi gerekmez.
+# Canlı demo (src/canli.py) Stockfish kullanır; kartta ayrıca kurulur: sudo apt install stockfish=14.1-1

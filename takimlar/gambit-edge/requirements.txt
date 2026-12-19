@@ -1,2 +1,2 @@
-# Ek Python paketleri (referans ortamda onnxruntime-tidl, numpy, opencv ve PyYAML hazır geliyor; kartta doğrulanacak)
-chess==1.11.2
+# Değerlendirme (degerlendir.sh) için ek Python paketi gerekmez: referans ortamdaki onnxruntime-tidl, numpy, opencv ve PyYAML yeterli.
+# Canlı demo (src/canli.py) python-chess kullanır; kartta ayrıca kurulur: pip install chess==1.11.2

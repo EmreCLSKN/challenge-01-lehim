@@ -28,9 +28,10 @@ Referans ortam: T3 Gemstone OS Minimal v2026.1 (Ubuntu 22.04) + t3-gem-o1-edgeai
 Kurulum tamamlandıktan sonra uygulama internet bağlantısı olmadan çalışmalıdır.
 
 ```bash
-# Kurulum (kartta, internet varken bir kez)
-sudo apt install $(grep -v '^#' takimlar/gambit-edge/apt.txt)
-pip install -r takimlar/gambit-edge/requirements.txt
+# Değerlendirme (degerlendir.sh) referans ortam dışında paket istemez.
+# Canlı demo için kurulum (kartta, internet varken bir kez):
+sudo apt install stockfish=14.1-1
+pip install chess==1.11.2
 
 # Uygulamayı çalıştırma (internetsiz)
 sudo su; source /opt/t3-edgeai-env
