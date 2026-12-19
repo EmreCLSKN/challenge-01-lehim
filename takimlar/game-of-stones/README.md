@@ -16,7 +16,7 @@ Depozito Yönetim Sistemi (DOA) kapsamında geri dönüşüm noktalarında kabı
 
 ## Donanım düzeneği
 
-TODO: kamera modeli ve bağlantısı (USB / MIPI CSI), ışık kutusu ölçüleri ve aydınlatma, arka plan. Fotoğraf: `docs/duzenek.jpg` (çekilince eklenecek).
+Ön eleme aşamasında fiziksel O1 kartı, ışık kutusu ya da sabit kamera düzeneği kullanılmamıştır. Modelin ölçülen bütün çıkarımları T3 Gemstone'un uzaktan erişim O1 kartında `TIDLExecutionProvider` ile koşar. Canlı demo arayüzü `src/canli.py` yerel bilgisayarda dizüstünün dahili USB kamerasıyla, oda ışığında ve düz, açık renkli bir zemin önünde çalıştırılır. Nesneler kameraya elle gösterilir. Ayrı aydınlatma ya da kamera sabitleme olmadığı için düzenek fotoğrafı eklenmemiştir. Fiziksel kart, ışık kutusu ve enerji ölçümü final aşamasına bırakılmıştır.
 
 ## Kurulum ve çalıştırma
 
@@ -32,7 +32,7 @@ pip install -r requirements.txt   # pillow==12.3.0
 # Yerel deneme (kök dizinden değil, takım klasöründen)
 bash degerlendir.sh
 
-# Canlı demo, PC: boş ışık kutusuyla başlatın, tarayıcıda http://localhost:8080 açın (docs/canli_tasarim.md)
+# Canlı demo, PC: kamera boş zemine bakarken başlatın, tarayıcıda http://localhost:8080 açın (docs/canli_tasarim.md)
 python3 src/canli.py --kamera 0
 # Canlı demo, O1 (TIDL; açılmazsa hata verir): tarayıcıda http://<kart-ip>:8080. cv2 kurulumu: docs/canli_tasarim.md
 sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py --kamera /dev/video2 --tidl-zorunlu'
