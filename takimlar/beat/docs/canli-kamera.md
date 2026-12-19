@@ -14,7 +14,7 @@ sudo beat
 
 | Seçenek | Anlamı |
 |---|---|
-| `--kaynak usb` | USB kamera (varsayılan). `/dev/video` numarası ya da MJPEG video dosyası da verilebilir |
+| `--kaynak usb` | USB kamera (varsayılan). `/dev/video` numarası ya da video dosyası da verilebilir; `sudo beat video.mp4` aynı işi yapar |
 | `--adres`, `--port` | Web görüntüsünün adresi; `--port 0` kapatır |
 | `--ekran` | Görüntüyü karta bağlı HDMI monitöre çizer |
 | `--boy 640x480` | Kameradan istenen boy. Varsayılan 640×480, `--ekran` ile 1280×720 |
@@ -32,10 +32,15 @@ Durum satırında iki hız ayrı yazar: `goruntu` kutuların güncellenme hızı
 - Kablo çıkarsa program kamerayı kendisi yeniden açar; 60 saniyede geri gelmezse durur. Web sayfası da bağlantı kopunca kendisi yeniden bağlanır.
 - Karanlıkta kamera pozlamayı uzatır ve kendi hızı saniyede 5-10 kareye düşer.
 
+## Video dosyası
+
+`sudo beat video.mp4` kamera yerine dosyayı oynatır. Saniyede en çok 15 kare alınır, uzun kenarı 1280 pikselden büyük kareler küçültülür. Kart videoyu çözmeye yetişemezse video yavaşlar. Ses çalınmaz.
+
 ## Sorun olursa
 
 - **`C7x ... Kartı yeniden başlatıp deneyin`:** bir parça yüklenemeyince C7x'in belleği kirli kalır, yalnız yeniden başlatma düzeltir.
 - **`Monitör bulunamadı`:** HDMI kablosunu takıp kartı yeniden başlatın.
+- **`Video açılamadı`:** videoyu mp4 (H.264) olarak kaydedin.
 - **`USB kamera bulunamadı`:** kamerayı söküp takın, `lsusb` ile bakın.
 - **`Kameraya erişilemedi`:** `sudo su` ile root olun.
 - Kart uzun çalışmada 81-83 °C'de durur; fan ya da soğutucu önerilir.

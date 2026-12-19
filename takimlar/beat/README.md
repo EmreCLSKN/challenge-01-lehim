@@ -41,6 +41,17 @@ sudo beat             # uygulamayı açar; Ctrl+C ile durur
 
 Açılış yaklaşık 10 saniye sürer. Kurulumdan sonra internet gerekmez. Ek Python ya da sistem paketi de gerekmez: numpy, OpenCV, derleyici ve TIDL kitaplığı referans ortamla gelir. Seçenekler ve sorun giderme: [docs/canli-kamera.md](docs/canli-kamera.md).
 
+### Kendi videonuzla deneme
+
+Kamera yerine bir video dosyası verilebilir (mp4, mov, avi). Videoyu karta kopyalayıp adını yazın:
+
+```bash
+scp video.mp4 gemstone@192.168.7.2:      # bilgisayarda: videoyu USB kablosuyla bağlı karta kopyalar
+sudo beat ~/video.mp4                    # kartta: video oynar, kutular üstünde çıkar
+```
+
+Video kendi hızında oynar ve bitince program kapanır. Yakındaki insan ve araçlar bulunur; görüntü yüksekliğinin %10'undan küçük nesneler kaçabilir.
+
 ### Test seti ile değerlendirme
 
 Repo kök dizininden; `kur.sh` gerekmez. Modeli kendisi indirir, kurar ve `test-seti/`'ni ölçer, yaklaşık 4 dakika sürer:

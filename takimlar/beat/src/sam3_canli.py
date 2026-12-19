@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# dosya: sam3_canli.py — v6 (monitörde 1280x720 kamera görüntüsü): T3 Gemstone O1'de canlı kameradan insan + araç tespiti (SAM3 + takipçi)
+# dosya: sam3_canli.py — v7 (--kaynak her tür video dosyasını açar): T3 Gemstone O1'de canlı kameradan insan + araç tespiti (SAM3 + takipçi)
 #
 #   sudo su; source /opt/t3-edgeai-env
 #   python3 sam3_canli.py --adres 192.168.7.2                     USB kamera; bilgisayardan http://192.168.7.2:8080
 #   python3 sam3_canli.py --ekran                                görüntü karta bağlı HDMI monitörde (masaüstü gerekmez)
-#   python3 sam3_canli.py --kaynak video.avi --sure 60            MJPEG video dosyasıyla deneme
+#   python3 sam3_canli.py --kaynak video.mp4                      kamera yerine video dosyası
 #
 # NASIL ÇALIŞIR: SAM3 bu kartta saniyede 5 kare işleyemez. Arka planda sürekli en yeni kareyi işler (nesneyi BULAN odur); aradaki her
 # karede kutuları optik akışlı takipçi taşır. Ekranda iki hız ayrı yazar: "goruntu" kutuların güncellenme hızı, "SAM3" yeni nesne
@@ -31,6 +31,7 @@ from model_yukle import MODEL, load_model
 # ==== AYARLAR (buradan değiştir) ====
 TARGET_FPS = 10              # kutuların en çok bu hızda güncellenmesi istenir (kart yetişemezse düşer)
 CAMERA_SIZE = (640, 480)     # kameradan istenen boy. 1280x720 de olur, ama yük altında eksik gelen kare daha çoktur
+VIDEO_FPS, VIDEO_SIDE = 15, 1280      # video dosyasından saniyede en çok bu kadar kare alınır; uzun kenarı bundan büyük kareler küçültülür
 SCREEN_SIZE = (1280, 720)    # --ekran ile istenen boy: monitörde 640x480 bulanık kalıyor. Kamera vermiyorsa CAMERA_SIZE kullanılır
 JPEG_QUALITY = 75
 PATIENCE = 0.25              # saniye: eksik gelen kare atlanır; son sağlam kare bundan eskiyse görüntü donmasın diye o da kullanılır
@@ -111,38 +112,44 @@ class VideoDevice:
         self.capture.release()
 
 
-class MjpegFile:
-    """MJPEG videoyu gerçek zamanlı oynatır (kamera yerine, deneme için). Kareler kameradaki gibi JPEG olarak verilir."""
+class VideoFile:
+    """Video dosyasını (mp4, mov, avi ...) kamera yerine kendi hızında oynatır. Kart çözmeye yetişemezse video yavaşlar, kareler yığılmaz."""
 
-    def __init__(self, path, fps=10.0):
-        with open(path, "rb") as file:
-            data = file.read()
-        self.frames, start = [], data.find(b"\xff\xd8\xff")
-        while start >= 0:
-            following = data.find(b"\xff\xd8\xff", start + 3)
-            stop = data.rfind(b"\xff\xd9", start, following if following > 0 else len(data))
-            self.frames.append(np.frombuffer(data[start:stop + 2], np.uint8))
-            start = following
-        if not self.frames:
-            raise SystemExit(f"{path}: içinde JPEG kare yok (MJPEG video olmalı).")
-        self.began, self.fps, self.count = None, fps, 0
+    def __init__(self, path):
+        if not os.path.isfile(path):
+            raise SystemExit(f"Video bulunamadı: {path}")
+        self.video = cv2.VideoCapture(path)
+        if not self.video.isOpened():
+            raise SystemExit(f"Video açılamadı: {path}. mp4 (H.264) ya da avi deneyin.")
+        rate = self.video.get(cv2.CAP_PROP_FPS)
+        self.fps, self.began, self.count = rate if 1 <= rate <= 240 else 25.0, None, 0
+        self.step = max(1, round(self.fps / VIDEO_FPS))
 
     def read(self):
         self.began = self.began or time.monotonic()
-        if self.count >= len(self.frames):
-            return None
-        moment = self.began + self.count / self.fps
-        time.sleep(max(0.0, moment - time.monotonic()))
-        self.count += 1
-        return moment, self.frames[self.count - 1]
+        while self.video.grab():
+            number, self.count = self.count, self.count + 1
+            if number % self.step:
+                continue
+            moment = self.began + number / self.fps
+            late = time.monotonic() - moment
+            if late > 0.5:
+                self.began, moment = self.began + late, moment + late
+            time.sleep(max(0.0, -late))
+            good, frame = self.video.retrieve()
+            if not good:
+                continue
+            scale = VIDEO_SIDE / max(frame.shape[:2])
+            return moment, frame if scale >= 1 else cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+        return None
 
     def close(self):
-        pass
+        self.video.release()
 
 
 def open_source(name, size):
     if name != "usb" and not name.isdigit():
-        return MjpegFile(name)
+        return VideoFile(name)
     if name.isdigit():
         return VideoDevice(int(name), size)
     for path in sorted(glob.glob("/sys/class/video4linux/video*")):           # uvcvideo yüklüyse çekirdek sürücüsü tercih edilir
@@ -213,7 +220,7 @@ class Live:
         while self.alive:
             item = self.source.read()
             if item is None:
-                if self.alive and not isinstance(self.source, MjpegFile):
+                if self.alive and not isinstance(self.source, VideoFile):
                     raise RuntimeError("kamera koptu ve geri gelmedi: kablosunu kontrol edin")
                 return
             self.latest, number = (number, *item), number + 1
@@ -380,7 +387,7 @@ def main():
     parser = argparse.ArgumentParser(description="Canlı SAM3: insan + araç (T3 Gemstone O1)")
     parser.add_argument("--model", default=MODEL, help="model klasörü (varsayılan: model/canli/336x336)")
     parser.add_argument("--yedek", action="store_true", help="hızlı motor yerine yedek (sıralı) motoru kullan")
-    parser.add_argument("--kaynak", default="usb", help="usb, /dev/video numarası ya da MJPEG video dosyası")
+    parser.add_argument("--kaynak", default="usb", help="usb, /dev/video numarası ya da video dosyası")
     parser.add_argument("--adres", default="127.0.0.1", help="192.168.7.2: yalnız USB kablosuyla bağlı bilgisayardan izlenir")
     parser.add_argument("--port", type=int, default=8080, help="0: web görüntüsü yok")
     parser.add_argument("--ekran", action="store_true", help="görüntüyü karta bağlı HDMI monitöre çiz")

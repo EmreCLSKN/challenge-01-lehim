@@ -1,5 +1,7 @@
 """Kart gerektirmeyen testler: ön işleme, NMS, takipçi, JPEG başlığı, çizim. Çalıştırma: python3 src/test_sam3.py"""
 import sys
+import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -9,7 +11,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import takip
 from ekran import SHADE, Screen, strip
-from sam3_canli import COLORS, draw, jpeg_size
+from sam3_canli import COLORS, VideoFile, draw, jpeg_size
 from sam3_hizli import suppress, to_patches
 
 INFO = {"genislik": 336, "yukseklik": 336, "izgara": [24, 24]}
@@ -66,6 +68,28 @@ class Jpeg(unittest.TestCase):
     def test_basliktan_boy(self):
         data = cv2.imencode(".jpg", scene())[1].ravel()
         self.assertEqual(jpeg_size(data), (320, 240))
+
+
+class Video(unittest.TestCase):
+    def test_kendi_hizinda_oynar_buyuk_kareyi_kucultur_ve_biter(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = str(Path(folder) / "deneme.avi")
+            writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"MJPG"), 30, (1920, 1080))
+            for _ in range(30):
+                writer.write(np.full((1080, 1920, 3), 90, np.uint8))
+            writer.release()
+            video, began, items = VideoFile(path), time.monotonic(), []
+            while (item := video.read()) is not None:
+                items.append(item)
+            video.close()
+        self.assertEqual(len(items), 15)                               # 30 kare/sn'den saniyede 15'i alınır
+        self.assertEqual(items[0][1].shape, (720, 1280, 3))
+        self.assertGreater(time.monotonic() - began, 0.85)             # 1 saniyelik video ~1 saniye sürer
+        self.assertTrue(all(second[0] > first[0] for first, second in zip(items, items[1:])))
+
+    def test_olmayan_dosya(self):
+        with self.assertRaises(SystemExit):
+            VideoFile("yok.mp4")
 
 
 class Cizim(unittest.TestCase):
