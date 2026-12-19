@@ -27,3 +27,19 @@ cp /content/challenge-01/takimlar/sifir-atik-tespiti/training/modelmaker_config.
 setsid nohup ./run_modelmaker.sh AM67A /content/modelmaker_config.yaml > /content/mm.log 2>&1 &
 sleep 90; tail -25 /content/mm.log
 ```
+
+## mmcv'yi CUDA ile kaynaktan derle (`--no-build-isolation`) + matplotlib düzeltmesi + eğitimi başlat
+mmcv 2.2.0 için torch 2.4'e uygun hazır wheel yok; `mim`/pip yalıtılmış ortamda derlerken torch'u göremediği için düşer.
+```
+%%bash
+source /content/mm310/bin/activate
+export MPLBACKEND=Agg
+which nvcc || ls /usr/local/cuda*/bin/nvcc
+python -c "import torch;print('torch cuda', torch.version.cuda)"
+pip install -q ninja
+export CUDA_HOME=$(dirname $(dirname $(which nvcc || echo /usr/local/cuda/bin/nvcc)))
+export FORCE_CUDA=1 MMCV_WITH_OPS=1 TORCH_CUDA_ARCH_LIST="7.5" MAX_JOBS=4
+pip install --no-input --no-build-isolation mmcv==2.2.0 2>&1 | tail -40
+echo "=== kontrol ==="
+python -c "import mmcv, mmdet, edgeai_benchmark; from mmcv.ops import nms; print('mmcv', mmcv.__version__, 'mmdet', mmdet.__version__, 'TAMAM')"
+```
