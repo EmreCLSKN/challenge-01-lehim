@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="454" viewBox="0 0 1120 454" role="img" aria-labelledby="title desc">
+  <title id="title">Adaptive Edge Intelligence mimarisi</title>
+  <desc id="desc">Kayıtlı video TIDL hızlandırıcıda nesne tespitine, CPU'da nesne belleği ve ilişkiler üzerinden komut ve olay çıktısına dönüşür.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#0a1b2b"/><stop offset="1" stop-color="#132739"/>
+    </linearGradient>
+    <pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M 34 0 H 0 V 34" fill="none" stroke="#375069" opacity=".28"/></pattern>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 5 L0 10" fill="none" stroke="#90aabd" stroke-width="2"/></marker>
+  </defs>
+  <rect width="1120" height="454" rx="28" fill="url(#bg)"/>
+  <rect x="20" y="20" width="1080" height="414" rx="15" fill="url(#grid)" stroke="#31495b"/>
+  <g font-family="DejaVu Sans, sans-serif">
+    <text x="52" y="68" fill="#78edcd" font-size="16" font-weight="bold" letter-spacing="2">T3 GEMSTONE O1  /  EDGE AI</text>
+    <text x="52" y="125" fill="#f7fbff" font-size="44" font-weight="bold">Adaptive Edge Intelligence</text>
+    <text x="54" y="163" fill="#c5d5e3" font-size="22">Kayıtlı trafik videosundan takip, ilişki ve komut çıktısına</text>
+    <g fill="#162d42" stroke="#506879" stroke-width="1.5">
+      <rect x="52" y="216" width="230" height="116" rx="13"/>
+      <rect x="311" y="216" width="230" height="116" rx="13" stroke="#78edcd"/>
+      <rect x="570" y="216" width="230" height="116" rx="13" stroke="#f5ba71"/>
+      <rect x="829" y="216" width="238" height="116" rx="13"/>
+    </g>
+    <g stroke="#90aabd" stroke-width="2" marker-end="url(#arrow)">
+      <path d="M 287 274 H 306"/><path d="M 546 274 H 565"/><path d="M 805 274 H 824"/>
+    </g>
+    <g font-size="12" font-weight="bold" letter-spacing="1.6">
+      <text x="71" y="243" fill="#c8dbec">01  /  GİRDİ</text><text x="330" y="243" fill="#78edcd">02  /  NPU · TIDL</text>
+      <text x="589" y="243" fill="#f5ba71">03  /  ARM CPU</text><text x="848" y="243" fill="#c8dbec">04  /  ÇIKTI</text>
+    </g>
+    <g font-size="22" font-weight="bold" fill="#f7fbff">
+      <text x="71" y="277">Trafik videosu</text><text x="330" y="277">Nesne tespiti</text>
+      <text x="589" y="277">Takip ve ilişkiler</text><text x="848" y="277">Komut ve olay</text>
+    </g>
+    <g font-size="15" fill="#c5d5e3">
+      <text x="71" y="308">Kayıtlı dosya</text><text x="330" y="308">Nano Lite · 416 × 416</text>
+      <text x="589" y="308">Kimlik · nesne belleği</text><text x="848" y="308">Hedef ID · NEAR / SEPARATE</text>
+      <text x="54" y="390">Çıkarım ve kararlar O1 üzerinde  •  Gösterim: V10 / 480 px</text>
+    </g>
+  </g>
+</svg>
