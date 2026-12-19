@@ -10,6 +10,7 @@
 | `c7x_zincir.c` | Parçaları iki C7x çekirdeğinde TIDL-RT ile çalıştıran motor |
 | `c7x_havuz.c` | TI kitaplığının sınırlarını genişletir (`LD_PRELOAD`) |
 | `usb_kamera.c` | Çekirdek sürücüsü olmadan USB kamera; eksik kareyi bildiren JPEG çözücü |
+| `ekran.py` | Görüntüyü masaüstü olmadan karta bağlı monitöre çizer (`--ekran`) |
 | `takip.py` | İki SAM3 sonucu arasında kutuları taşıyan takipçi |
 | `yedek_motor/` | Parçaları her karede sırayla yükleyen düzen |
 | `derle.sh` | C dosyalarını kartta derler |

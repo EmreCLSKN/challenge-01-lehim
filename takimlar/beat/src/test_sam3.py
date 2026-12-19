@@ -1,4 +1,4 @@
-"""Kart gerektirmeyen testler: ön işleme, NMS, takipçi, JPEG başlığı. Çalıştırma: python3 src/test_sam3.py"""
+"""Kart gerektirmeyen testler: ön işleme, NMS, takipçi, JPEG başlığı, çizim. Çalıştırma: python3 src/test_sam3.py"""
 import sys
 import unittest
 from pathlib import Path
@@ -8,7 +8,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import takip
-from sam3_canli import jpeg_size
+from ekran import SHADE, strip
+from sam3_canli import COLORS, draw, jpeg_size
 from sam3_hizli import suppress, to_patches
 
 INFO = {"genislik": 336, "yukseklik": 336, "izgara": [24, 24]}
@@ -65,6 +66,18 @@ class Jpeg(unittest.TestCase):
     def test_basliktan_boy(self):
         data = cv2.imencode(".jpg", scene())[1].ravel()
         self.assertEqual(jpeg_size(data), (320, 240))
+
+
+class Cizim(unittest.TestCase):
+    def test_kutu_buyutulmus_goruntude_yerinde(self):
+        picture = draw(np.zeros((480, 640, 4), np.uint8), [(1, 0, 0.9, 50, 60, 150, 200)], ["insan", "arac"], "", 2.0)
+        self.assertEqual(tuple(picture[120, 200, :3]), COLORS[0])      # üst kenar: y = 60 x 2
+        self.assertFalse(picture[:20].any())                           # not boşken üst şerit çizilmez
+
+    def test_bilgi_satiri_sutuna_sigar(self):
+        row = strip("cok uzun bir bilgi satiri, sutundan genis", 1.0, 480, 70)
+        self.assertEqual(row.shape, (70, 480, 4))
+        self.assertTrue((row[:, -10:, :3] == SHADE).all() and (row[:, :, :3] != SHADE).any())
 
 
 if __name__ == "__main__":

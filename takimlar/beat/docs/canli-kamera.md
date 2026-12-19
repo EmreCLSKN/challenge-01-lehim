@@ -8,10 +8,19 @@ python3 src/sam3_canli.py --adres 192.168.7.2
 
 USB kablosuyla bağlı bilgisayarın tarayıcısında `http://192.168.7.2:8080` açılır. `--adres` verilmezse yayın yalnız kartın kendisine açıktır (`127.0.0.1`).
 
+**Bilgisayar olmadan, karta bağlı monitörde:** HDMI monitörü ve USB klavyeyi karta takıp öyle güç verin, giriş yapın ve aynı komutu `--ekran` ile çalıştırın:
+
+```bash
+python3 src/sam3_canli.py --ekran
+```
+
+Minimal imajda masaüstü gerekmez; görüntü doğrudan ekran belleğine çizilir (`src/ekran.py`). Ctrl+C ile metin ekranına dönülür.
+
 | Seçenek | Anlamı |
 |---|---|
 | `--kaynak usb` | USB kamera (varsayılan). `/dev/video` numarası ya da MJPEG video dosyası da verilebilir |
 | `--adres`, `--port` | Web görüntüsünün adresi; `--port 0` kapatır |
+| `--ekran` | Görüntüyü karta bağlı HDMI monitöre çizer |
 | `--esik 0.5` | En düşük güven |
 | `--sure 60` | Bu kadar saniye sonra dur |
 | `--yedek` | Hızlı motor yerine parçaları sırayla yükleyen motoru kullan |
@@ -27,6 +36,7 @@ Durum satırında iki hız ayrı yazar: `goruntu` kutuların güncellenme hızı
 ## Sorun olursa
 
 - **`C7x ... Kartı yeniden başlatıp deneyin`:** bir parça yüklenemeyince C7x'in belleği kirli kalır, yalnız yeniden başlatma düzeltir.
+- **`Monitör bulunamadı`:** HDMI kablosunu takıp kartı yeniden başlatın.
 - **`USB kamera bulunamadı`:** kamerayı söküp takın, `lsusb` ile bakın.
 - **`Kameraya erişilemedi`:** `sudo su` ile root olun.
 - Kart uzun çalışmada 81-83 °C'de durur; fan ya da soğutucu önerilir.

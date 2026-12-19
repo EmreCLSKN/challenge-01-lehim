@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-# dosya: sam3_canli.py — v4 (SAM3'ün bütün parçaları hep yüklü: 1,5 yerine 1,2 sn'de bir sonuç): T3 Gemstone O1'de canlı kameradan insan + araç tespiti (SAM3 + takipçi)
+# dosya: sam3_canli.py — v5 (--ekran: görüntü karta bağlı monitörde): T3 Gemstone O1'de canlı kameradan insan + araç tespiti (SAM3 + takipçi)
 #
 #   sudo su; source /opt/t3-edgeai-env
 #   python3 sam3_canli.py --adres 192.168.7.2                     USB kamera; bilgisayardan http://192.168.7.2:8080
+#   python3 sam3_canli.py --ekran                                görüntü karta bağlı HDMI monitörde (masaüstü gerekmez)
 #   python3 sam3_canli.py --kaynak video.avi --sure 60            MJPEG video dosyasıyla deneme
 #
 # NASIL ÇALIŞIR: SAM3 bu kartta saniyede 5 kare işleyemez. Arka planda sürekli en yeni kareyi işler (nesneyi BULAN odur); aradaki her
@@ -23,6 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import cv2
 import numpy as np
 
+import ekran
 import takip
 from model_yukle import MODEL, load_model
 
@@ -189,6 +191,7 @@ class Live:
         self.tracked = None                                             # takipçinin işlediği son kare: SAM3 yalnız bunlardan alır
         self.fresh, self.tracker, self.results = queue.Queue(), takip.Tracker(), queue.Queue()
         self.jpeg, self.jpeg_ready, self.threshold, self.viewers = b"", threading.Condition(), args.esik, 0
+        self.screen = None                                              # ekran.Screen: karta bağlı monitör
         self.stats, self.log = {"sam3": [], "age": [], "c7x": 0.0, "catch": 0.0}, []
 
     def guard(self, work):
@@ -281,6 +284,11 @@ class Live:
             note = f"goruntu {rate:.1f} FPS | SAM3 {period:.1f} sn'de bir, sonuc {age:.1f} sn eski"
             if self.viewers:
                 self.publish(draw(frame.copy(), boxes, names, note))      # kopyaya çizilir: aynı kareyi SAM3 de okuyor olabilir
+            if self.screen:
+                large, scale = self.screen.fit(frame)
+                totals = [(f"{name}: {sum(1 for box in boxes if box[1] == label)}", 1.0) for label, name in enumerate(names)]
+                self.screen.show(draw(large, boxes, names, "" if self.screen.free >= ekran.PANEL_MIN else note, scale), [("BEAT Goz", 1.2), ("SAM3 | T3 Gemstone O1", 0.6), ("", 1.0), *totals, ("", 1.0), (f"Kutular: {rate:.1f} FPS", 0.65),
+                                  (f"SAM3: {period:.1f} sn'de bir", 0.65), (f"Sonuc yasi: {age:.1f} sn", 0.65), ("", 1.0), ("Durdurmak icin Ctrl+C", 0.45)])
             if record:
                 self.log.append({"kare": last, "an": moment, "gecikme": time.monotonic() - moment, "kutular": [[int(box[1]), round(box[2], 4), *[round(float(value) / self.shape[1 - side % 2], 5) for side, value in enumerate(box[3:])]] for box in boxes]})
             if tick - report > 2.0:
@@ -299,6 +307,8 @@ class Live:
 
     def close(self):
         self.alive = False
+        if self.screen:
+            self.screen.close()
         self.source.close()
         self.model.close()
 
@@ -309,13 +319,16 @@ class Live:
             self.jpeg_ready.notify_all()
 
 
-def draw(image, boxes, names, note):
+def draw(image, boxes, names, note, scale=1.0):
+    """scale: image, kutuların ait olduğu kareden bu kadar büyük"""
+    pixel, thick = lambda value: int(round(float(value) * scale)), max(1, round(scale))
     for number, label, score, *box in boxes:
-        x1, y1, x2, y2 = (int(round(float(value))) for value in box)
-        cv2.rectangle(image, (x1, y1), (x2, y2), COLORS[label % len(COLORS)], 2)
-        cv2.putText(image, f"{names[label]} {number}", (x1, max(12, y1 - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.45, COLORS[label % len(COLORS)], 1, cv2.LINE_AA)
-    cv2.rectangle(image, (0, 0), (image.shape[1], 18), (0, 0, 0), -1)
-    cv2.putText(image, note, (6, 13), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (255, 255, 255), 1, cv2.LINE_AA)
+        x1, y1, x2, y2 = (pixel(value) for value in box)
+        cv2.rectangle(image, (x1, y1), (x2, y2), COLORS[label % len(COLORS)], 2 * thick)
+        cv2.putText(image, f"{names[label]} {number}", (x1, max(pixel(12), y1 - pixel(4))), cv2.FONT_HERSHEY_SIMPLEX, 0.45 * scale, COLORS[label % len(COLORS)], thick, cv2.LINE_AA)
+    if note:
+        cv2.rectangle(image, (0, 0), (image.shape[1], pixel(18)), (0, 0, 0), -1)
+        cv2.putText(image, note, (pixel(6), pixel(13)), cv2.FONT_HERSHEY_SIMPLEX, 0.42 * scale, (255, 255, 255), thick, cv2.LINE_AA)
     return image
 
 
@@ -364,12 +377,17 @@ def main():
     parser.add_argument("--kaynak", default="usb", help="usb, /dev/video numarası ya da MJPEG video dosyası")
     parser.add_argument("--adres", default="127.0.0.1", help="192.168.7.2: yalnız USB kablosuyla bağlı bilgisayardan izlenir")
     parser.add_argument("--port", type=int, default=8080, help="0: web görüntüsü yok")
+    parser.add_argument("--ekran", action="store_true", help="görüntüyü karta bağlı HDMI monitöre çiz")
     parser.add_argument("--esik", type=float, help="en düşük skor (varsayılan 0.5)"), parser.add_argument("--sure", type=float, default=0, help="saniye sonra dur (0: Ctrl+C'ye kadar)")
     parser.add_argument("--kayit", help="ekrandaki kutuları JSON olarak buraya yaz (ölçüm için)")
     args = parser.parse_args()
+    if args.ekran:
+        ekran.check()                                         # monitör yoksa model boşuna yüklenmesin
     live = Live(args)
     signal.signal(signal.SIGINT, lambda *_: setattr(live, "alive", False)), signal.signal(signal.SIGTERM, lambda *_: setattr(live, "alive", False))
     try:
+        if args.ekran:
+            live.screen = ekran.Screen()
         if args.port:
             try:
                 serve(live, args.adres, args.port)

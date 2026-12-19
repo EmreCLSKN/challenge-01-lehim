@@ -45,7 +45,7 @@ while read -r ad adres ozet; do
 done < model/indir.txt
 bash kurulum.sh
 
-python3 src/sam3_canli.py                          # görüntü kartta: http://127.0.0.1:8080
+python3 src/sam3_canli.py --ekran                  # görüntü karta bağlı HDMI monitörde (masaüstü gerekmez)
 python3 src/sam3_canli.py --adres 192.168.7.2      # USB kablosuyla bağlı bilgisayardan: http://192.168.7.2:8080
 ```
 
