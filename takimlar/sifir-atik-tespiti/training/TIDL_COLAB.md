@@ -39,9 +39,10 @@ echo "--- derleme ---"
 cd /content/challenge-01 && git pull -q origin claude/project-thread-rv7098
 cd takimlar/sifir-atik-tespiti/training
 rm -rf /content/artifacts
-# TIDL 5x5 MaxPool'u desteklemez: art arda iki 3x3'e çevir (çıktı birebir aynı)
-/content/tidl310/bin/python onnx_maxpool_bol.py /content/sifir_atik_320.onnx /content/sifir_atik_320_tidl.onnx
-/content/tidl310/bin/python tidl_derle.py --model /content/sifir_atik_320_tidl.onnx --kalibrasyon-klasor /content/kalib --artifacts /content/artifacts --debug-level 1 2>&1 | tail -80
+# 5x5 MaxPool -> 2x(3x3) ve DFL/kodlama kısmını kes (altı ham çıktı; kodlama CPU'da)
+/content/tidl310/bin/python onnx_tidl_hazirla.py /content/sifir_atik_320.onnx /content/sifir_atik_320_tidl.onnx
+/content/tidl310/bin/python tidl_derle.py --model /content/sifir_atik_320_tidl.onnx --kalibrasyon-klasor /content/kalib --artifacts /content/artifacts --debug-level 1 --cikti-16bit 2>&1 | tail -80
+ls /content/artifacts
 ```
 
 Hücre 4: çıktıyı paketle

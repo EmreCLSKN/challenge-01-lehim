@@ -87,6 +87,36 @@ def nms(kutular, skorlar, esik):
     return sec
 
 
+def _sigmoid(x):
+    return 1.0 / (1.0 + np.exp(-x))
+
+
+def ham_ciktilari_coz(cikti, girdi=GIRDI):
+    """TIDL için kesilmiş YOLOv8 (altı ham çıktı: her ölçekte 64 kanallı kutu + nc kanallı sınıf) çıktısını
+    tek (1, 4+nc, N) tensöre çevirir: DFL softmax, dist2bbox ve sigmoid CPU'da yapılır.
+    Tek çıktılı (tam) model verilirse olduğu gibi döner."""
+    if len(cikti) == 1:
+        return cikti
+    kutu = sorted((np.asarray(c, np.float32) for c in cikti if np.asarray(c).shape[1] == 64),
+                  key=lambda c: -c.shape[2])
+    sinif = sorted((np.asarray(c, np.float32) for c in cikti if np.asarray(c).shape[1] != 64),
+                   key=lambda c: -c.shape[2])
+    sonuc = []
+    for reg, cls in zip(kutu, sinif):
+        _, _, h, w = reg.shape
+        stride = girdi / h
+        r = reg[0].reshape(4, 16, h * w)
+        r = np.exp(r - r.max(1, keepdims=True))
+        r = r / r.sum(1, keepdims=True)
+        d = (r * np.arange(16, dtype=np.float32)[None, :, None]).sum(1)  # (4, h*w): l, t, r, b
+        gx, gy = np.meshgrid(np.arange(w) + 0.5, np.arange(h) + 0.5)
+        ax, ay = gx.reshape(-1), gy.reshape(-1)
+        x1, y1, x2, y2 = ax - d[0], ay - d[1], ax + d[2], ay + d[3]
+        kutular = np.stack([(x1 + x2) / 2, (y1 + y2) / 2, x2 - x1, y2 - y1]) * stride
+        sonuc.append(np.concatenate([kutular, _sigmoid(cls[0].reshape(cls.shape[1], h * w))], 0))
+    return [np.concatenate(sonuc, 1)[None]]
+
+
 def cozumle(cikti, r, sol, ust, orj_w, orj_h, guven=0.25, nms_esik=0.45):
     """YOLOv8 çıktısı (1, 4+nc, N) veya (1, N, 4+nc): cx,cy,w,h + sınıf skorları (objectness yok).
     Döner: (M,6) [x1,y1,x2,y2,skor,sinif] orijinal görüntü pikselinde."""
@@ -121,5 +151,5 @@ def tespit(sess, bgr, guven=0.25, nms_esik=0.45):
     tuval, r, sol, ust = letterbox(bgr)
     x = girdi_hazirla(sess, tuval)
     cikti = sess.run(None, {sess.get_inputs()[0].name: x})
-    d = cozumle(cikti, r, sol, ust, w, h, guven, nms_esik)
+    d = cozumle(ham_ciktilari_coz(cikti), r, sol, ust, w, h, guven, nms_esik)
     return d, (time.perf_counter() - t0) * 1000.0
