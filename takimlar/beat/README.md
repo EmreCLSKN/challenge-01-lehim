@@ -72,7 +72,12 @@ Kartsız çalışan testler: `python3 src/test_olcum.py` ve `python3 src/test_sa
 - **Görev türü:** Nesne tespiti, 2 sınıf: `insan` (0), `arac` (1; otomobil, kamyon, otobüs).
 - **Başarım metriği ve gerekçesi:** mAP@0.5. Görev, nesnenin hem yerini hem türünü bulmayı gerektirir. mAP, kaçırılanları ve yanlış alarmları bütün güven eşiklerinde birlikte ölçer ve tespit modellerinde yaygın, karşılaştırılabilir bir ölçüttür. 0,5 örtüşme eşiği seçildi, çünkü uygulama nesnenin varlığını ve yaklaşık yerini kullanır. Ek olarak mAP@0.5:0.95, sınıf başına AP, 0,5 güvende kesinlik ve anma, FPS ve gecikme yazılır. Hesap `src/olcum.py`'dedir ve pycocotools'un COCOeval akışını izler.
 - **Eğitim verisi:** Takım model eğitmedi. SAM3, Meta'nın kendi verisiyle eğitilmiştir. Takım yalnız nicelemenin kalibrasyonu ve katman seçimi için kendi çektiği drone görüntülerinden kareler kullandı; bu kareler kişisel veri içerdiği için paylaşılmıyor.
-- **Test verisi:** `test-seti/` klasöründe takımın kendi çektiği 23 saniyelik videodan eşit aralıklı 100 kare: 283 insan kutusu. Üç yetişkin kapalı bir salonda topla oynuyor; hareket bulanıklığı, birbirini kapatan ve kadrajdan kısmen çıkan kişiler var. Kutuları SAM3'ten bağımsız iki model (YOLO11l, SAM2.1) önerdi; 100 karenin hepsi gözle denetlendi, yanlışlar elle düzeltildi. Yüzler bulanıklaştırıldı. Kareler küçültmede, katman seçiminde ve kalibrasyonda **kullanılmadı**. **Sınırı:** kareler tek sahnedendir ve araç içermez. Ayrıntı: [test-seti/README.md](test-seti/README.md).
+- **Test verisi:** `test-seti/` klasöründe takımın kendi iki videosundan 150 kare: 283 insan ve 50 araç kutusu.
+  - **100 insan karesi** (`kare_*`): kapalı bir salonda topla oynayan üç yetişkin; hareket bulanıklığı, birbirini kapatan ve kadrajdan kısmen çıkan kişiler var.
+  - **50 araç karesi** (`arac_*`): drone'dan çekilmiş, yolda giden tek bir araba. Arkadaki iç içe park etmiş kamyonlar güvenilir etiketlenemediği için kareler sabit bir alanla kırpıldı.
+  - Kutuları SAM3'ten bağımsız modeller önerdi (YOLO11l; insanlarda ayrıca SAM2.1), karelerin hepsi gözle denetlendi. Yüzler ve plaka kapatıldı.
+  - Kareler kalibrasyonda ve katman seçiminde **kullanılmadı**. Araç videosunun başka kareleri, geliştirme sırasında ara sonuçları ölçmek için kullanıldı.
+  - **Sınırı:** iki sahne vardır ve araç kareleri kolaydır (karede tek araba). Ayrıntı: [test-seti/README.md](test-seti/README.md).
 - **Eğitim süreci:** Eğitim ya da ince ayar yapılmadı. Hangi katmanın ve sorgunun çıkarılacağı, orijinal SAM3'ün kendi çıktısıyla uyum ölçülerek seçildi. GELU yerine konan HardSwish'in dört sayısı en küçük karelerle uyduruldu. Geri yayılım hiçbir adımda kullanılmadı.
 - **Hızlandırıcıya derleme:** `training/donusum/` betikleri ağı, C7x'in gerçekten çalıştırabildiği parçalara ayırır ve TI'ın TIDL 11_00_00_00 araçlarıyla 4 kalibrasyon örneğiyle derler. TI'ın bilgisayar benzetiminde çalışıp gerçek kartta donan işlemler (yatay softmax, 8 bit GELU, 576'dan geniş çarpım) eşdeğerleriyle değiştirildi.
 - **Hızlandırıcıda / CPU'da çalışan kısım:**
@@ -82,7 +87,7 @@ Kartsız çalışan testler: `python3 src/test_olcum.py` ve `python3 src/test_sa
 
 ## Sonuçlar
 
-T3 Gemstone O1'de `olcum/calistir.py` ile, internetsiz, `test-seti/` üzerinde:
+T3 Gemstone O1'de `olcum/calistir.py` ile, internetsiz, `test-seti/`'nin **100 insan karesi** üzerinde:
 
 | | Değer |
 |---|---|
@@ -92,9 +97,16 @@ T3 Gemstone O1'de `olcum/calistir.py` ile, internetsiz, `test-seti/` üzerinde:
 | FPS (SAM3, görüntü başına) | 0,81 |
 | Gecikme ortalama / p95 (ms) | 1237 / 1272 |
 
+**50 araç karesi test setine sonradan eklendi ve kartta henüz ölçülmedi.** Bu yüzden `olcum/calistir.py`'nin 150 karede vereceği sonuç yukarıdaki tablodan farklı olacaktır. Bilgisayarda (GPU) 150 karenin sonucu:
+
+| 150 kare, GPU | mAP@0.5 | insan | araç |
+|---|---|---|---|
+| Orijinal SAM3, 1008×1008 | 1,000 | 1,000 | 1,000 |
+| Küçültülmüş SAM3, 336×336, kayan nokta | 0,991 | 0,982 | 1,000 |
+
 İki ayrı ölçümde 100 karenin 100'ünde tespitler birebir aynı çıktı (`tahminler.json`). 0,5 güvende 283 kişiden 253'ü bulundu, 7 fazladan kutu çıktı.
 
-**Küçültme ve hızlandırma doğruluktan ne götürdü?** Üç satır da aynı 100 karede, aynı metrik koduyla:
+**Küçültme ve hızlandırma doğruluktan ne götürdü?** Üç satır da aynı 100 insan karesinde, aynı metrik koduyla:
 
 | | mAP@0.5 | mAP@0.5:0.95 |
 |---|---|---|
@@ -104,7 +116,7 @@ T3 Gemstone O1'de `olcum/calistir.py` ile, internetsiz, `test-seti/` üzerinde:
 
 Kişiler neredeyse hep bulunuyor; asıl kayıp kutuların hassasiyetinde ve giriş boyunun küçülmesinden geliyor.
 
-**Ek ölçüm: farklı sahneler ve araç.** Test seti tek sahnedir ve araç sınıfını ölçmez. Bu yüzden kartta ikinci bir ölçüm yapıldı: COCO 2017 doğrulama kümesinden kurallı seçilmiş 100 fotoğraf (134 insan, 47 araç; en küçük nesne görüntü yüksekliğinin %10'u). Bu görüntüler repoda değildir; aynı seti `training/coco_olcumu_hazirla.py` üretir.
+**Ek ölçüm: farklı sahneler ve araç.** Test seti yalnız iki sahnedir ve araç kareleri kolaydır. Bu yüzden kartta ikinci bir ölçüm yapıldı: COCO 2017 doğrulama kümesinden kurallı seçilmiş 100 fotoğraf (134 insan, 47 araç; en küçük nesne görüntü yüksekliğinin %10'u). Bu görüntüler repoda değildir; aynı seti `training/coco_olcumu_hazirla.py` üretir.
 
 | COCO, 100 fotoğraf | mAP@0.5 | insan | araç |
 |---|---|---|---|
