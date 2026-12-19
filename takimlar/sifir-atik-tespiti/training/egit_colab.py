@@ -48,12 +48,32 @@ def relu_modunu_etkinlestir():
     print("[BİLGİ] Aktivasyon: ReLU")
 
 
+def silu_relu_degistir(model):
+    """Modeldeki kalan tüm nn.SiLU modüllerini nn.ReLU ile değiştirir; değiştirilen sayıyı döner.
+    (Detect başının sınıf dalı vb. default_act'ı kullanmayan yerler için.)"""
+    import torch.nn as nn
+    sayac = 0
+    for ust in model.modules():
+        for ad, alt in list(ust.named_children()):
+            if isinstance(alt, nn.SiLU):
+                setattr(ust, ad, nn.ReLU(inplace=True))
+                sayac += 1
+    return sayac
+
+
 def egit(args):
     data_yaml_dogrula(args.data)
     if args.relu:
         relu_modunu_etkinlestir()
 
     model = YOLO(args.agirlik)  # yolov8n.pt (COCO ön eğitimli)
+    if args.relu:
+        def _relu_geri_cagri(trainer):
+            n = silu_relu_degistir(trainer.model)
+            if getattr(trainer, "ema", None) is not None:
+                silu_relu_degistir(trainer.ema.ema)
+            print(f"[BİLGİ] Eğitim başında {n} SiLU -> ReLU değiştirildi")
+        model.add_callback("on_train_start", _relu_geri_cagri)
     sonuc = model.train(
         data=args.data,
         imgsz=IMGSZ,
@@ -75,6 +95,8 @@ def egit(args):
     metrikler = model.val(data=args.data, imgsz=IMGSZ, split="val")
     print(f"mAP@0.5 (val): {metrikler.box.map50:.4f}")
 
+    if args.relu:
+        print(f"[BİLGİ] Dışa aktarmadan önce {silu_relu_degistir(model.model)} SiLU -> ReLU değiştirildi")
     # ONNX'e aktarım. Ultralytics export ONNX dosyasını best.pt yanına yazar.
     onnx_yolu = model.export(
         format="onnx",

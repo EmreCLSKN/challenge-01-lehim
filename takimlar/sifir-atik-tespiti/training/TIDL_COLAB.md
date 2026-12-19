@@ -87,3 +87,21 @@ $PY tidl_derle.py --model /content/sifir_atik_320_tidl.onnx --kalibrasyon-klasor
 ls /content/artifacts
 cd /content && zip -rq artifacts.zip artifacts && ls -la artifacts.zip
 ```
+
+## Kalan SiLU'ları ReLU yap + ince ayar (15 epoch) + derleme (tek hücre)
+```
+%%bash
+set +e
+export TIDL_TOOLS_PATH=/content/tidl/tidl_tools
+export LD_LIBRARY_PATH=$TIDL_TOOLS_PATH:/content/tidl/osrt_deps:/content/tidl/osrt_deps/opencv_4.2.0_x86_u22/opencv:$LD_LIBRARY_PATH
+cd /content/challenge-01 && git pull -q origin claude/project-thread-rv7098
+cd takimlar/sifir-atik-tespiti/training
+BEST=$(ls -t $(find /content -name best.pt) | head -1); echo "başlangıç ağırlığı: $BEST"; cp $BEST /content/relu_baslangic.pt
+python egit_colab.py --data /content/veri/data.yaml --agirlik /content/relu_baslangic.pt --epochs 15 --relu --cikti-klasor /content/relu 2>&1 | grep -E "mAP@0.5 \(val\)|BİLGİ|HATA|ONNX kaydedildi|Error"
+PY=/content/tidl310/bin/python
+$PY onnx_tidl_hazirla.py /content/relu/sifir_atik_320.onnx /content/sifir_atik_320_tidl.onnx
+rm -rf /content/artifacts
+$PY tidl_derle.py --model /content/sifir_atik_320_tidl.onnx --kalibrasyon-klasor /content/kalib --artifacts /content/artifacts --cikti-16bit 2>&1 | tail -15
+ls /content/artifacts
+cd /content && zip -rq artifacts.zip artifacts && ls -la artifacts.zip
+```
