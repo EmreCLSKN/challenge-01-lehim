@@ -1,0 +1,39 @@
+# TIDL derlemesi (Colab, x86)
+
+TIDL araçları Ubuntu 22.04 + Python 3.10 ister; Colab'ın Python'u daha yeni olduğu için aşağıda ayrı bir Python 3.10 ortamı kurulur. Araç sürümü kartla aynı olmalıdır (`11_00_08_00`, SoC `am67a`); sürüm uyuşmazsa kartta "network version mismatch" hatası alınır.
+
+Hücre 1: kurulum (~5 dk)
+```
+%%bash
+pip -q install uv
+uv venv --python 3.10 /content/tidl310
+uv pip install --python /content/tidl310/bin/python "numpy==1.23.0" "onnx==1.14.0" "protobuf==3.20.3" pillow pyyaml "opencv-python-headless==4.9.0.80"
+R=https://software-dl.ti.com/jacinto7/esd/tidl-tools/11_00_08_00
+uv pip install --python /content/tidl310/bin/python $R/OSRT_TOOLS/X86_64_LINUX/UBUNTU_22_04/onnxruntime_tidl-1.15.0-cp310-cp310-linux_x86_64.whl
+mkdir -p /content/tidl && cd /content/tidl
+wget -q $R/TIDL_TOOLS/AM67A/tidl_tools.tar.gz && tar xzf tidl_tools.tar.gz
+cd tidl_tools && ln -sf libvx_tidl_rt.so libvx_tidl_rt.so.1.0
+```
+
+Hücre 2: kalibrasyon görüntüleri (eğitim dışı, 50 adet) ve model
+```
+%%bash
+mkdir -p /content/kalib && ls /content/veri/images/val/*.jpg | head -50 | xargs -I{} cp {} /content/kalib/
+cp /content/challenge-01/takimlar/sifir-atik-tespiti/training/runs/detect/runs/sifir_atik/weights/best.onnx /content/sifir_atik_320.onnx
+```
+
+Hücre 3: derleme
+```
+%%bash
+export TIDL_TOOLS_PATH=/content/tidl/tidl_tools
+export LD_LIBRARY_PATH=$TIDL_TOOLS_PATH:$LD_LIBRARY_PATH
+cd /content/challenge-01/takimlar/sifir-atik-tespiti/training
+/content/tidl310/bin/python tidl_derle.py --model /content/sifir_atik_320.onnx --kalibrasyon-klasor /content/kalib --artifacts /content/artifacts 2>&1 | tail -60
+```
+
+Hücre 4: çıktıyı paketle
+```
+!cd /content && zip -rq artifacts.zip artifacts && ls -la artifacts.zip && ls artifacts
+from google.colab import files; files.download('/content/artifacts.zip'); files.download('/content/sifir_atik_320.onnx')
+```
+Repoda: `artifacts.zip` içeriğini `model/artifacts/` altına, ONNX'i `model/sifir_atik_320.onnx` olarak koyun.

@@ -73,18 +73,28 @@ def derle(args):
     if not tidl_tools:
         raise ValueError("--tidl-tools verilmeli veya TIDL_TOOLS_PATH ortam değişkeni ayarlanmalı.")
 
-    # DOĞRULA: Derleme oturumu için SDK örneklerinde 'TIDLCompilationProvider' kullanılıyor
-    # olabilir; istenen 'TIDLExecutionProvider' adı SDK 11.0 ile doğrulanmalıdır.
-    provider = "TIDLExecutionProvider"
+    # edgeai-tidl-tools 11_00_08_00 örnekleri (onnxrt_ep.py): derleme için 'TIDLCompilationProvider',
+    # çıkarım için 'TIDLExecutionProvider' kullanılır. Seçenek adları common_utils.py'deki gibidir.
+    provider = "TIDLCompilationProvider"
     provider_options = {
         "tidl_tools_path": tidl_tools,
         "artifacts_folder": artifacts,
+        "platform": "J7",
+        "version": "7.2",
         "tensor_bits": 8,
-        "debug_level": args.debug_level,       # DOĞRULA: geçerli aralık ve anlamı SDK'da
-        "accuracy_level": args.accuracy_level, # DOĞRULA: 0/1 değerlerinin anlamı SDK'da
+        "debug_level": args.debug_level,
+        "accuracy_level": args.accuracy_level,   # 1: gelişmiş bias kalibrasyonu
+        "max_num_subgraphs": 16,
         "advanced_options:calibration_frames": len(kalibrasyon),
-        "advanced_options:calibration_iterations": args.kalibrasyon_iterasyon,  # DOĞRULA
+        "advanced_options:calibration_iterations": args.kalibrasyon_iterasyon,
     }
+    if args.cikti_16bit:
+        # Ultralytics çıktısı kutu (0-320) ve skor (0-1) değerlerini tek tensörde birleştirir;
+        # 8 bit'te skorlar bozulabilir. Çıktı tensörlerini 16 bit tutuyoruz.
+        import onnx
+        adlar = ",".join(o.name for o in onnx.load(args.model).graph.output)
+        provider_options["advanced_options:output_feature_16bit_names_list"] = adlar
+        print(f"[derle] 16 bit çıktılar: {adlar}")
 
     so = ort.SessionOptions()
     print(f"[derle] Model: {args.model}")
@@ -119,9 +129,10 @@ def main():
     p.add_argument("--kalibrasyon-klasor", required=True, help="20-100 adet kalibrasyon görüntüsü")
     p.add_argument("--artifacts", default="artifacts", help="TIDL çıktılarının yazılacağı klasör")
     p.add_argument("--tidl-tools", default=None, help="edgeai-tidl-tools kök yolu (yoksa TIDL_TOOLS_PATH)")
-    p.add_argument("--debug-level", type=int, default=0)     # DOĞRULA
-    p.add_argument("--accuracy-level", type=int, default=0)  # DOĞRULA
-    p.add_argument("--kalibrasyon-iterasyon", type=int, default=10)  # DOĞRULA
+    p.add_argument("--debug-level", type=int, default=0)
+    p.add_argument("--accuracy-level", type=int, default=1)
+    p.add_argument("--kalibrasyon-iterasyon", type=int, default=10)
+    p.add_argument("--cikti-16bit", action="store_true", help="çıktı tensörlerini 16 bit tut (deneysel)")
     args = p.parse_args()
 
     if not os.path.isfile(args.model):
