@@ -102,7 +102,7 @@ def derle(args):
         "artifacts_folder": artifacts,
         "platform": "J7",
         "version": "7.2",
-        "tensor_bits": 8,
+        "tensor_bits": args.tensor_bits,
         "debug_level": args.debug_level,
         "accuracy_level": args.accuracy_level,   # 1: gelişmiş bias kalibrasyonu
         "max_num_subgraphs": 16,
@@ -180,6 +180,7 @@ def main():
     p.add_argument("--debug-level", type=int, default=0)
     p.add_argument("--accuracy-level", type=int, default=1)
     p.add_argument("--kalibrasyon-iterasyon", type=int, default=10)
+    p.add_argument("--tensor-bits", type=int, default=8, choices=[8, 16])
     p.add_argument("--deny-tur", default="", help='CPU\'da kalacak katman türleri, ör. "Sigmoid,Mul"')
     p.add_argument("--cikti-16bit", action="store_true", help="çıktı tensörlerini 16 bit tut (deneysel)")
     args = p.parse_args()

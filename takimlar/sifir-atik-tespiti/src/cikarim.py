@@ -27,7 +27,10 @@ def oturum_ac(model, artifacts=None, tensor_bits=8):
         artifacts = os.path.join(taban, "artifacts")
     mevcut = ort.get_available_providers()
     saglayicilar, secenekler = [], []
-    if "TIDLExecutionProvider" in mevcut:
+    artifacts_var = os.path.isdir(artifacts) and any(f.endswith(".bin") for f in os.listdir(artifacts))
+    if "TIDLExecutionProvider" in mevcut and not artifacts_var:
+        print(f"[UYARI] {artifacts} içinde derlenmiş TIDL dosyası yok; CPU'da çalışılacak.")
+    if "TIDLExecutionProvider" in mevcut and artifacts_var:
         saglayicilar.append("TIDLExecutionProvider")
         secenekler.append({"artifacts_folder": artifacts, "tensor_bits": tensor_bits})
     else:
