@@ -35,6 +35,7 @@ python3 takimlar/azizvision/training/tidl_derle.py \
 # Canlı demo: USB kamera + web paneli (http://<kart-ip>:8080/), C7x için root gerekir
 cd takimlar/azizvision && sudo python3 src/canli.py --kaynak 0 --model-dir model --web-port 8080 \
   --tespit-aralik 3 --ongoru-cpu --titreme-telafi kapali
+#   --kaynak 0                 kamera; açılmazsa kare veren ilk USB kamera seçilir (kartta /dev/video0-1 video çözücüdür)
 #   --tespit-aralik 3          tespit 3 karede bir (iki C7x çekirdeği); ara karede çizim Kalman hızıyla kaydırılır
 #   --ongoru-cpu               DCT-MLP CPU'da toplu çalışır; C7x çekirdekleri tespit modellerine kalır
 #   --titreme-telafi kapali    sabit kamerada kamera hareketi telafisi kapalı (varsayılan: otomatik, uyarlamalı)

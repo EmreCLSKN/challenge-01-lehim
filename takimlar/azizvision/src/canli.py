@@ -796,6 +796,24 @@ def _gizle_ara(kare: np.ndarray, kare_no: int, g: Optional[Dict[str, object]]) -
                    g["plaka"])
 
 
+def _kamera_ac(indeks: int, aday_sayisi: int = 10):
+    """Kamera indeksini acar; acilmazsa ya da kare vermezse kare veren ilk kamerayi arar.
+
+    T3-GEM-O1'de /dev/video0 ve /dev/video1 donanim video cozucusudur (yakalama aygiti degil); USB kamera
+    genellikle /dev/video2 ve sonrasina duser. Boylece ``--kaynak 0`` kartta da calisir. Donus: (cap, indeks)
+    ya da hicbiri acilmazsa (None, indeks)."""
+    for i in [indeks] + [j for j in range(aday_sayisi) if j != indeks]:
+        cap = cv2.VideoCapture(i)
+        if cap.isOpened():
+            ok, _ = cap.read()
+            if ok:
+                if i != indeks:
+                    print(f"[AzizVision] kamera {indeks} acilamadi; kare veren /dev/video{i} kullaniliyor", flush=True)
+                return cap, i
+        cap.release()
+    return None, indeks
+
+
 def _fps_metni(cikis_fps: float, kare_adim: int) -> str:
     """HUD FPS metni; seyrek tespitte tespit/ongoru hizi da acikca yazilir (cikis FPS ile karismasin)."""
     if kare_adim > 1:
@@ -1309,10 +1327,16 @@ def main() -> None:
 
                 panel.kare_isleyici_ayarla(_istemci_kare_isle)
             kaynak: object = int(args.kaynak) if args.kaynak.isdigit() else args.kaynak
+            if isinstance(kaynak, int):
+                cap, kaynak = _kamera_ac(kaynak)
+                if cap is None:
+                    raise RuntimeError(f"Kamera acilamadi: {args.kaynak} (kare veren V4L2 kamera bulunamadi; "
+                                       f"USB kamera takili mi?)")
+            else:
+                cap = cv2.VideoCapture(kaynak)
+                if not cap.isOpened():
+                    raise RuntimeError(f"Video kaynagi acilamadi: {args.kaynak}")
             aktif_kaynak_adi = Path(args.kaynak).name if not isinstance(kaynak, int) else f"kamera:{kaynak}"
-            cap = cv2.VideoCapture(kaynak)
-            if not cap.isOpened():
-                raise RuntimeError(f"Video kaynagi acilamadi: {args.kaynak}")
             if isinstance(kaynak, int) and panel is not None:
                 # USB kamerada islenecek boyutu dogrudan iste: buyuk kare cozme + kucultme maliyeti olmasin
                 cap.set(cv2.CAP_PROP_FRAME_WIDTH, args.panel_genislik)
