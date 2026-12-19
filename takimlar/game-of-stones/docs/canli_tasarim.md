@@ -91,7 +91,8 @@ Eski iskeletteki hata: çıkarım yalnızca hareket *varken* yapılıyordu; sabi
 ## Gerçek modelle (G-32)
 
 `model/model.onnx` (MobileNetV2, Model B) ve `model/esik.json` (`T=0.757`, `esik=-1.0159`) ile
-PC'de (CPU) denendi.
+PC'de (CPU) denendi. Bu bölümdeki denemeler Model B ile yapılmıştır. Üretim modeli artık
+`Model B v3`'tür (`T=0.782`, `esik=-2.6968`, bkz. README).
 
 **Neden kırpma:** Model sıkı kırpılmış nesne fotoğraflarıyla eğitildi (TrashNet, TACO bbox
 kırpımları). Işık kutusunda nesne karenin küçük bir kısmını kaplar. Test setindeki 120 görüntü
