@@ -9,6 +9,8 @@
 
 The [jury evaluation](#kurulum-ve-çalıştırma) is reproducible from this repository. The [demo](#demo-videosu) uses a separate, private video and model pair. Its timing includes detection and tracking. The crop score cannot establish the accuracy of that pipeline.
 
+[System walkthrough](docs/system.md) · [Follow one track](docs/system.md#one-track-over-four-steps) · [Reproduce the jury score](docs/system.md#how-to-audit-the-score)
+
 ## Problem ve kullanım senaryosu
 
 In a crowded pen, a detector can miss a lying animal before a posture classifier ever sees it. A tracker can also exchange identities when animals overlap. We therefore separate three observations in the viewer. A box indicates a detection, an ID links observations over time, and the posture label describes a crop. An uncertain or lost track is a reason to inspect the scene.
@@ -59,15 +61,19 @@ python3 -B takimlar/izge/src/a0.py --model-dir "$A0_MODELLER" "$KARE"
 
 ### Public posture classifier
 
+![Conv4 training, frozen evaluation and confusion matrix](docs/jury-flow.svg)
+
 The [jury set](test-seti/README.md) uses session-separated data from [Pusweli's dairy cow dataset](https://doi.org/10.5281/zenodo.20426189). We removed near duplicates and selected 500 of 979 held-out crops by a fixed hash ordering with seed 17 before scoring. Labels come from the source annotations. Individual human verification is unknown.
 
 [Conv4](training/README.md) has 26,366 parameters, average pooling and a linear two-class head. Training used AdamW, batches of 64 and eight epochs. Validation balanced accuracy selected epoch four for ONNX export. The [decoder](src/gray_png.py) accepts the released non-interlaced, 8-bit grayscale PNGs. The evaluator expects 80 × 80 pixels, normalizes each value as `(pixel - 127.5) / 127.5` and uses the highest probability in the fixed order `ayakta`, `yatiyor`.
 
 ### From a frame to a posture prediction
 
-The [A0 reference](src/README.md) keeps YOLOX detections and adds a Merkez proposal only when its IoU with every YOLOX box is below 0.50. It preserves the aspect ratio of each crop and pads the 80 × 80 canvas with gray level 127. This path provides a detector baseline. The jury evaluator starts at the crop boundary.
+![O1 processing, track updates and remote viewer for the D3 demonstration](docs/o1-flow.svg)
 
-The D3 demo uses a different detector and posture head. Student E22 supplies detections to the tracker. C5W evaluates a new track immediately and staggers subsequent updates across three processed frames by track ID. Below 0.85 confidence the display marks the posture as uncertain. The interface shows the track ID, posture and observation age so a viewer can distinguish a new estimate from a carried observation.
+The diagram follows the recorded D3 run. The [A0 reference](src/README.md) keeps YOLOX detections and adds a Merkez proposal only when its IoU with every YOLOX box is below 0.50. It preserves the aspect ratio of each crop and pads the 80 × 80 canvas with gray level 127. This path provides a detector baseline. The jury evaluator starts at the crop boundary.
+
+The D3 demo uses a different detector and posture head. Student E22 supplies detections to the tracker. C5W evaluates a newly confirmed track immediately and staggers subsequent updates across three processed frames by track ID. Below 0.85 confidence the display marks the posture as uncertain. The Mac displays the track ID, posture and age of the estimate in processed steps. A fresh frame can still carry an earlier posture prediction.
 
 ## Sonuçlar
 
@@ -97,7 +103,7 @@ The [grid](docs/fusion4-grid.md), [schedule](docs/fusion4-schedule.md), [feature
 
 **Recorded on 19 December 2026 · 77.8 seconds · 1920 × 1080.** The continuous display recording is held for footage clearance. No public video URL has been issued.
 
-The board read a recorded 10 FPS barn stream and ran inference during the demonstration. The viewer drew each arriving result and recorded the display at 10 FPS. When processing fell behind, the board advanced to the source frame at the current playback time. Through source index 778, it processed 280 frames and skipped 499. The panel captured 278 distinct updates over 778 display frames.
+The board read a recorded 10 FPS barn stream and ran inference during the demonstration. O1 sent indexed results to the Mac. The viewer matched each index to a local copy of the video, drew the overlays and recorded the display at 10 FPS. When processing fell behind, the board advanced to the source frame at the current playback time. Through source index 778, it processed 280 frames and skipped 499. The panel captured 278 distinct updates over 778 display frames.
 
 | Observation | Value |
 |---|---:|
