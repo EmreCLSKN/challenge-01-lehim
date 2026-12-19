@@ -28,7 +28,7 @@ Her iki model birebir aynı `training/egit.py` kodu, aynı K2 kilitli bölme ([b
 | `metal` doğruluğu (`30` örnek) | %70,00 *(21/30)* | **%80,00** *(24/30)* | **+%10,00 puan** |
 | `kagit-karton` doğruluğu (`30` örnek) | %90,00 *(27/30)* | **%93,33** *(28/30)* | **+%3,33 puan** |
 
-> **FP32 vs. TIDL 16-bit (`K-25` çapraz kontrol notu):** Yukarıdaki değerler FP32 CPU (`CPUExecutionProvider`) ölçümüdür (`makro_f1 = %70,85`). PR `#59` ile üretilen TIDL 16-bit (`tensor_bits=16`) host emülasyonunda (`docs/tidl_derleme_raporu.json`) aynı `dogruluk = %72,50` ile `makro_f1 = %70,72` ölçülmüştür; bu `0,13` puanlık fark FP32 vs. 16-bit kuantizasyondan kaynaklanır ve `README.md` (`G-38`/`G-42`) tablolarında FP32 ve TIDL satırları ayrı etiketlenmelidir.
+> **FP32 vs. TIDL 16-bit (`K-25` çapraz kontrol notu):** Yukarıdaki değerler FP32 CPU (`CPUExecutionProvider`) ölçümüdür (`makro_f1 = %70,85`). PR `#59` ile üretilen TIDL 16-bit (`tensor_bits=16`) host emülasyonunda (`docs/tidl_derleme_raporu.json`) aynı `dogruluk = %72,50` ile `makro_f1 = %70,72` ölçülmüştür; bu `0,13` puanlık fark 1 sınır cam örneğindeki host ve O1 arası libjpeg/Pillow/ONNX Runtime önişleme/sürüm farkından kaynaklanır; O1 kartında CPU ve 16-bit TIDL top-1 tahminleri %100,0 uyumludur. Bu nedenle `README.md` (`G-38`/`G-42`) tablolarında FP32 ve TIDL satırları ayrı etiketlenmelidir.
 
 ### Karışıklık Matrisleri (`test-seti/`, satır = gerçek, sütun = tahmin)
 
