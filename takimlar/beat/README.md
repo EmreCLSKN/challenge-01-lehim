@@ -130,7 +130,7 @@ Kişiler neredeyse hep bulunuyor; asıl kayıp kutuların hassasiyetinde ve giri
 
 ## Demo videosu
 
-[YouTube bağlantısı eklenecek.]
+https://www.youtube.com/watch?v=joCmtOVtpkY
 
 ## Bu yarışmadaki katkı
 
