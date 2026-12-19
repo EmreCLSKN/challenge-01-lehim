@@ -1,0 +1,32 @@
+# Canlı kamera
+
+```bash
+sudo su
+source /opt/t3-edgeai-env
+python3 src/sam3_canli.py --adres 192.168.7.2
+```
+
+USB kablosuyla bağlı bilgisayarın tarayıcısında `http://192.168.7.2:8080` açılır. `--adres` verilmezse yayın yalnız kartın kendisine açıktır (`127.0.0.1`).
+
+| Seçenek | Anlamı |
+|---|---|
+| `--kaynak usb` | USB kamera (varsayılan). `/dev/video` numarası ya da MJPEG video dosyası da verilebilir |
+| `--adres`, `--port` | Web görüntüsünün adresi; `--port 0` kapatır |
+| `--esik 0.5` | En düşük güven |
+| `--sure 60` | Bu kadar saniye sonra dur |
+| `--yedek` | Hızlı motor yerine parçaları sırayla yükleyen motoru kullan |
+
+Durum satırında iki hız ayrı yazar: `goruntu` kutuların güncellenme hızı, `SAM3` yeni nesne aramanın sıklığı ve sonucun yaşıdır.
+
+## Kamera
+
+- 640×480 kullanılır. C7x belleği yoğun kullanırken USB'den gelen karelerin %5-10'u eksik veriyle gelir; program bunları anlayıp atlar (`atlanan kare`).
+- Kablo çıkarsa program kamerayı kendisi yeniden açar; 60 saniyede geri gelmezse durur. Web sayfası da bağlantı kopunca kendisi yeniden bağlanır.
+- Karanlıkta kamera pozlamayı uzatır ve kendi hızı saniyede 5-10 kareye düşer.
+
+## Sorun olursa
+
+- **`C7x ... Kartı yeniden başlatıp deneyin`:** bir parça yüklenemeyince C7x'in belleği kirli kalır, yalnız yeniden başlatma düzeltir.
+- **`USB kamera bulunamadı`:** kamerayı söküp takın, `lsusb` ile bakın.
+- **`Kameraya erişilemedi`:** `sudo su` ile root olun.
+- Kart uzun çalışmada 81-83 °C'de durur; fan ya da soğutucu önerilir.

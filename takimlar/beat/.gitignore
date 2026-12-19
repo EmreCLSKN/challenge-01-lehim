@@ -1,0 +1,5 @@
+# kurulum.sh ve derle.sh çıktıları
+model/canli/
+model/*.tar.gz
+*.so
+__pycache__/

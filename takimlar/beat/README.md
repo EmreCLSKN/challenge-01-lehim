@@ -1,103 +1,113 @@
-# BEAT Duba Göz
+# BEAT Göz: kart üzerinde SAM3 ile insan ve araç tespiti
 
-İnsansız deniz aracının (İDA) kamerasından gelen görüntüde parkur dubalarını beş renk sınıfıyla, internet ya da harici hızlandırıcı olmadan, tamamen T3 Gemstone O1 kartı üzerinde gerçek zamanlı tespit eden yapay zekâ çözümü.
+Meta'nın 860 milyon parametreli temel modeli SAM3, yeniden eğitilmeden küçültüldü ve T3 Gemstone O1'in iki C7x hızlandırıcısında çalışır hâle getirildi. Kart, USB kameradan gelen görüntüde insanları ve araçları internet, bilgisayar ya da harici hızlandırıcı olmadan bulur.
 
 ## Problem ve kullanım senaryosu
 
-TEKNOFEST İnsansız Deniz Aracı yarışmasında tekne, parkuru dubaların rengine göre otonom geçer: turuncu dubalar parkur kenarını, sarı dubalar engelleri, kırmızı, yeşil ve siyah şamandıralar hedefleri gösterir. Teknenin karar verebilmesi için kameradaki her dubanın yerini ve rengini her karede bulması gerekir.
+Bir bahçe girişinde, otoparkta ya da atölyede "yakında insan ya da araç var mı, nerede?" sorusunun yanıtı çoğu zaman görüntüyü buluta göndererek alınır. Bu uygulama aynı işi kameranın yanındaki kartta yapar.
 
-Çıkarımın tekne üzerindeki kartta (uçta) yapılmasının gerekçesi:
-- Su üstünde güvenilir internet bağlantısı yoktur. Görüntüyü kıyıya ya da buluta göndermek gecikme ve bağlantı kopması riski getirir.
-- Dümen kararı birkaç yüz milisaniye içinde verilmelidir. Uzak sunucuya gidip gelen görüntü bu süreyi aşar.
-- Kartın kendi hızlandırıcısı (C7x/MMA, 4 TOPS), tespit ağını teknenin güç ve ağırlık sınırları içinde çalıştırır.
+Çıkarımın kartta (uçta) yapılmasının gerekçesi:
+- **Mahremiyet:** insan görüntüsü karttan çıkmaz; yalnız kutular ve isteğe bağlı yerel yayın üretilir.
+- **Bağlantı bağımsızlığı:** internet kesilince çalışmayı sürdürür.
+- **Maliyet:** sürekli video yükleme ve bulut GPU'su gerekmez.
+
+Neden SAM3: metinle tarif edilen nesneyi arayan bir temel modeldir. "İnsan" ve "araç" için veri toplayıp ağ eğitmek gerekmedi. Aranan kavram, modele sabit olarak gömülen iki metin gömülümüdür ("person", "vehicle").
 
 ## Donanım düzeneği
 
-Görüntü, T3 Gemstone kartına bağlı kameradan alınır. [Kameranın model adı ve bağlantı şekli (USB / MIPI CSI) eklenecek.]
+- **Kart:** T3 Gemstone O1 (TI AM67A: 4× Cortex-A53, 2× C7x/MMA hızlandırıcı, 4 GB RAM).
+- **Kamera:** USB web kamerası (Alcor Micro, USB kimliği `058f:3861`), 640×480 MJPEG, kartın USB portuna bağlı.
+- Referans Minimal imajda USB kamera sürücüsü (`uvcvideo`) yoktur ve `/dev/video` oluşmaz. `src/usb_kamera.c` kamerayı Linux'un usbfs arayüzünden doğrudan okur; ek paket ya da sürücü gerekmez.
 
 ![Düzenek](docs/duzenek.jpg)
 
 ## Kurulum ve çalıştırma
 
-Referans ortam: T3 Gemstone OS Minimal v2026.1 (Ubuntu 22.04) + t3-gem-o1-edgeai 11.0. Kartın bu ortama göre hazırlanması: [docs/kart-kurulum.md](docs/kart-kurulum.md).
+Referans ortam: T3 Gemstone OS Minimal v2026.1 (Ubuntu 22.04) + t3-gem-o1-edgeai 11.0. Kartın hazırlanması: [docs/kart-kurulum.md](docs/kart-kurulum.md).
 
-Kurulum tamamlandıktan sonra uygulama internet bağlantısı olmadan çalışmalıdır. Ek Python ya da sistem paketi gerekmez: numpy, OpenCV ve TIDL sağlayıcılı ONNX Runtime referans ortamla gelir (kartta `src/ortam_raporu.py` ile doğrulanacak).
-
-Model dosyaları repoda değildir; HuggingFace'ten `model/indir.txt` ile SHA256 doğrulamalı indirilir. Jüri betiği (`olcum/calistir.py`) bunu kendisi yapar, ardından `kurulum.sh` TIDL dosyalarını `model/artifacts/` altına taşır. Uygulamayı elle çalıştırmak için aynı iki adım:
+Kurulum tamamlandıktan sonra uygulama internet bağlantısı olmadan çalışır. Ek Python ya da sistem paketi gerekmez: numpy, OpenCV, derleyici ve TIDL kitaplığı referans ortamla gelir.
 
 ```bash
 sudo su
 source /opt/t3-edgeai-env
 
-# Model dosyalarını indir ve SHA256 özetlerini doğrula (internet gerekir; yalnızca bir kez)
+# test-seti/ ile değerlendirme (repo kök dizininden). Modeli indirir, kurar ve ölçer; yaklaşık 3 dakika
+python3 olcum/calistir.py --takim beat
+```
+
+Canlı kamera uygulaması için aynı kurulum elle yapılır (model bir kez indirilir):
+
+```bash
 cd takimlar/beat
 while read -r ad adres ozet; do
   case "$ad" in ""|\#*) continue ;; esac
   curl -fL -o "model/$ad" "$adres" && echo "$ozet  model/$ad" | sha256sum -c -
 done < model/indir.txt
 bash kurulum.sh
-cd ../..
 
-# Kartın yazılım ortamını raporla (salt okunur; hızlandırıcının görünüp görünmediğini de gösterir)
-python3 takimlar/beat/src/ortam_raporu.py --json /tmp/ortam_raporu.json
-
-# Uygulamayı çalıştırma (canlı kamera; görüntü tarayıcıdan izlenir, Ctrl+C ile durur)
-python3 takimlar/beat/src/kamera.py --kaynak 0
-# Bilgisayardan izlemek için (yayın varsayılan olarak yalnızca kartın kendisine açıktır):
-#   bilgisayarda: ssh -L 8080:localhost:8080 gemstone@<kart-ip>   ->   tarayıcıda http://localhost:8080
-# Video dosyasıyla:            --kaynak video.mp4 --dongu
-# Çizimli videoyu kaydetmek:   --kayit demo.mp4
-
-# test-seti/ ile değerlendirme (repo kök dizininden; degerlendir.sh'ı çalıştırır)
-sudo python3 olcum/calistir.py --takim beat
+python3 src/sam3_canli.py                          # görüntü kartta: http://127.0.0.1:8080
+python3 src/sam3_canli.py --adres 192.168.7.2      # USB kablosuyla bağlı bilgisayardan: http://192.168.7.2:8080
 ```
 
-Kartsız çalışan testler (metrik hesabı, değerlendirme akışı, ön ve son işleme, kamera okuma):
+Açılış yaklaşık 10 saniye sürer, Ctrl+C ile durur. Çalıştığı şu satırdan anlaşılır: `goruntu 9.6 FPS | SAM3 1.2 sn'de bir, sonuc 1.3 sn eski ... | 1 insan, 0 arac`. Seçenekler ve sorun giderme: [docs/canli-kamera.md](docs/canli-kamera.md).
 
-```bash
-python3 takimlar/beat/src/test_olcum.py
-python3 takimlar/beat/src/test_cikarim.py
-python3 takimlar/beat/src/test_kamera.py
-```
-
-Değerlendirme `sonuc.json`'ın yanına `tahminler.json`'ı da yazar: her test görüntüsü için tespit edilen kutular. Aynı repo başka bir kartta çalıştırıldığında yalnızca metriğin değil kutuların da aynı çıktığı bu dosyayla karşılaştırılabilir.
+Kartsız çalışan testler: `python3 src/test_olcum.py` ve `python3 src/test_sam3.py`.
 
 ## Model
 
-- **Mimari:** YOLO11s (Ultralytics), tek aşamalı, çapasız nesne tespit ağı, 9,4 milyon parametre. Yapısı: C3k2 bloklu omurga, SPPF, C2PSA dikkat bloğu, P3/P4/P5 (adım 8/16/32) ölçeklerinde ayrık kafa, DFL kutu çözümü (16 kutucuk). Kartta giriş 640×384: 16:9 kare oran korunarak 640×360'a sığdırılır, alta 24 satır dolgu eklenir. Eğitim 1280 girişle yapıldı; 1280×736 da derlendi, ama hesabı yaklaşık 4 kat olduğu için 640×384 seçildi (karşılaştırma: [training/README.md](training/README.md)).
-- **Model biçimi:** ONNX (opset 17), ham kafa çıktılı (kutu çözümü ve NMS ağın dışında), TIDL ile 8 bit derlenmiş. `model/indir.txt` TIDL 11_00_08_00 derlemesini indirir; 11_00_00_00 derlemesi de aynı HuggingFace deposundadır. [Hangisinin kullanılacağı, referans ortamdaki kartta hangisinin yüklendiğine göre kesinleşecek.]
-- **Model dosyaları:** HuggingFace'te ([ayberj/beat-duba-goz](https://huggingface.co/ayberj/beat-duba-goz)); bağlantılar ve SHA256 özetleri [model/indir.txt](model/indir.txt)'de. Ayrıntı: [model/README.md](model/README.md).
-- **Görev türü:** Nesne tespiti, 5 sınıf: `orange_buoy` (0), `yellow_buoy` (1), `red_buoy` (2), `green_buoy` (3), `black_buoy` (4).
-- **Başarım metriği ve gerekçesi:** mAP@0.5.
-  - Görev, dubanın hem yerini hem rengini (sınıfını) doğru bulmayı gerektirir. Yanlış renk, teknenin yanlış taraftan geçmesi demektir.
-  - mAP@0.5 hem kaçırılan dubaları (anma) hem de yanlış alarmları (kesinlik) tüm güven eşiklerinde birlikte ölçer ve nesne tespitinde yaygın, karşılaştırılabilir bir ölçüttür.
-  - 0,5 örtüşme eşiği, uzaktaki birkaç piksellik dubalarda küçük kutu kaymalarının sonucu bozmaması için seçildi.
-  - Ek olarak `sonuc.json`'a şunlar yazılır: mAP@0.5:0.95, 0,25 güvende kesinlik ve anma, FPS, gecikme (ortalama ve p95).
-  - Hesap `src/olcum.py` içindedir ve pycocotools'un COCOeval akışını izler.
-- **Eğitim verisi:** TEKNOFEST 2026 İDA şartnamesindeki duba ölçü ve renklerine göre Blender'da üretilmiş sentetik görüntüler (3B geometriden otomatik YOLO etiketi) ve gerçek bir parkur videosundan alınmış kareler. [Videonun kaynağı ve kullanım izni eklenecek.] Etiketleme biçimi YOLO (sınıf, merkez x/y, genişlik, yükseklik; 0-1 aralığında). Eğitim 1488 görüntü (1350 sentetik, 138 gerçek) ve 8978 kutu; doğrulama 161 görüntü (150 sentetik, 11 gerçek) ve 860 kutu. Eğitim kutularının sınıf dağılımı: turuncu 3946, sarı 3625, kırmızı 473, yeşil 461, siyah 473.
-- **Test verisi:** `test-seti/` klasöründe 100 etiketli kare (1280×720 JPEG, YOLO etiketi; 661 kutu: turuncu 356, sarı 237, kırmızı 27, yeşil 21, siyah 20). **Görüntüler sentetiktir:** Blender'da kurulan tek bir duba parkurunun 500 karelik kesintisiz videosundan her 5. kare. Etiketler 3B geometriden otomatik üretildi. Sahne eğitimden sonra, ayrı bir yerleşim ve duba geometrisiyle kuruldu ve eğitimde kullanılmadı; ancak su, gökyüzü ve kıyı eğitimdeki sentetik verinin Blender kütüphanesinden gelir. Bu yüzden sonuç, gerçek deniz görüntüsündeki başarımın ölçüsü değildir. Eğitim verisiyle kopya denetiminde (`training/sizinti_kontrol.py`) birebir kopya çıkmadı; 9 karede fark özeti eşiğin altında kaldı, gözle bakılan örnekler farklı sahnelerdir (ortak yanları ufuk ve su). Ayrıntı: [test-seti/README.md](test-seti/README.md).
-- **Eğitim süreci:** COCO üzerinde ön eğitimli `yolo11s.pt`'den ince ayar. Ultralytics 8.4.35, 1280 giriş, en çok 300 epoch (30 epoch iyileşme yoksa erken durma), batch 16, tek GPU, seed 0, deterministik. Ayarların tamamı checkpoint'in içinden okunarak [training/egitim_ayarlari.yaml](training/egitim_ayarlari.yaml)'a yazıldı. Eğitim sonundaki doğrulama: mAP@0.5 0,968, mAP@0.5:0.95 0,919 (doğrulama kümesi eğitimle aynı kaynaklardan; test sonucu değildir).
-- **Hızlandırıcıya derleme:** `training/yolo_disa_aktar.py` ağı ham kafa çıktılı ONNX'e aktarır. Bu sırada SPPF'teki 5×5 MaxPool, bit bit aynı sonucu veren iki 3×3 MaxPool'a çevrilir ve şekil çıkarımı uygulanır. Ardından `training/tidl_derle.py` TI edgeai-tensorlab ortamında (Ubuntu 22.04) TIDL araçlarıyla, hedef AM67A, 8 bit niceleme ve 12 kalibrasyon karesiyle derler. Kalibrasyon kareleri doğrulama verisinden alınır, test setinden alınmaz.
+- **Mimari:** Meta SAM3'ün (Segment Anything Model 3) görüntü dedektörü, eğitimsiz küçültülmüş. Giriş 336×336 (özgün 1008×1008). Görüntü kodlayıcı (ViT) 32 yerine 22 katman, DETR kodlayıcı 6 yerine 5, sorgu çözücü 6 yerine 4 katman, 200 yerine 120 sorgu. Metin kodlayıcısı, video izleyici ve maske kolu çıkarıldı. Ayrıntı: [docs/hizlandirma.md](docs/hizlandirma.md).
+- **Model biçimi:** TIDL 11_00_00_00 ile derlenmiş 44 parça; çoğu 8 bit, ana akış ve normlar 16 bit. ONNX Runtime kullanılmaz, parçalar TIDL-RT ile doğrudan çalıştırılır.
+- **Model dosyaları:** HuggingFace'te tek arşiv (309 MB); bağlantı ve SHA256 özeti [model/indir.txt](model/indir.txt)'de.
+- **Görev türü:** Nesne tespiti, 2 sınıf: `insan` (0), `arac` (1; otomobil, kamyon, otobüs).
+- **Başarım metriği ve gerekçesi:** mAP@0.5. Görev, nesnenin hem yerini hem türünü bulmayı gerektirir. mAP, kaçırılanları ve yanlış alarmları bütün güven eşiklerinde birlikte ölçer ve tespit modellerinde yaygın, karşılaştırılabilir bir ölçüttür. 0,5 örtüşme eşiği seçildi, çünkü uygulama nesnenin varlığını ve yaklaşık yerini kullanır. Ek olarak mAP@0.5:0.95, sınıf başına AP, 0,5 güvende kesinlik ve anma, FPS ve gecikme yazılır. Hesap `src/olcum.py`'dedir ve pycocotools'un COCOeval akışını izler.
+- **Eğitim verisi:** Takım model eğitmedi. SAM3, Meta'nın kendi verisiyle eğitilmiştir. Takım yalnız nicelemenin kalibrasyonu ve katman seçimi için kendi çektiği drone görüntülerinden kareler kullandı; bu kareler kişisel veri içerdiği için paylaşılmıyor.
+- **Test verisi:** `test-seti/` klasöründe COCO 2017 doğrulama kümesinden 100 gerçek fotoğraf: 134 insan ve 47 araç kutusu, 10 boş sahne. Kutular COCO'nun elle çizilmiş kutularıdır. Seçim kuralları betiktedir (`training/test_seti_hazirla.py`): yalnız CC BY ve CC BY-SA lisanslı görüntüler; görüntüdeki her insan ve aracın yüksekliği en az %10; 18 yaşından küçük görünen kimse yok. İlk iki kural model çalıştırılmadan önce sabitlendi. Yaş kuralı ilk ölçümden sonra, yarışmanın etik kuralı için eklendi; 20 görüntü model sonucuna bakılmadan değişti ve mAP@0.5 0,815'ten 0,785'e indi. Yüzler ve okunur plakalar bulanıklaştırıldı. Bu görüntüler küçültmede, katman seçiminde ve kalibrasyonda **kullanılmadı**. Meta'nın SAM3 eğitim verisinde bu fotoğrafların bulunup bulunmadığını bilmiyoruz. Ayrıntı: [test-seti/README.md](test-seti/README.md).
+- **Eğitim süreci:** Eğitim ya da ince ayar yapılmadı. Hangi katmanın ve sorgunun çıkarılacağı, orijinal SAM3'ün kendi çıktısıyla uyum ölçülerek seçildi. GELU yerine konan HardSwish'in dört sayısı en küçük karelerle uyduruldu. Geri yayılım hiçbir adımda kullanılmadı.
+- **Hızlandırıcıya derleme:** `training/donusum/` betikleri ağı, C7x'in gerçekten çalıştırabildiği parçalara ayırır ve TI'ın TIDL 11_00_00_00 araçlarıyla 4 kalibrasyon örneğiyle derler. TI'ın bilgisayar benzetiminde çalışıp gerçek kartta donan işlemler (yatay softmax, 8 bit GELU, 576'dan geniş çarpım) eşdeğerleriyle değiştirildi.
 - **Hızlandırıcıda / CPU'da çalışan kısım:**
-  - **Hızlandırıcıda (C7x/MMA):** ağın tamamı (evrişimler, C2PSA dikkat bloğu, SPPF, kafa evrişimleri). 640×384 girişte 308 düğümün 308'i C7x'te, CPU'ya düşen düğüm yok, desteklenmeyen katman yok, tek alt grafik; 6,47 GMAC. TI benzeticisinin (perfsim) ağ için tahmini 11_00_08_00 ile 38,1 ms, 11_00_00_00 ile 55,7 ms / kare; kartta ölçülecek.
-  - **CPU'da (ARM Cortex-A53, `src/cikarim.py`):** görüntünün küçültülüp doldurulması, DFL kutu çözümü, sınıf başına NMS (IoU 0,7) ve kutuların özgün görüntüye ölçeklenmesi.
-  - Ölçülen gecikme bu adımları içerir, görüntünün diskten okunmasını içermez.
-  - [Kartta ölçülen süre dağılımı eklenecek.]
-- **Hazır model kullanıldıysa:** Ultralytics `yolo11s.pt` (COCO ön eğitimli) başlangıç ağırlığı olarak kullanıldı; lisansı AGPL-3.0 (aşağıda).
+  - **Hızlandırıcıda (iki C7x):** ağın bütün evrişim, dikkat, norm ve ileri besleme katmanları: görüntü kodlayıcı, DETR kodlayıcı ve sorgu çözücü.
+  - **CPU'da (ARM Cortex-A53):** görüntünün küçültülmesi, çözücünün katmanları arasında kutuların güncellenmesi ve konum kodu (kare başına toplam ~19 ms, `src/c7x_zincir.c`), son skor hesabı ve NMS, canlı uygulamada optik akışlı takipçi.
+- **Hazır model kullanıldıysa:** Meta SAM3, https://huggingface.co/facebook/sam3, SAM License (aşağıda).
 
 ## Sonuçlar
 
-[`olcum/calistir.py` ile `test-seti/` üzerinde elde edilen sonuçlar kartta ölçüldükten sonra eklenecek.]
+T3 Gemstone O1'de `olcum/calistir.py` ile, internetsiz, `test-seti/` üzerinde:
 
 | | Değer |
 |---|---|
-| mAP@0.5 | |
-| FPS | |
-| Gecikme ortalama / p95 (ms) | |
+| mAP@0.5 | **0,785** |
+| AP@0.5 insan / araç | 0,769 / 0,801 |
+| mAP@0.5:0.95 | 0,472 |
+| Kesinlik / anma (0,5 güven) | 0,872 / 0,680 |
+| FPS (SAM3, görüntü başına) | 0,84 |
+| Gecikme ortalama / p95 (ms) | 1197 / 1280 |
 
-**Bilgisayarda ön ölçüm (kart sonucu değildir):** aynı kod ve `model.onnx`, derlenmemiş hâliyle bilgisayar CPU'sunda sentetik `test-seti/` üzerinde mAP@0.5 0,873, mAP@0.5:0.95 0,705; 0,25 güvende kesinlik 0,595, anma 0,790. 8 bitlik TIDL derlemesi (11_00_08_00) TI'ın bilgisayar benzetiminde mAP@0.5 0,860, mAP@0.5:0.95 0,629; kesinlik 0,621, anma 0,766. Benzetimin hızı kartın hızını göstermez.
+İki ayrı ölçümde 100 görüntünün 100'ünde tespitler birebir aynı çıktı (`tahminler.json`).
 
-Hızlandırıcılı ve yalnız CPU'da çalışmanın karşılaştırması (`--saglayici cpu`) da buraya eklenecek.
+**Küçültme ve hızlandırma doğruluktan ne götürdü?** Üç satır da aynı 100 görüntüde, aynı metrik koduyla:
+
+| | mAP@0.5 | insan | araç |
+|---|---|---|---|
+| Orijinal SAM3, 1008×1008, bilgisayar GPU'su | 0,900 | 0,893 | 0,907 |
+| Küçültülmüş SAM3, 336×336, kayan nokta, GPU | 0,799 | 0,772 | 0,827 |
+| **Kartta, C7x, 8/16 bit** | **0,785** | **0,769** | **0,801** |
+
+Kaybın çoğu giriş boyunun küçülmesinden geliyor; niceleme ve kart için yapılan değişiklikler yaklaşık 1,5 puan götürdü.
+
+**Hızlandırıcının kazancı.** 336×336 girişte bir görüntünün süresi, geliştirme sırasında kartta ölçülen adımlarla:
+
+| Düzen | Süre |
+|---|---|
+| Yalnız CPU (4× A53, ONNX Runtime, INT8; ilk sürüm) | 22 sn |
+| C7x, parçalar sırayla yüklenerek (`src/yedek_motor`) | 1,44 sn |
+| C7x, bütün parçalar hep yüklü (`src/c7x_zincir.c`) | **1,20 sn** |
+
+**Canlı kamera.** SAM3 saniyede yaklaşık 0,8 kare işler. Aradaki karelerde kutuları ARM'da çalışan optik akışlı takipçi taşır; ekrandaki kutular bu yüzden **yaklaşık 10 FPS** güncellenir. Gerçek kamerayla 15 dakikalık kesintisiz çalışmada görüntü en az 8,8, ortanca 9,6 FPS oldu, bellek sızıntısı görülmedi.
+
+**Sınırları:**
+- Görüntüye yeni giren nesne hemen değil, yaklaşık 1,4-2,6 saniye sonra işaretlenir.
+- Uzaktaki küçük nesneler kaçar: giriş 336×336'dır.
+- Kamera ve araçlar hızlı hareket ederken araçların çoğu kaçar. Kartta canlı oynatılan drone kliplerinde, orijinal SAM3'ün çıktısına göre yakın nesnelerde AP@0.5 insan için 0,64-0,68, araç için 0,15-0,16 ölçüldü.
 
 ## Demo videosu
 
@@ -105,20 +115,19 @@ Hızlandırıcılı ve yalnız CPU'da çalışmanın karşılaştırması (`--sa
 
 ## Bu yarışmadaki katkı
 
-Duba tespit modeli, takımın TEKNOFEST 2026 İnsansız Deniz Aracı yarışması için yaptığı çalışmadan gelir: sentetik veri üretimi ve YOLO11s eğitimi Ağustos 2026'da, bu yarışmadan önce yapıldı. Bu yarışma süresinde yapılanlar:
+Proje bu yarışma için geliştirilmiştir. SAM3'ün kendisi Meta'nındır. Takımın yaptığı:
 
-- **Karta taşıma ve hızlandırıcıya uyarlama:** ham kafa çıktılı dışa aktarma ve 5×5 MaxPool'un bit bit aynı karşılığı (`training/yolo_disa_aktar.py`), TIDL derleme betiği (`training/tidl_derle.py`).
-- **Kartta çıkarım:** kutu çözümü ve NMS numpy ile yazıldı (`src/cikarim.py`). Aynı 111 doğrulama görüntüsünde Ultralytics'in kendi doğrulaması mAP@0.5 0,582, bu hat (ONNX, CPU) 0,578 verdi.
-- **Değerlendirme hattı ve metrik hesabı:** `src/degerlendir.py`, `src/olcum.py`.
-- **Canlı kamera uygulaması:** `src/kamera.py`.
-- **Kart sınama araçları:** ortam raporu ve paket sınaması (`src/ortam_raporu.py`, `src/paket_sina.py`, `src/deneme.py`).
-- **Sızıntı denetimi:** eğitim-test kopya denetimi (`training/sizinti_kontrol.py`).
+- **Eğitimsiz küçültme:** 3,4 GB'lık ağırlıklar yaklaşık 340 MB'a indi; küçük girişte kayan konum hesapları düzeltildi.
+- **C7x'e uyarlama:** SAM3'ün bütün katmanlarının gerçek kartta çalışan eşdeğerleri (`training/donusum/kart_bloklari.py`, `cozucu_bloklari.py`).
+- **Kendi çalıştırma motoru:** `src/c7x_zincir.c` ve `src/c7x_havuz.c`. 63 parça kopyası iki C7x çekirdeğinin belleğinde üst üste hazır tutulur; insan ve araç iki çekirdekte aynı anda aranır. TI yazılımında karşılaşılan sınırlar ve çözümleri: [docs/hizlandirma.md](docs/hizlandirma.md).
+- **Sürücüsüz USB kamera okuyucu** ve **takipçi:** `src/usb_kamera.c`, `src/takip.py`.
+- **Değerlendirme hattı ve test seti:** `src/degerlendir.py`, `src/olcum.py`, `training/test_seti_hazirla.py`.
 
-[Kart ölçümleri eklenecek.]
+`src/olcum.py`'deki metrik kodu takımın aynı yarışma için yazdığı önceki denemeden gelir.
 
 ## Kullanılan yapay zekâ araçları
 
-Claude Code (Anthropic): veri hazırlama ve dönüştürme betiklerinin yazılması, ONNX/TIDL dönüştürme adımları, çıkarım/değerlendirme/kamera kodu ile testlerinin taslağı ve bu README'nin taslağı için kullanıldı. Üretilen kod ve sonuçlar takım tarafından çalıştırılıp doğrulandı.
+Claude Code (Anthropic): dönüştürme ve derleme betiklerinin, C motorunun, kamera ve takip kodunun, testlerin ve belgelerin yazılmasında; kart üzerindeki deney ve ölçümlerin yürütülmesinde kullanıldı. Konu, yöntem kararları (eğitim yapmama, SAM3'ü kullanma) ve donanım kurulumu takıma aittir.
 
 ## Takım ve lisans
 
@@ -126,14 +135,12 @@ Claude Code (Anthropic): veri hazırlama ve dönüştürme betiklerinin yazılma
 - **Takım Kaptanı:** klashain
 - **Üyeler:** klashain, AyberkTheGrift
 - **Danışman:** Var
-- **Lisans:** Bu repodaki kod ve belgeler referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın. **Model ağırlıkları bu lisansın dışındadır:** aşağıya bakın.
+- **Lisans:** Bu repodaki kod ve belgeler referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın. **Model ağırlıkları ve test görüntüleri bu lisansın dışındadır:** aşağıya bakın.
 - **Üçüncü taraf model, veri seti ve kütüphaneler:**
-  - **YOLO11s (Ultralytics) ve ön eğitimli `yolo11s.pt` ağırlıkları:** AGPL-3.0, https://github.com/ultralytics/ultralytics. Teslim edilen duba modeli (`best.pt` ve ondan türetilen `model.onnx` ile TIDL dosyaları) bu ağırlıklardan ince ayarla elde edildiği için AGPL-3.0 lisansına tabidir.
-  - Ultralytics Python kütüphanesi (yalnız eğitim ve ONNX'e aktarmada; kartta kullanılmaz), AGPL-3.0, https://github.com/ultralytics/ultralytics
-  - COCO 2017 (ön eğitim verisi, Ultralytics tarafından): etiketler CC BY 4.0, görüntüler Flickr kullanım koşulları, https://cocodataset.org
-  - ONNX Runtime (kartta referans ortamla gelen TI derlemesi), MIT, https://github.com/microsoft/onnxruntime
+  - **SAM3 (Meta)** ve ondan türetilen model dosyaları: SAM License, [model/SAM_LICENSE.txt](model/SAM_LICENSE.txt), https://huggingface.co/facebook/sam3. Lisans yeniden dağıtıma izin verir; askerî amaçlı ve lisansta sayılan diğer yasaklı kullanımlara izin vermez.
+  - **COCO 2017** (test görüntüleri ve etiketleri): etiketler CC BY 4.0, https://cocodataset.org. Görüntülerin her biri CC BY 2.0 ya da CC BY-SA 2.0; kaynak adresleri ve lisansları `test-seti/kaynaklar.csv`'de. Yüz ve plakaları bulanıklaştırılmış sürümler aynı lisanslarla paylaşılır.
   - NumPy, BSD-3-Clause, https://github.com/numpy/numpy
   - OpenCV, Apache-2.0, https://github.com/opencv/opencv
-  - Pillow (OpenCV yoksa görüntü okuma), MIT-CMU, https://github.com/python-pillow/Pillow
-  - TI edgeai-tidl-tools (modelin TIDL'e derlenmesi; `model/artifacts/` bu araçların çıktısıdır), Texas Instruments Text File License, https://github.com/TexasInstruments/edgeai-tidl-tools
-  - TI edgeai-tensorlab (derleme ortamı), BSD-3-Clause, https://github.com/TexasInstruments/edgeai-tensorlab
+  - libjpeg-turbo, IJG / BSD-3-Clause, https://github.com/libjpeg-turbo/libjpeg-turbo
+  - TI TIDL-RT ve Vision Apps (kartta referans ortamla gelir), Texas Instruments Text File License, https://github.com/TexasInstruments/edgeai-tidl-tools
+  - PyTorch, Hugging Face Transformers, ONNX, ONNX Runtime ve TI edgeai-tensorlab (yalnız bilgisayarda dönüştürme ve derleme için): BSD-3-Clause, Apache-2.0, Apache-2.0, MIT, BSD-3-Clause

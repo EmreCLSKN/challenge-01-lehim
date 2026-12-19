@@ -56,12 +56,6 @@ python3 -c "import onnxruntime as ort; print(ort.get_available_providers())"
 
 Beklenen: `source` komutu `SDK: 11_00_00` yazmalı, son komutun listesinde **`TIDLExecutionProvider`** bulunmalı. Bu çıktıyı kaydet, takıma hem kanıt hem referans olur.
 
-Repo karta alındıktan sonra (adım 5) aynı kabukta ortam raporunu da al; hangi Python paketlerinin (numpy, OpenCV vb.) referans ortamda hazır geldiğini gösterir. `requirements.txt` bu rapora bakılmadan doldurulmamalı: sistemdekinden farklı bir numpy sürümü sabitlemek, takımın sanal ortamında onnxruntime'ın derlendiği numpy'ı gölgeleyebilir.
-
-```bash
-python3 takimlar/beat/src/ortam_raporu.py --json /tmp/ortam_raporu.json
-```
-
 ## 5. Repoyu karta al ve denetle (şartname adım 5–7)
 
 Fork'unu klonla (`<kullanici-adi>` ve `<fork-adi>` kendi bilgilerin):
@@ -75,11 +69,11 @@ sudo python3 olcum/calistir.py --takim beat
 
 Repo GitHub'da gizliyse (private) `git clone` kullanıcı adı ve erişim belirteci ister; belirteci karta kaydetme ve hiçbir dosyaya yazma (şartname md. 8). Jüri repoyu herkese açık haliyle klonlayacağı için son deneme repo herkese açıkken yapılmalı.
 
-Model eklenmeden `calistir.py` zaten başarısız olur (`eksik_dosya` ya da `kurulum_hatasi`); bu, hattın çalıştığını görmek için yine de faydalı. Organizatörün YOLOX-nano-lite deneme takımı referans repoya konmamış; ana README yalnızca sonucunu veriyor (TIDL'de görüntü başına yaklaşık 10,4 ms, 67 görüntüde mAP@0.5 0,3749). Gerçek ilk sınama bu yüzden kendi derlediğimiz ilk modelle olacak; o süre, kendi ölçümümüz için kaba bir referanstır.
+`calistir.py` modeli indirir (309 MB), kurar ve `test-seti/`'ni ölçer; kurulumdan sonra yaklaşık 2,5 dakika sürer ve `basarili` yazar.
 
 ## 6. Kamera sınaması
 
-Kamera bağlantısı: https://docs.t3gemstone.org/tr/boards/o1/peripherals/camera. Hazır gerçek zamanlı örnek: https://github.com/t3gemstone/examples/tree/main/camera (GStreamer, hızlandırıcıyla tespit, tarayıcıya akış). Önce bu örnek çalışsın; kendi kodumuza sonra geçeriz.
+USB kamerayı karta takın ve `lsusb` çıktısında göründüğünü denetleyin. Minimal imajda `/dev/video` oluşmaz; uygulama kamerayı doğrudan okur. Çalıştırma: [canli-kamera.md](canli-kamera.md).
 
 ## Sorun giderme
 

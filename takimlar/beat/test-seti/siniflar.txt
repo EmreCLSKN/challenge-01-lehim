@@ -1,5 +1,2 @@
-orange_buoy
-yellow_buoy
-red_buoy
-green_buoy
-black_buoy
+insan
+arac

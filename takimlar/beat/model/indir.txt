@@ -1,8 +1,3 @@
-# Model dosyaları: https://huggingface.co/ayberj/beat-duba-goz (AGPL-3.0). Adresler commit'e sabitlenmiştir.
-# TIDL araç sürümü 11_00_08_00. Kart 11_00_00_00 paketini yüklüyorsa tidl_11_00_00_00/ klasöründeki dosyalar kullanılır (docs/kart-gunu.md).
+# Model: SAM3 (Meta) türevi, SAM License (model/SAM_LICENSE.txt). Adres commit'e sabitlenmiştir.
 # dosya adı, indirme adresi, SHA256
-model.onnx https://huggingface.co/ayberj/beat-duba-goz/resolve/492f826b847bfebbe199def5e7f40fe90035a925/model.onnx 2a4a57c445d59cfa02430435a515c845cfb1403ab7ec607aa93778cdc5b9cb8a
-subgraph_0_tidl_net.bin https://huggingface.co/ayberj/beat-duba-goz/resolve/492f826b847bfebbe199def5e7f40fe90035a925/tidl_11_00_08_00/subgraph_0_tidl_net.bin d2358d7b0570ade4dea22c6c320921cc5249c1b091c1ea9d7cb5a5820761ccdb
-subgraph_0_tidl_io_1.bin https://huggingface.co/ayberj/beat-duba-goz/resolve/492f826b847bfebbe199def5e7f40fe90035a925/tidl_11_00_08_00/subgraph_0_tidl_io_1.bin d807a9d979b5485ba0efacaae24379386a166dabbd2d89f985da6b2b753de9ba
-allowedNode.txt https://huggingface.co/ayberj/beat-duba-goz/resolve/492f826b847bfebbe199def5e7f40fe90035a925/tidl_11_00_08_00/allowedNode.txt a26868f96aab3c8d094aea801f3107acca4affcecde670aa384d6fb2e28caaec
-onnxrtMetaData.txt https://huggingface.co/ayberj/beat-duba-goz/resolve/492f826b847bfebbe199def5e7f40fe90035a925/tidl_11_00_08_00/onnxrtMetaData.txt 5f79264b6fd16391a4441c8578da16c1b495d5315ac6bb4c93fc41b9430428aa
+sam3-336-tidl-11_00_00_00.tar.gz https://huggingface.co/ayberj/beat-sam3-gemstone/resolve/6aab3b5a2a8306ee84a942cb4b3f78e595a158c9/sam3-336-tidl-11_00_00_00.tar.gz cc0b7caf91d0def188bcb8271437043f74acda59de1ad26a4aa3c06958da62bb

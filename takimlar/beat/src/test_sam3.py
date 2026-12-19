@@ -1,0 +1,71 @@
+"""Kart gerektirmeyen testler: ön işleme, NMS, takipçi, JPEG başlığı. Çalıştırma: python3 src/test_sam3.py"""
+import sys
+import unittest
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import takip
+from sam3_canli import jpeg_size
+from sam3_hizli import suppress, to_patches
+
+INFO = {"genislik": 336, "yukseklik": 336, "izgara": [24, 24]}
+
+
+def scene(shift=0, size=(240, 320)):
+    """Rastgele dokulu arka plan üstünde, shift piksel sağa kaymış dokulu kare"""
+    random = np.random.default_rng(3)
+    back = cv2.GaussianBlur(random.integers(0, 120, (*size, 3), np.uint8), (0, 0), 3)
+    patch = random.integers(120, 255, (60, 40, 3), np.uint8)
+    back[90:150, 100 + shift:140 + shift] = cv2.GaussianBlur(patch, (0, 0), 1)
+    return back
+
+
+class OnIsleme(unittest.TestCase):
+    def test_piksel_yerleri_ve_aralik(self):
+        image = np.random.default_rng(1).integers(0, 256, (336, 336, 3), np.uint8)
+        patches = to_patches(image, INFO)
+        self.assertEqual(patches.shape, (1, 588, 24, 24))
+        # Kanal sırası: renk (RGB), parça içi satır, parça içi sütun
+        for color, row, column, y, x in ((0, 0, 0, 0, 0), (2, 13, 5, 7, 20), (1, 4, 9, 23, 23)):
+            expected = image[y * 14 + row, x * 14 + column, 2 - color] / 127.5 - 1
+            self.assertAlmostEqual(float(patches[0, color * 196 + row * 14 + column, y, x]), expected, places=5)
+        self.assertTrue(-1 <= patches.min() and patches.max() <= 1)
+
+
+class Nms(unittest.TestCase):
+    def test_ortusen_kutudan_guvenlisi_kalir(self):
+        rows = np.array([[0.6, 0, 0, 10, 10], [0.9, 1, 1, 10, 10], [0.7, 50, 50, 60, 60]], np.float32)
+        kept = np.array(suppress(rows))
+        self.assertEqual(sorted(round(float(value), 1) for value in kept[:, 0]), [0.7, 0.9])
+
+
+class Takipci(unittest.TestCase):
+    def test_kutu_nesneyle_kayar(self):
+        tracker = takip.Tracker()
+        tracker.update(tracker.shrink(scene()), 0.0, 0.0)
+        tracker.merge(*tracker.catch_up([(0, 0.9, 100, 90, 140, 150)], 0.0))
+        for step in range(1, 6):
+            tracker.update(tracker.shrink(scene(step * 4)), step * 0.1, 0.0)
+        (_, label, _, x1, _, x2, _), = tracker.boxes()
+        self.assertEqual(label, 0)
+        self.assertLess(abs((x1 + x2) / 2 - 140), 4)
+
+    def test_kutu_goruntu_disina_tasmaz(self):
+        tracker = takip.Tracker()
+        tracker.update(tracker.shrink(scene()), 0.0, 0.0)
+        tracker.merge(*tracker.catch_up([(1, 0.8, -20, -10, 340, 260)], 0.0))
+        (_, _, _, x1, y1, x2, y2), = tracker.boxes()
+        self.assertTrue(x1 >= 0 and y1 >= 0 and x2 <= 320 and y2 <= 240)
+
+
+class Jpeg(unittest.TestCase):
+    def test_basliktan_boy(self):
+        data = cv2.imencode(".jpg", scene())[1].ravel()
+        self.assertEqual(jpeg_size(data), (320, 240))
+
+
+if __name__ == "__main__":
+    unittest.main()

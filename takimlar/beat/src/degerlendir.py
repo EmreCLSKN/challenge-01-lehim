@@ -1,7 +1,7 @@
 """test-seti/ üzerinde modeli çalıştırır, metrikleri hesaplar, sonuc.json yazar.
 
 Kullanım (degerlendir.sh bunu çağırır):
-    python3 src/degerlendir.py --test-seti test-seti --model-dizini model --sonuc cikti/sonuc.json
+    python3 src/degerlendir.py --test-seti test-seti --sonuc cikti/sonuc.json
 
 Test seti biçimi (Edge AI test seti biçimleri, nesne tespiti):
     test-seti/siniflar.txt            her satırda bir sınıf adı (sıra = sınıf numarası, 0'dan başlar)
@@ -18,16 +18,50 @@ import os
 import sys
 import time
 from pathlib import Path
+from typing import Protocol
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cikarim import Tespitci, tespitci_olustur  # noqa: E402
 from olcum import kesinlik_anma, tespit_metrikleri, yolo_etiketi_oku  # noqa: E402
 
 GORUNTU_UZANTILARI = (".jpg", ".jpeg", ".png")
-ISINMA_TEKRARI = 5
-METRIK_GUVEN_ESIGI = 0.25  # precision/recall için; mAP bütün güven değerlerini kullanır
+ISINMA_TEKRARI = 2
+METRIK_GUVEN_ESIGI = 0.5   # precision/recall için: canlı uygulamanın kullandığı eşik. mAP bütün güven değerlerini kullanır
+ALT_GUVEN = 0.05           # mAP eğrisi için saklanan en düşük güven
+
+
+class Tespitci(Protocol):
+    """yukle(yol) -> görüntü; tespit_et(görüntü) -> (M, 6) [sinif, guven, x1, y1, x2, y2], 0-1 arası"""
+
+    def yukle(self, yol: Path): ...
+
+    def tespit_et(self, girdi) -> np.ndarray: ...
+
+
+class Sam3Tespitci:
+    """SAM3'ün kartta çalışan hâli. Süreye ön işleme, C7x'teki ağ ve son işleme (skor + NMS) dahildir; görüntünün diskten okunması değildir."""
+
+    def __init__(self, siniflar: list[str], yedek: bool):
+        import cv2
+
+        from model_yukle import load_model
+        self.oku, self.model = cv2.imread, load_model(backup=yedek)
+        if siniflar != self.model.info["siniflar"]:
+            self.kapat()
+            raise ValueError(f"siniflar.txt {siniflar}, modelin sınıfları {self.model.info['siniflar']}")
+
+    def yukle(self, yol: Path):
+        goruntu = self.oku(str(yol))
+        if goruntu is None:
+            raise ValueError(f"görüntü okunamadı: {yol}")
+        return goruntu
+
+    def tespit_et(self, girdi) -> np.ndarray:
+        return np.array(self.model.detect(girdi, (1.0, 1.0), ALT_GUVEN), dtype=np.float64).reshape(-1, 6)
+
+    def kapat(self) -> None:
+        self.model.close()
 
 
 def test_setini_oku(test_seti: Path) -> tuple[list[str], list[Path], list[np.ndarray]]:
@@ -87,6 +121,7 @@ def degerlendir_et(test_seti: Path, tespitci: Tespitci) -> tuple[dict, list[np.n
         "ornek_sayisi": len(goruntuler),
         "ek_metrikler": {
             "mAP@0.5:0.95": round(metrik["mAP@0.5:0.95"], 4),
+            **{f"AP@0.5_{ad}": round(deger, 4) for ad, deger in zip(siniflar, metrik["sinif_ap50"]) if deger is not None},
             f"precision@conf{METRIK_GUVEN_ESIGI}": round(esikte["precision"], 4),
             f"recall@conf{METRIK_GUVEN_ESIGI}": round(esikte["recall"], 4),
             "elenen_gecersiz_kutu": gecersiz,
@@ -123,18 +158,19 @@ def sonucu_yaz(sonuc: dict, yol: Path) -> None:
 def main() -> int:
     ayristirici = argparse.ArgumentParser(description="BEAT: test-seti değerlendirmesi")
     ayristirici.add_argument("--test-seti", type=Path, required=True)
-    ayristirici.add_argument("--model-dizini", type=Path, default=Path("model"))
     ayristirici.add_argument("--sonuc", type=Path, required=True)
     ayristirici.add_argument("--tahminler", type=Path, default=None,
                              help="görüntü başına tespitlerin yazılacağı JSON (isteğe bağlı)")
-    ayristirici.add_argument("--saglayici", choices=("tidl", "cpu"), default="tidl",
-                             help="tidl: hızlandırıcı (varsayılan), cpu: karşılaştırma için yalnız CPU")
+    ayristirici.add_argument("--yedek", action="store_true", help="yedek (sıralı) motorla ölç")
     ayarlar = ayristirici.parse_args()
     siniflar, _, _ = test_setini_oku(ayarlar.test_seti)
-    tespitci = tespitci_olustur(ayarlar.model_dizini, siniflar, ayarlar.saglayici)
-    sonuc, tahminler, goruntuler = degerlendir_et(ayarlar.test_seti, tespitci)
-    # sonuc.json'dan hangi yolla ölçüldüğü anlaşılsın (ek_metrikler yalnız sayı kabul eder: 1 = hızlandırıcı)
-    sonuc["ek_metrikler"]["hizlandirici_tidl"] = 1 if ayarlar.saglayici == "tidl" else 0
+    tespitci = Sam3Tespitci(siniflar, ayarlar.yedek)
+    try:
+        sonuc, tahminler, goruntuler = degerlendir_et(ayarlar.test_seti, tespitci)
+    finally:                                                  # hangi yoldan çıkılırsa çıkılsın C7x düzgün bırakılır
+        tespitci.kapat()
+    # sonuc.json'dan hangi yolla ölçüldüğü anlaşılsın (ek_metrikler yalnız sayı kabul eder)
+    sonuc["ek_metrikler"]["hizlandirici_tidl"], sonuc["ek_metrikler"]["yedek_motor"] = 1, int(tespitci.model.backup)
     if ayarlar.tahminler is not None:
         tahminleri_yaz(tahminler, goruntuler, ayarlar.tahminler)
     sonucu_yaz(sonuc, ayarlar.sonuc)

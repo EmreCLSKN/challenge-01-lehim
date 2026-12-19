@@ -13,8 +13,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cikarim import Tespitci  # noqa: E402
-from degerlendir import degerlendir_et, sonucu_yaz, tahminleri_yaz  # noqa: E402
+from degerlendir import Tespitci, degerlendir_et, sonucu_yaz, tahminleri_yaz  # noqa: E402
 from olcum import iou_matrisi, kesinlik_anma, tespit_metrikleri, yolo_etiketi_oku  # noqa: E402
 
 KUTU = [0.2, 0.2, 0.6, 0.6]

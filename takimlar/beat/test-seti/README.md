@@ -1,15 +1,21 @@
 # test-seti/
 
-Duba tespiti için 100 etiketli kare. **Görüntüler sentetiktir (Blender, Cycles); gerçek fotoğraf içermez.**
+İnsan ve araç tespiti için COCO 2017 doğrulama kümesinden 100 gerçek fotoğraf.
 
 | Yol | İçerik |
 |---|---|
-| `goruntuler/kare_XXXXX.jpg` | 1280×720 JPEG; numara, videodaki kare numarasıdır |
-| `etiketler/kare_XXXXX.txt` | YOLO etiketi: sınıf, merkez x, merkez y, genişlik, yükseklik (0-1) |
-| `siniflar.txt` | Sınıf adları, satır sırası sınıf numarasıdır |
+| `goruntuler/coco_<numara>.jpg` | Fotoğraf; numara COCO görüntü numarasıdır |
+| `etiketler/coco_<numara>.txt` | YOLO etiketi: sınıf, merkez x, merkez y, genişlik, yükseklik (0-1). Nesne yoksa dosya boştur |
+| `siniflar.txt` | `insan` (0), `arac` (1) |
+| `kaynaklar.csv` | Her görüntünün kaynak adresi ve lisansı |
 
-- **Kaynak:** tek bir duba parkurunda ilerleyen kameranın 500 karelik (25 kare/sn) kesintisiz videosundan her 5. kare. Sırasıyla turuncu kapılar, sarı engeller ve kırmızı, yeşil, siyah hedef dubalar görünür. Kareler aynı videodan geldiği için birbirine benzer; 100 bağımsız sahne değildir.
-- **Etiketler:** 3B geometriden otomatik üretilir. Kutu, dubanın su üstündeki görünen kısmını direk ve flamasıyla birlikte sarar. Gövdesinin çoğu başka bir dubanın arkasında kalan ya da çok küçük (büyük kenarı 24 pikselin altında) dubalar etiketlenmez; modelin bunları bulması yanlış alarm sayılır.
-- **Eğitim verisinden ayrımı:** sahne eğitimden sonra, ayrı yerleşim ve duba geometrisiyle kuruldu; eğitimde ve model seçiminde kullanılmadı. Su, gökyüzü ve kıyı, eğitimdeki sentetik verinin Blender kütüphanesinden gelir.
-- **Sınırı:** tek parkur, tek hava durumu ve çoğunlukla dik dubalar. Gerçek deniz görüntüsündeki başarımın ölçüsü değildir.
-- Kişisel veri içermez.
+- **İçerik:** araç içeren 27, yalnız insan içeren 63, ikisini de içermeyen 10 fotoğraf; 134 insan ve 47 araç kutusu. Araç sınıfı COCO'nun `car`, `bus` ve `truck` sınıflarıdır.
+- **Etiketler:** COCO'nun insanlar tarafından çizilmiş kutularıdır; model çıktısı değildir. Yalnız bir eli ya da bacağı görünen kişiler de etiketlidir, bunlar model için zordur.
+- **Seçim kuralları** ([training/test_seti_hazirla.py](../training/test_seti_hazirla.py)); sonuca bakarak görüntü çıkarılmadı. Yaş kuralı dışındakiler model çalıştırılmadan önce sabitlendi:
+  - Yalnız CC BY 2.0 ve CC BY-SA 2.0 lisanslı görüntüler. Üzerinde telif filigranı görünenler alınmadı.
+  - Görüntüdeki her insan ve aracın yüksekliği görüntünün en az %10'u: uygulama yakındaki nesneler içindir. Bu yüzden sonuç, COCO'nun tamamındaki başarımla karşılaştırılamaz; COCO'nun çoğu daha küçük nesneler içerir.
+  - Bisiklet, motosiklet, tren, tekne ya da uçak içeren görüntüler alınmadı (araç sayılıp sayılmayacakları belirsiz).
+  - 18 yaşından küçük görünen kimse yok: COCO açıklamalarında çocuk, bebek, genç kız/erkek ya da aile geçen ve gözle bakınca yaşı belirsiz kişiler içeren görüntüler alınmadı. Bu kural ilk ölçümden sonra, yarışmanın etik kuralı için eklendi; çıkan 20 görüntünün yerine aynı sabit sıradaki sonraki görüntüler geldi.
+- **Kişisel veri:** görünen yüzler ve okunur plakalar bulanıklaştırıldı.
+- **Bağımsızlık:** görüntüler küçültmede, katman seçiminde ve kalibrasyonda kullanılmadı. Meta'nın SAM3 eğitim verisinde yer alıp almadıklarını bilmiyoruz.
+- **Lisans:** her görüntü `kaynaklar.csv`'deki kendi lisansına tabidir; bulanıklaştırılmış sürümler aynı lisansla paylaşılır. Etiketler COCO Consortium, CC BY 4.0.
