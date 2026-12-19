@@ -31,6 +31,7 @@ bir web sayfasında gösterir. Kod: `src/canli.py` (kamera ve web), `src/canli_m
 | Referans (`R` ya da düğme) | Kutu boşken basılır; nesne varken basılırsa onay ister (sunum modunda onay penceresi tam ekranı kapatacağı için istek reddedilir). "Kadrajda büyük değişim"de de onay ister ("sahne boş mu?"); sunum modunda ise sormadan alır, çünkü ışık değiştiyse tek çare referanstır. Sonuç 3 sn yazılır |
 | Son kararlar (en çok 10) | Her nesneye tek kayıt (sunucunun `nesne_no`'su: kutu boşken nesne gelince artar); nesne kıpırdasa, oy titrese ya da kamera aksasa yeni kayıt açılmaz, aynı nesnenin kararı değişirse kaydı güncellenir. Karar rengiyle çipler: saat, sınıf, kısa karar (güven üzerine gelince). "Kopyala" sekmeyle ayrılmış (TSV) metin verir: saha tablosuna yapıştırılır. `http://<kart-ip>` güvenli bağlam olmadığı için eski kopyalama yöntemine düşer. Liste yalnızca tarayıcıdadır; sayfa yenilenince sıfırlanır |
 | Bağlantı noktası (sağ üst) | yeşil canlı · turuncu akış durdu · kırmızı bağlantı yok |
+| Tünel modu (adresin sonuna `/?tunel`) | Yavaş bağlantı için: kare gelmeden yenisi istenmez, FPS düşer ama görüntü güncel kalır. Ayrıntı: "SSH tüneliyle izleme" |
 
 ## Karar akışı
 
@@ -242,9 +243,8 @@ Kabul ölçütü: başlangıç satırında `saglayici=TIDLExecutionProvider`, sa
 "sağlayıcı: TIDLExecutionProvider". Önce modelin ve TIDL dosyalarının uyumu denetlenir:
 `python3 src/model_kontrol.py` (`artifacts_uyumu` satırı; model değişip artifacts yeniden
 derlenmediyse O1'de eski ağırlıklar çalışır). Bu satır, derleme raporundaki (`docs/tidl_derleme_raporu.json`)
-`model_sha256` ile `model/model.onnx`'i karşılaştırır. `training/tidl_derle.py` bu alanı artık yazıyor;
-repodaki rapor bu sürümden önce üretildiği için artifacts yeniden derlenene kadar satır **ATLANDI** döner
-(rapor elle düzenlenmez: özet ancak gerçek derlemeden gelirse güvence verir).
+`model_sha256` ile `model/model.onnx`'i karşılaştırır ve **TAMAM** olmalıdır. Özeti `training/tidl_derle.py`
+yazar; rapor elle düzenlenmez (özet ancak gerçek derlemeden gelirse güvence verir).
 
 **cv2 denetimi ve güvenli kurulum.** Önce kartta var mı bakılır (TI Edge AI imajında hazır
 olabilir):
@@ -283,6 +283,45 @@ sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py --kamera demo_ha
 
 Videonun ilk karesi boş kutu referansı olur: video en az 1 sn boş kutuyla başlamalıdır.
 
+### SSH tüneliyle izleme (uzaktan O1)
+
+Web ekranı uzaktaki karttan kendi tarayıcınızda SSH tüneliyle izlenir. Paylaşılan kartta
+`--host 127.0.0.1` verilir: sayfa kartın ağına açılmaz, yalnızca tünelden görünür. Yerel demo
+8080'i kullandığı için tünel PC'de 8081'e bağlanır; ikisi aynı kayıtta açık durabilir.
+
+1. Kartta: `sudo bash -c 'source /opt/t3-edgeai-env && python3 src/canli.py --kamera demo_ham.mp4 --dongu --tidl-zorunlu --host 127.0.0.1'`
+2. PC'de ayrı bir terminalde (kayıtta görünmesin, K-43): `ssh -N -L 8081:127.0.0.1:8080 <kullanici>@<kart>`
+3. Tarayıcıda `http://localhost:8081/` açılır; adres çubuğunda kart IP'si görünmez.
+4. Elle görülen bir gecikme varsa `http://localhost:8081/?tunel` açılır.
+
+`--dongu` videoyu başa sarar: kayıt sırasında 2. aşamaya geçildiğinde video bitmiş olmaz. Kartta
+8080 doluysa `--port 8082` verilir ve tünel `8081:127.0.0.1:8082` olur.
+
+**Neden ayrı mod:** Varsayılan MJPEG akışında sunucu her kareyi yollar. Hat yetmezse kareler yolda
+(SSH kanal penceresi, TCP tamponları) birikir ve görüntü, yanındaki karardan saniyelerce geride
+kalır. Tünel modunda yolda en çok bir kare vardır. Benzetimle ölçüldü (PC; 45 KB kare, 30 FPS, 80 ms
+gidiş-dönüş, 2 MB pencere; gerçek SSH ve O1 ile **denenmedi**):
+
+| Hat | Varsayılan: FPS / görüntü gecikmesi | `/?tunel`: FPS / görüntü gecikmesi |
+|---|---|---|
+| 50 Mbit/s | 29,8 / 0,05 sn | 5,8 / 0,07 sn |
+| 10 Mbit/s | 26,9 / 2,2 sn | 4,9 / 0,10 sn |
+| 5 Mbit/s | 13,4 / 6,0 sn | 4,2 / 0,14 sn |
+| 2 Mbit/s | 5,4 / 12,0 sn | 2,8 / 0,25 sn |
+
+Hızlı hatta varsayılan mod daha akıcıdır. Sayfadaki FPS ve çıkarım süresi kartın değerleridir, iki
+modda da aynıdır.
+
+### Doğrulama durumu (#37)
+
+| Ne | Nerede | Durum |
+|---|---|---|
+| TIDL ile canlı hat (`--tidl-zorunlu`) | uzaktan O1, sentetik video | Doğrulandı (17 Aralık, kaptan): 1 subgraph, 100/100 düğüm C7x, 550 kare, 270 çıkarım, ort. 29,1 ms, p95 29,4 ms |
+| Gerçek kamera + tarayıcı | PC (macOS), dahili kamera | Doğrulandı (16-17 Aralık, "Gerçek kamerayla deneme") |
+| Tarayıcıda `/?tunel` | PC, 1 Mbit/s'ye yavaşlatılmış yerel bağlantı | Doğrulandı (19 Aralık): görüntü titremedi, bağlantı kopmadı |
+| O1 web ekranı SSH tünelinden | uzaktan O1 | Denenmedi; yukarıdaki adımlarla denenecek |
+| Gerçek kamera / V4L2 O1 üzerinde | fiziksel O1 | Denenmedi: uzaktan kartta kamera yok. Final aşamasında fiziksel kartla denenecek |
+
 ## Kayıt sırasında kararlılık (G-40)
 
 - **Kamera aksarsa:** Tek bir başarısız okuma demoyu kapatmaz. 30 başarısız okuma ya da son
@@ -297,6 +336,9 @@ Videonun ilk karesi boş kutu referansı olur: video en az 1 sn boş kutuyla ba�
   canlı gibi göstermez, "akış durdu" yazar. Kart saatine bakılmaz (internetsiz kartın saati
   yanlış olabilir).
 - **Port doluysa:** Kamera açılmadan açık bir hata verilir: `--port 8081` ile başka port seçilir.
+- **Uzun çalışma ölçümü (19 Aralık, PC, CPU):** 640×480 video `--dongu` ile 150 sn oynatıldı, tarayıcı
+  bu sırada sayfaya birkaç kez bağlanıp ayrıldı: 4527 kare, FPS 29,9-30,3, bellek ilk 30 sn'de 168 MB,
+  60. saniyeden sonra 149-150 MB'ta sabit. Video kaydı en çok 90 sn'dir. O1'de ölçülmedi.
 
 ### Doğrudan Ethernet yedeği (G-40, yalnızca kendi kartımızda)
 
