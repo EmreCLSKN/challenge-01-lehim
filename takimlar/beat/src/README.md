@@ -4,6 +4,7 @@
 |---|---|
 | `degerlendir.py` | `test-seti/` üzerinde ölçüm; `degerlendir.sh` çağırır |
 | `olcum.py` | mAP, kesinlik ve anma (yalnız numpy; COCOeval akışı) |
+| `beat.sh` | `sudo beat` komutunun çalıştırdığı betik (`kur.sh` kurar) |
 | `sam3_canli.py` | Canlı kamera uygulaması: kamera, takip, web görüntüsü |
 | `model_yukle.py` | Hızlı motoru açar, açılamazsa yedeğe geçer |
 | `sam3_hizli.py` | SAM3'ün ön ve son işlemesi; C7x'i ayrı bir süreçte yürütür |

@@ -1,20 +1,16 @@
 # Canlı kamera
 
-```bash
-sudo su
-source /opt/t3-edgeai-env
-python3 src/sam3_canli.py --adres 192.168.7.2
-```
-
-USB kablosuyla bağlı bilgisayarın tarayıcısında `http://192.168.7.2:8080` açılır. `--adres` verilmezse yayın yalnız kartın kendisine açıktır (`127.0.0.1`).
-
-**Bilgisayar olmadan, karta bağlı monitörde:** HDMI monitörü ve USB klavyeyi karta takıp öyle güç verin, giriş yapın ve aynı komutu `--ekran` ile çalıştırın:
+Bir kez kurulur, sonra hep aynı komutla açılır:
 
 ```bash
-python3 src/sam3_canli.py --ekran
+sudo bash kur.sh
+sudo beat
 ```
 
-Minimal imajda masaüstü gerekmez; görüntü doğrudan ekran belleğine çizilir (`src/ekran.py`). Ctrl+C ile metin ekranına dönülür.
+- **Karta bağlı monitörde:** HDMI monitörü ve USB klavyeyi takın, giriş yapın ve `sudo beat` yazın. Minimal imajda masaüstü gerekmez; görüntü doğrudan ekran belleğine çizilir (`src/ekran.py`). Ctrl+C ile metin ekranına dönülür.
+- **Bilgisayardan:** monitör yoksa ve kart USB kablosuyla bilgisayara bağlıysa tarayıcıda `http://192.168.7.2:8080` açılır.
+
+`sudo beat`, root olarak `source /opt/t3-edgeai-env` ve `python3 src/sam3_canli.py` komutlarını çalıştırır. Aşağıdaki seçenekler `beat`'e de verilebilir, örneğin `sudo beat --boy 640x480`.
 
 | Seçenek | Anlamı |
 |---|---|

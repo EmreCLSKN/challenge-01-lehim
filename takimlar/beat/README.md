@@ -25,31 +25,31 @@ Neden SAM3: metinle tarif edilen nesneyi arayan bir temel modeldir. "İnsan" ve 
 
 Referans ortam: T3 Gemstone OS Minimal v2026.1 (Ubuntu 22.04) + t3-gem-o1-edgeai 11.0. Kartın hazırlanması: [docs/kart-kurulum.md](docs/kart-kurulum.md).
 
-Kurulum tamamlandıktan sonra uygulama internet bağlantısı olmadan çalışır. Ek Python ya da sistem paketi gerekmez: numpy, OpenCV, derleyici ve TIDL kitaplığı referans ortamla gelir.
+### Canlı uygulama
+
+USB kamerayı karta takın, sonra kartta:
+
+```bash
+git clone https://github.com/klashain/challenge-01.git      # git yoksa önce: sudo apt install git
+cd challenge-01/takimlar/beat
+sudo bash kur.sh      # modeli indirir (309 MB), kurar ve "beat" komutunu ekler; bir kez yapılır
+sudo beat             # uygulamayı açar; Ctrl+C ile durur
+```
+
+- **Karta HDMI monitör bağlıysa** görüntü ve kutular doğrudan monitörde çıkar; masaüstü gerekmez.
+- **Monitör yoksa** kartın USB kablosuyla bağlı olduğu bilgisayarın tarayıcısında `http://192.168.7.2:8080` açılır.
+
+Açılış yaklaşık 10 saniye sürer. Kurulumdan sonra internet gerekmez. Ek Python ya da sistem paketi de gerekmez: numpy, OpenCV, derleyici ve TIDL kitaplığı referans ortamla gelir. Seçenekler ve sorun giderme: [docs/canli-kamera.md](docs/canli-kamera.md).
+
+### Test seti ile değerlendirme
+
+Repo kök dizininden; `kur.sh` gerekmez. Modeli kendisi indirir, kurar ve `test-seti/`'ni ölçer, yaklaşık 4 dakika sürer:
 
 ```bash
 sudo su
 source /opt/t3-edgeai-env
-
-# test-seti/ ile değerlendirme (repo kök dizininden). Modeli indirir, kurar ve ölçer; yaklaşık 3 dakika
 python3 olcum/calistir.py --takim beat
 ```
-
-Canlı kamera uygulaması için aynı kurulum elle yapılır (model bir kez indirilir):
-
-```bash
-cd takimlar/beat
-while read -r ad adres ozet; do
-  case "$ad" in ""|\#*) continue ;; esac
-  curl -fL -o "model/$ad" "$adres" && echo "$ozet  model/$ad" | sha256sum -c -
-done < model/indir.txt
-bash kurulum.sh
-
-python3 src/sam3_canli.py --ekran                  # görüntü karta bağlı HDMI monitörde (masaüstü gerekmez)
-python3 src/sam3_canli.py --adres 192.168.7.2      # USB kablosuyla bağlı bilgisayardan: http://192.168.7.2:8080
-```
-
-Açılış yaklaşık 10 saniye sürer, Ctrl+C ile durur. Çalıştığı şu satırdan anlaşılır: `goruntu 9.6 FPS | SAM3 1.2 sn'de bir, sonuc 1.3 sn eski ... | 1 insan, 0 arac`. Seçenekler ve sorun giderme: [docs/canli-kamera.md](docs/canli-kamera.md).
 
 Kartsız çalışan testler: `python3 src/test_olcum.py` ve `python3 src/test_sam3.py`.
 
@@ -102,7 +102,7 @@ Kaybın çoğu giriş boyunun küçülmesinden geliyor; niceleme ve kart için y
 | C7x, parçalar sırayla yüklenerek (`src/yedek_motor`) | 1,44 sn |
 | C7x, bütün parçalar hep yüklü (`src/c7x_zincir.c`) | **1,20 sn** |
 
-**Canlı kamera.** SAM3 saniyede yaklaşık 0,8 kare işler. Aradaki karelerde kutuları ARM'da çalışan optik akışlı takipçi taşır; ekrandaki kutular bu yüzden **yaklaşık 10 FPS** güncellenir. Gerçek kamerayla 15 dakikalık kesintisiz çalışmada görüntü en az 8,8, ortanca 9,6 FPS oldu, bellek sızıntısı görülmedi.
+**Canlı kamera.** SAM3 saniyede yaklaşık 0,8 kare işler. Aradaki karelerde kutuları ARM'da çalışan optik akışlı takipçi taşır; ekrandaki kutular bu yüzden **yaklaşık 10 FPS** güncellenir (640×480 görüntüyle; karta bağlı monitörde 1280×720 görüntüyle yaklaşık 7 FPS). Gerçek kamerayla 15 dakikalık kesintisiz çalışmada görüntü en az 8,8, ortanca 9,6 FPS oldu, bellek sızıntısı görülmedi.
 
 **Sınırları:**
 - Görüntüye yeni giren nesne hemen değil, yaklaşık 1,4-2,6 saniye sonra işaretlenir.
