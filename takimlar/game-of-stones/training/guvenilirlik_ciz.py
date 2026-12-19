@@ -233,7 +233,8 @@ def _kutu_histogrami_ciz(
         bx0 = _esle(float(k["alt"]), 0.0, 1.0, x0, x1) + _s(3)
         bx1 = _esle(float(k["ust"]), 0.0, 1.0, x0, x1) - _s(3)
         yukseklik_orani = min((adet / payda) * 0.45, 0.40)
-        by0 = _esle(yukseklik_orani, 0.0, 1.0, y1, y0)
+        # Çok az örnekli kutuda yükseklik 1 pikselin altına düşüp y0 > y1 olmasın.
+        by0 = min(_esle(yukseklik_orani, 0.0, 1.0, y1, y0), y1 - _s(2))
         ciz.rectangle([bx0, by0, bx1, y1 - _s(1)], fill=RENK_HIST, outline=RENK_HIST_KENAR, width=_s(1))
         if adet >= 10:
             etiket = f"n={adet}"
@@ -423,12 +424,12 @@ def guvenilirlik_grafigi_ciz(rapor: dict, cikti_yolu: Path) -> Path:
         kaynak = f"{kaynak} + O1 TIDL"
     val_n = int(rapor.get("val_ornek_sayisi", 0))
 
-    ust_baslik = f"Model B — Sıcaklık Kalibrasyonu ve Risk–Kapsam Eğrisi (K2 val, n = {val_n})"
+    ust_baslik = f"{rapor.get('model_adi', 'Model B')} — Sıcaklık Kalibrasyonu ve Risk–Kapsam Eğrisi (K2 val, n = {val_n})"
     alt_baslik = (
         f"Kaynak: {kaynak}  |  T: {sic['T_once']:.2f} → {sic['T_kalibre']:.3f}  |  "
         f"ECE: %{sic['ece_once'] * 100:.2f} → %{sic['ece_sonra'] * 100:.2f}  |  "
         f"NLL: {sic['nll_once']:.4f} → {sic['nll_sonra']:.4f}  |  "
-        f"Kabul Doğruluğu (@%90 kapsam): %{ene['val_secici_dogruluk'] * 100:.2f}"
+        f"Kabul Doğruluğu (@%{float(ene.get('kapsam_hedefi', 0.90)) * 100:.0f} kapsam): %{ene['val_secici_dogruluk'] * 100:.2f}"
     )
     bw, _ = _metin_boyutu(ciz, ust_baslik, fontlar["baslik"])
     ciz.text(((_s(GENISLIK) - bw) // 2, _s(18)), ust_baslik, fill=RENK_METIN, font=fontlar["baslik"])

@@ -1,5 +1,5 @@
 {
-  "T": 0.757,
-  "esik": -1.0159,
-  "_not": "G-27/G-34 nihai kalibrasyon (n=393 K2 val, K-12 test-seti haric; O1 TIDL 16-bit val logitleriyle dogrulandi: kapsam=0.9008, secici_dogruluk=0.9548, ECE=0.0255, 392/393 karar uyumu)."
+  "T": 0.782,
+  "esik": -2.6968,
+  "_not": "G-34 Model B v3, K-12 val95 calisma noktasi (FP32 val, n=393, test-seti haric). O1 TIDL 16-bit val logitlerinde dogrulandi: kapsam %94.91 (373/393), kabul dogrulugu %92.76, serbest yeniden kalibrasyonla (T=0.7851, esik=-2.6992) karar uyumu 393/393."
 }
