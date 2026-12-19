@@ -32,7 +32,8 @@ def oturum_ac(model, artifacts=None, tensor_bits=8):
         print(f"[UYARI] {artifacts} içinde derlenmiş TIDL dosyası yok; CPU'da çalışılacak.")
     if "TIDLExecutionProvider" in mevcut and artifacts_var:
         saglayicilar.append("TIDLExecutionProvider")
-        secenekler.append({"artifacts_folder": artifacts, "tensor_bits": tensor_bits})
+        secenekler.append({"artifacts_folder": artifacts, "tensor_bits": tensor_bits,
+                           "core_start_idx": int(os.environ.get("TIDL_CORE_START_IDX", "1"))})
     else:
         print("[UYARI] TIDLExecutionProvider yok (TI edgeai onnxruntime kurulu değil?), CPU'ya düşülüyor.")
     saglayicilar.append("CPUExecutionProvider")

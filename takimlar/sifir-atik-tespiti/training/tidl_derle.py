@@ -146,6 +146,10 @@ def derle(args):
     shutil.copy(args.model, gecici)
     onnx.shape_inference.infer_shapes_path(gecici, gecici)
     args.model = gecici
+    if args.cekirdek_sayisi > 1:
+        provider_options["advanced_options:inference_mode"] = args.cikarim_modu
+        provider_options["advanced_options:num_cores"] = args.cekirdek_sayisi
+        print(f"[derle] Çok çekirdek: mod {args.cikarim_modu}, {args.cekirdek_sayisi} C7x")
     if args.meta_prototxt:
         provider_options["object_detection:meta_layers_names_list"] = os.path.abspath(args.meta_prototxt)
         provider_options["object_detection:meta_arch_type"] = args.meta_arch_tipi
@@ -208,6 +212,9 @@ def main():
     p.add_argument("--kalibrasyon-iterasyon", type=int, default=10)
     p.add_argument("--meta-prototxt", default=None, help="TI YOLOX-lite için .prototxt (tespit katmanı)")
     p.add_argument("--meta-arch-tipi", type=int, default=6, help="6 = YOLOX")
+    p.add_argument("--cekirdek-sayisi", type=int, default=1, help="kullanılacak C7x sayısı (2 = çekirdek 0 ve 1)")
+    p.add_argument("--cikarim-modu", type=int, default=2, choices=[1, 2],
+                   help="1 = yüksek verim (N kare paralel), 2 = düşük gecikme (tek kare N çekirdekte)")
     p.add_argument("--onisleme", choices=["ultralytics", "yolox"], default="ultralytics")
     p.add_argument("--girdi-boyutu", type=int, default=320, help="kare girdi kenarı (zoo testi için 224)")
     p.add_argument("--tensor-bits", type=int, default=8, choices=[8, 16])
