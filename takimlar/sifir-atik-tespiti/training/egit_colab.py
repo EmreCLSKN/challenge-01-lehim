@@ -38,26 +38,18 @@ def data_yaml_dogrula(data_yaml):
 
 
 def relu_modunu_etkinlestir():
-    """
-    YOLOv8 Conv blokları varsayılan olarak SiLU kullanır.
-    TIDL, SiLU'yu zayıf destekler; bu yüzden aktivasyonu ReLU'ya çevirmek
-    derleme uyumluluğunu artırabilir. Ancak doğruluk düşebilir; bu yüzden
-    varsayılan olarak KAPALIDIR.
-
-    Kullanmak için aşağıdaki satırın yorumunu kaldırıp betiği yeniden çalıştırın.
-    Pretrained ağırlıklar SiLU ile eğitildiği için ReLU'ya geçişte ağırlıklar
-    kısmen uyumsuz olur; eğitim (fine-tune) bu farkı kapatır.
-
-    DOĞRULA: Conv.default_act atamasının kurulu ultralytics sürümünde
-    Conv.__init__ tarafından kullanıldığını `inspect.getsource` ile kontrol edin.
-    """
-    # ultralytics_conv.Conv.default_act = nn.ReLU()
-    pass
+    """YOLOv8 Conv blokları varsayılan SiLU kullanır; TIDL için aktivasyonu ReLU'ya çevirir (TI'nin önerisi).
+    Model kurulmadan ÖNCE çağrılmalıdır. Ön eğitimli ağırlıklar yüklenir, fine-tune farkı kapatır."""
+    import torch.nn as nn
+    from ultralytics.nn.modules import conv as ultralytics_conv
+    ultralytics_conv.Conv.default_act = nn.ReLU()
+    print("[BİLGİ] Aktivasyon: ReLU")
 
 
 def egit(args):
     data_yaml_dogrula(args.data)
-    relu_modunu_etkinlestir()  # ReLU istenirse yukarıdaki fonksiyon içindeki satırı açın
+    if args.relu:
+        relu_modunu_etkinlestir()
 
     model = YOLO(args.agirlik)  # yolov8n.pt (COCO ön eğitimli)
     sonuc = model.train(
@@ -106,6 +98,7 @@ def main():
     p = argparse.ArgumentParser(description="YOLOv8n çöp tespiti ince ayarı ve ONNX aktarımı")
     p.add_argument("--data", required=True, help="data.yaml yolu (5 sınıf)")
     p.add_argument("--agirlik", default="yolov8n.pt", help="başlangıç ağırlığı")
+    p.add_argument("--relu", action="store_true", help="SiLU yerine ReLU (TIDL uyumu için)")
     p.add_argument("--epochs", type=int, default=100)
     p.add_argument("--batch", type=int, default=32)
     p.add_argument("--cikti-klasor", default="model", help="ONNX'in kopyalanacağı klasör")

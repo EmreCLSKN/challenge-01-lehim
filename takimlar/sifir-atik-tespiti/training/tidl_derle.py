@@ -117,6 +117,16 @@ def derle(args):
         provider_options["advanced_options:output_feature_16bit_names_list"] = adlar
         print(f"[derle] 16 bit çıktılar: {adlar}")
 
+    # TI örnekleri derlemeden önce şekil çıkarımı yapar; aksi halde ara tensörlerin boyutu "unknown" kalır.
+    import onnx
+    gecici = os.path.join(args.artifacts + "_model", os.path.basename(args.model))
+    os.makedirs(os.path.dirname(gecici), exist_ok=True)
+    shutil.copy(args.model, gecici)
+    onnx.shape_inference.infer_shapes_path(gecici, gecici)
+    args.model = gecici
+    if args.deny_tur:
+        provider_options["deny_list:layer_type"] = args.deny_tur
+        print(f"[derle] CPU'ya bırakılan katman türleri: {args.deny_tur}")
     kutuphaneleri_denetle(tidl_tools)
     if "TIDLCompilationProvider" not in ort.get_available_providers():
         sys.exit("TIDLCompilationProvider yok: onnxruntime_tidl tekerleği kurulu değil "
@@ -170,6 +180,7 @@ def main():
     p.add_argument("--debug-level", type=int, default=0)
     p.add_argument("--accuracy-level", type=int, default=1)
     p.add_argument("--kalibrasyon-iterasyon", type=int, default=10)
+    p.add_argument("--deny-tur", default="", help='CPU\'da kalacak katman türleri, ör. "Sigmoid,Mul"')
     p.add_argument("--cikti-16bit", action="store_true", help="çıktı tensörlerini 16 bit tut (deneysel)")
     args = p.parse_args()
 

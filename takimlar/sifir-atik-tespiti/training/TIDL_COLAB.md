@@ -51,3 +51,22 @@ Hücre 4: çıktıyı paketle
 from google.colab import files; files.download('/content/artifacts.zip'); files.download('/content/sifir_atik_320_tidl.onnx')
 ```
 Repoda: `artifacts.zip` içeriğini `model/artifacts/` altına, `sifir_atik_320_tidl.onnx` dosyasını `model/` altına koyun (artifacts bu modele aittir).
+
+## Teşhis hücresi (üç deneme tek seferde)
+```
+%%bash
+set +e
+export TIDL_TOOLS_PATH=/content/tidl/tidl_tools
+export LD_LIBRARY_PATH=$TIDL_TOOLS_PATH:/content/tidl/osrt_deps:/content/tidl/osrt_deps/opencv_4.2.0_x86_u22/opencv:$LD_LIBRARY_PATH
+cd /content/challenge-01 && git pull -q origin claude/project-thread-rv7098
+cd takimlar/sifir-atik-tespiti/training
+PY=/content/tidl310/bin/python
+oz() { grep -E "Bitti|HATA|LayerIndex|Derlenmiş|CPU'ya|Unknown|not supported" ; }
+$PY ortam_testi_onnx.py /content/test_kucuk.onnx
+echo "=== A: küçük model ==="
+$PY tidl_derle.py --model /content/test_kucuk.onnx --kalibrasyon-klasor /content/kalib --artifacts /content/art_A 2>&1 | oz
+echo "=== B: asıl model ==="
+$PY tidl_derle.py --model /content/sifir_atik_320_tidl.onnx --kalibrasyon-klasor /content/kalib --artifacts /content/art_B 2>&1 | oz
+echo "=== C: asıl model, Sigmoid/Mul CPU'da ==="
+$PY tidl_derle.py --model /content/sifir_atik_320_tidl.onnx --kalibrasyon-klasor /content/kalib --artifacts /content/art_C --deny-tur "Sigmoid,Mul" 2>&1 | oz
+```
