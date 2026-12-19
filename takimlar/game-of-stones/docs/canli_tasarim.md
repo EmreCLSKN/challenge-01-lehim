@@ -243,9 +243,8 @@ Kabul ölçütü: başlangıç satırında `saglayici=TIDLExecutionProvider`, sa
 "sağlayıcı: TIDLExecutionProvider". Önce modelin ve TIDL dosyalarının uyumu denetlenir:
 `python3 src/model_kontrol.py` (`artifacts_uyumu` satırı; model değişip artifacts yeniden
 derlenmediyse O1'de eski ağırlıklar çalışır). Bu satır, derleme raporundaki (`docs/tidl_derleme_raporu.json`)
-`model_sha256` ile `model/model.onnx`'i karşılaştırır. `training/tidl_derle.py` bu alanı artık yazıyor;
-repodaki rapor bu sürümden önce üretildiği için artifacts yeniden derlenene kadar satır **ATLANDI** döner
-(rapor elle düzenlenmez: özet ancak gerçek derlemeden gelirse güvence verir).
+`model_sha256` ile `model/model.onnx`'i karşılaştırır ve **TAMAM** olmalıdır. Özeti `training/tidl_derle.py`
+yazar; rapor elle düzenlenmez (özet ancak gerçek derlemeden gelirse güvence verir).
 
 **cv2 denetimi ve güvenli kurulum.** Önce kartta var mı bakılır (TI Edge AI imajında hazır
 olabilir):
@@ -313,6 +312,16 @@ gidiş-dönüş, 2 MB pencere; gerçek SSH ve O1 ile **denenmedi**):
 Hızlı hatta varsayılan mod daha akıcıdır. Sayfadaki FPS ve çıkarım süresi kartın değerleridir, iki
 modda da aynıdır.
 
+### Doğrulama durumu (#37)
+
+| Ne | Nerede | Durum |
+|---|---|---|
+| TIDL ile canlı hat (`--tidl-zorunlu`) | uzaktan O1, sentetik video | Doğrulandı (17 Aralık, kaptan): 1 subgraph, 100/100 düğüm C7x, 550 kare, 270 çıkarım, ort. 29,1 ms, p95 29,4 ms |
+| Gerçek kamera + tarayıcı | PC (macOS), dahili kamera | Doğrulandı (16-17 Aralık, "Gerçek kamerayla deneme") |
+| Tarayıcıda `/?tunel` | PC, 1 Mbit/s'ye yavaşlatılmış yerel bağlantı | Doğrulandı (19 Aralık): görüntü titremedi, bağlantı kopmadı |
+| O1 web ekranı SSH tünelinden | uzaktan O1 | Denenmedi; yukarıdaki adımlarla denenecek |
+| Gerçek kamera / V4L2 O1 üzerinde | fiziksel O1 | Denenmedi: uzaktan kartta kamera yok. Final aşamasında fiziksel kartla denenecek |
+
 ## Kayıt sırasında kararlılık (G-40)
 
 - **Kamera aksarsa:** Tek bir başarısız okuma demoyu kapatmaz. 30 başarısız okuma ya da son
@@ -327,6 +336,9 @@ modda da aynıdır.
   canlı gibi göstermez, "akış durdu" yazar. Kart saatine bakılmaz (internetsiz kartın saati
   yanlış olabilir).
 - **Port doluysa:** Kamera açılmadan açık bir hata verilir: `--port 8081` ile başka port seçilir.
+- **Uzun çalışma ölçümü (19 Aralık, PC, CPU):** 640×480 video `--dongu` ile 150 sn oynatıldı, tarayıcı
+  bu sırada sayfaya birkaç kez bağlanıp ayrıldı: 4527 kare, FPS 29,9-30,3, bellek ilk 30 sn'de 168 MB,
+  60. saniyeden sonra 149-150 MB'ta sabit. Video kaydı en çok 90 sn'dir. O1'de ölçülmedi.
 
 ### Doğrudan Ethernet yedeği (G-40, yalnızca kendi kartımızda)
 
