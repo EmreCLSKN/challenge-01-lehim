@@ -1,25 +1,35 @@
 # gambit-edge: Kamerayla tahtayı okuyan internetsiz satranç oyuncusu ve antrenörü
 
-Tepeden bakan bir kamera sıradan bir satranç tahtasını okur. Her kare T3-GEM-O1'in hızlandırıcısında 13 sınıftan birine ayrılır, hamle kurallara göre bulunur ve Stockfish karşılık verir. Sonuç HDMI ekranda gösterilir.
+Sıradan bir satranç tahtası, tepeden bakan tek bir kamera ve T3-GEM-O1 kartıyla "akıllı tahtaya" dönüştürülür. Tahtanın 64 karesi kartın hızlandırıcısında okunur, yapılan hamle kurallar çerçevesinde bulunur ve Stockfish karşılık verir. İnternet bağlantısı gerekmez, görüntü kartın dışına çıkmaz.
+
+![Akış](docs/akis.png)
+
+> **Kısaca:** Kare sınıflandırıcı bu proje için iki aşamada eğitildi. Önce yaklaşık 4.900 sentetik tahta görüntüsünden kesilen karelerle eğitim yapıldı. Ardından gerçek bir tahtada **tek tek çekilen 121 fotoğrafla** (7.744 kare) ince ayar yapıldı. Modelin hiç görmediği gerçek karelerde doğruluk ince ayarla **%88,0'dan %99,8'e** çıktı. Model AM67A için INT8 TIDL'e derlendi. 103 katmanın tamamı tek bir alt grafikte hızlandırıcıya yerleşti.
 
 ## Problem ve kullanım senaryosu
 
-Akıllı satranç tahtaları pahalıdır ve taşların altında sensör ister. Telefon uygulamaları ise oyuncuyu ekrana bağlar ve çoğu buluta görüntü gönderir. gambit-edge herhangi bir tahtayı ve takımı, yalnızca bir kamera ve O1 kartıyla akıllı hale getirir:
+Satranç kulüplerinde ve okullarda oynanan oyunların kaydı çoğunlukla elle tutulur, kimi zaman hiç tutulmaz. Sensörlü "akıllı tahtalar" bu işi görür, ancak pahalıdır ve kendi taş takımlarını ister. Telefon uygulamaları ise oyuncuyu ekrana bağlar ve görüntüyü çoğu zaman buluta gönderir. Bu projede, ortamda zaten bulunan tahta ve takımın olduğu gibi kullanılması hedeflendi. Bunun için yalnızca bir kamera ve O1 kartı gerekir.
 
-- **Bilgisayara karşı oyna:** siz tahtada oynarsınız, kart hamleyi okur, motorun cevabı ekranda okla gösterilir, siz tahtada yaparsınız.
-- **Antrenör:** iki kişi oynar. Her hamle değerlendirilir, hata yapılırsa en iyi hamle gösterilir.
-- **Kayıt:** oyun kendiliğinden PGN olarak kaydedilir (turnuva, kulüp, ders).
+Üç kullanım biçimi düşünüldü:
 
-**Neden uçta:** Kulüp ve okul gibi ortamlarda internet her zaman yoktur. Görüntünün sürekli buluta gönderilmesi gecikme ve gizlilik sorunu yaratır (kamerada oyuncuların elleri ve ortam görünür). Hamle tespiti saniyede birkaç kez 64 karenin sınıflandırılmasını gerektirir. Bu iş kartın C7x/MMA hızlandırıcısında yapılır, motor ve kurallar CPU'da çalışır. Böylece cihaz tek başına, internetsiz ve düşük güçle çalışır.
+- **Bilgisayara karşı oyun:** Oyuncu hamlesini tahtada yapar. Kart hamleyi okur, Stockfish'in cevabı ekranda okla gösterilir ve cevap oyuncu tarafından tahtaya uygulanır.
+- **Antrenör:** İki kişi oynarken her hamle değerlendirilir. Ciddi bir hata yapıldığında daha iyi hamle gösterilir.
+- **Kayıt:** Oyun kendiliğinden PGN olarak kaydedilir. Kulüp maçlarında ve derslerde bu kayıt sonradan incelenebilir.
+
+**Neden uçta?** Kulüp salonu ya da sınıf gibi yerlerde internet her zaman bulunmaz. Kameranın görüş alanına oyuncuların elleri ve çevre de girer, bu yüzden görüntünün buluta gönderilmesi gizlilik açısından da istenmez. Bir hamlenin fark edilmesi için saniyede birkaç kez 64 karenin ayrı ayrı sınıflandırılması gerekir. Bu yük kartın C7x/MMA hızlandırıcısına verilir, kurallar ve oyun motoru CPU'da çalışır. Böylece cihaz tek başına, düşük güçle ve gecikmesiz çalışabilir.
 
 ## Donanım düzeneği
 
-- T3 Gemstone O1 (TI AM67A)
-- Kamera: tahtanın tam üstünde, ~60 cm yükseklikte sabit bir kola bağlı. Bağlantı türü ve model düzenek kurulunca yazılacak.
-- Satranç tahtası ve takımı, masa lambası
-- HDMI ekran, klavye (kalibrasyon ve mod seçimi için)
+- **Kart:** T3 Gemstone O1 (TI AM67A)
+- **Kamera:** Tahtanın tam üstünde, yaklaşık 60 cm yükseklikte sabit bir kola bağlanır. Kamera modeli ve bağlantı türü (USB ya da MIPI CSI) kartla kurulum yapıldığında buraya yazılacak.
+- **Tahta ve takım:** Açık mavi ve koyu yeşil kareli rulo turnuva tahtası, plastik Staunton takımı
+- **Ekran:** HDMI ekran ya da kartın yayınladığı web sayfası. Mod seçimi ve kalibrasyon için klavye kullanılır.
 
-![Düzenek](docs/duzenek.jpg)
+Eğitim verisi toplanırken telefon tahtanın üstüne, masa kenarına dayanarak yerleştirildi. Çekim sırasında telefonun biraz kayabileceği öngörüldü. Bu yüzden her fotoğraf boş tahta fotoğrafına göre yeniden hizalandı (aşağıda anlatılıyor).
+
+<p align="center"><img src="docs/bos-tahta.jpg" alt="Veri toplama düzeneğinden boş tahta görüntüsü" width="340"></p>
+
+*O1 ve kameranın yer aldığı düzenek fotoğrafı, kart kurulduktan sonra eklenecek.*
 
 ## Kurulum ve çalıştırma
 
@@ -28,15 +38,19 @@ Referans ortam: T3 Gemstone OS Minimal v2026.1 (Ubuntu 22.04) + t3-gem-o1-edgeai
 Kurulum tamamlandıktan sonra uygulama internet bağlantısı olmadan çalışmalıdır.
 
 ```bash
-# Değerlendirme (degerlendir.sh) referans ortam dışında paket istemez.
-# Canlı demo için kurulum (kartta, internet varken bir kez):
+# Kurulum
+# Değerlendirme (degerlendir.sh) referans ortamın dışında hiçbir paket istemez;
+# requirements.txt ve apt.txt bu yüzden boştur, model dosyaları model/ altındadır.
+# Canlı demo için yalnızca kartta, internet varken bir kez:
 sudo apt install stockfish=14.1-1
 pip install chess==1.11.2
 
 # Uygulamayı çalıştırma (internetsiz)
-sudo su; source /opt/t3-edgeai-env
+# TIDL'in görünmesi için root'a "sudo su" ile geçilmeli; "sudo python3" ortam değişkenlerini siler
+sudo su
+source /opt/t3-edgeai-env
 cd takimlar/gambit-edge
-python3 src/kalibre.py --kamera 0                 # kamera sabitlendikten sonra bir kez: köşeler a8,h8,h1,a1
+python3 src/kalibre.py --kamera 0                 # kamera sabitlendikten sonra bir kez: köşeler a8, h8, h1, a1
 python3 src/canli.py --kamera 0 --mod oyna --renk beyaz --tam-ekran
 python3 src/canli.py --kamera 0 --mod antrenor
 python3 src/canli.py --kamera 0 --mod kayit
@@ -45,51 +59,115 @@ python3 src/canli.py --kamera 0 --mod kayit
 sudo python3 olcum/calistir.py --takim gambit-edge
 ```
 
-Canlı uygulamada `u` son hamleyi geri alır, `n` yeni oyun başlatır, `q` çıkar.
+Canlı uygulamada `u` son hamleyi geri alır, `n` yeni oyun başlatır, `q` çıkar. Modelin hangi birimde çalıştığı (TIDL ya da CPU) ve tahta başına süre ekranın durum satırında gösterilir. `TIDLExecutionProvider` bulunamazsa model CPU'da çalıştırılır ve bu durum uyarı olarak yazdırılır.
 
 ## Model
 
-- **Mimari:** MobileNetV2-lite (TI Edge AI Model Maker, `mobilenet_v2_lite`), giriş 128×128 RGB, 13 sınıf.
+- **Mimari:** MobileNetV2-lite (TI Edge AI Model Maker, `mobilenet_v2_lite`). Giriş 128×128 RGB kare kesiti, çıkış 13 sınıf.
 - **Model biçimi:** ONNX + TIDL artefaktları (INT8).
-- **Model dosyaları:** `model/` (`model/model.onnx`, `artifacts/`, `param.yaml`). Eğitim betiği `training/egit.sh` derlenen paketi buraya açar.
-- **Görev türü:** Görüntü sınıflandırma. Tahta perspektif düzeltilip 64 kareye bölünür ve her kare ayrı sınıflandırılır: `bos`, `beyaz_piyon`, `beyaz_at`, `beyaz_fil`, `beyaz_kale`, `beyaz_vezir`, `beyaz_sah` ve aynıları siyah için. Kesit, karenin çevresinde yarım kare bağlamla alınır (taşın tepesi komşu kareye taşabilir).
-- **Başarım metriği ve gerekçesi:** `kare_dogrulugu`, yani 13 sınıfta kare doğruluğu. Tahtanın okunması tamamen kare okumalarına dayandığı için uygulama başarısını en doğrudan bu belirler. Boş kareler çok olduğundan makro F1 ve sınıf başına doğruluk da raporlanır. Test setindeki tam tahtalar için `tahta_tam_dogruluk` (64 karenin hepsi doğru) hesaplanır. Uygulamada hamle, `python-chess` ile yalnızca geçerli hamleler arasından okumaya en uygun olan seçilerek bulunur. Böylece tek tük yanlış okunan kareler yanlış hamleye yol açmaz (benzetimde her karede 3 kare yanlış okunsa da hamlelerin %98'i doğru bulundu).
-- **Eğitim verisi:**
-  1. **Ön eğitim: chesscog sentetik veri seti** (Wölflein & Arandjelović, 2021; [DOI 10.17605/OSF.IO/XF3KA](https://doi.org/10.17605/OSF.IO/XF3KA), CC BY 4.0). Yaklaşık 4.900 adet 3B render içerir, her görüntüde FEN ve tahtanın 4 köşesi vardır. `training/chesscog_hazirla.py` köşeleri sıralar ve hangi köşenin a8 olduğunu taş kutularından bulur. Ardından tahtayı düzeltip 64 kareyi kendiliğinden etiketler. Boş karelerin yalnızca %25'i tutulur.
-  2. **Kendi verimiz (O1 kamerasıyla):** `training/topla.py` ile "rehberli oyun" yöntemi kullanılır. Ekran rastgele (alma ağırlıklı) bir hamle gösterir, hamle tahtada yapılıp fotoğraf çekilir. Pozisyonun FEN'i bilindiği için 64 kare elle etiketleme olmadan etiketlenir.
-- **Test verisi:** `test-seti/`. Tamamı O1 kamerasıyla, eğitim verisinden **ayrı bir oturumda** ve farklı ışıkta çekilir (`topla.py --bolum test`). Biçim: sınıflandırma (`siniflar.txt` + `goruntuler/<sinif>/*.jpg`). `training/test_seti_hazirla.py` en fazla 500 kesit seçer: birkaç tahtanın 64 karesinin tamamı, kalanı sınıf dengeli. Dosya adı `<oturum-no>_<kare>.jpg` biçimindedir.
-- **Eğitim süreci:** Ubuntu 22.04 bilgisayarda, TI Edge AI Model Maker (`edgeai-tensorlab`, CPU, PyTorch 2.4) ile yapılır. ImageNet ön eğitimli MobileNetV2-lite üzerinde önce chesscog kesitleriyle, sonra kendi verimizle eklenerek eğitilir. Ayarlar `training/config.yaml` dosyasında (15 epok, batch 64, lr 0.005, giriş 144→128 crop). Sınıf başına en fazla 3.000 örnek alınır. Tüm akış: `training/egit.sh`.
-- **Hızlandırıcıya derleme:** Model Maker'ın derleme aşaması (edgeai-benchmark + TIDL tools 11.0, AM67A) kullanılır. INT8 nicemleme ve kalibrasyon eğitim kesitleriyle yapılır. Çıktı onnxruntime için TIDL artefaktlarıdır.
-- **Hızlandırıcıda / CPU'da çalışan kısım:** Sınıflandırıcının tüm katmanları (konvolüsyonlar, BN birleşik, ReLU6, ortalama havuzlama, tam bağlı katman) `TIDLExecutionProvider` ile C7x/MMA'da çalışır. CPU'da şunlar kalır: kamera okuma, perspektif düzeltme ve kare kesme (OpenCV), ön işleme (yeniden boyutlandırma), softmax, hamle tespiti (`python-chess`) ve Stockfish. Derleme sonrası katman dağılımı `model/artifacts/` altındaki `allowedNode.txt` ve `runtimes_visualization.svg` dosyalarındadır.
-- **Hazır model kullanıldıysa:** ImageNet ön eğitimli MobileNetV2-lite ağırlıkları (TI Edge AI Model Maker / edgeai-tensorlab, BSD-3-Clause). Model bu çalışmada 13 sınıf için yeniden eğitilmiştir.
+- **Model dosyaları:** `model/` (`model/model/model.onnx`, `model/artifacts/`, `model/param.yaml`). Paket `training/egit.sh` tarafından derlenip buraya açılır.
+- **Görev türü:** Görüntü sınıflandırma. Tahta görüntüsü perspektif düzeltmesiyle kare biçimine getirilir ve 64 kareye bölünür. Her kare şu sınıflardan birine atanır: `bos`, `beyaz_piyon`, `beyaz_at`, `beyaz_fil`, `beyaz_kale`, `beyaz_vezir`, `beyaz_sah` ve siyah için aynı altısı. Uzun taşların tepesi komşu kareye taşabildiğinden kesit, karenin çevresinde yarım kare pay bırakılarak alınır.
+- **Başarım metriği ve gerekçesi:** `kare_dogrulugu`, yani 13 sınıfta doğru okunan karelerin oranı. Tahtanın okunması tamamen tek tek kare okumalarına dayandığı için uygulamanın başarısını en doğrudan bu ölçü belirler. Gerçek oyunda karelerin çoğu boştur, bu yüzden yalnız doğruluğa bakmak yanıltıcı olabilir. Bunu dengelemek için makro F1 ve sınıf başına doğruluk da raporlanır. Test setindeki tam tahtalar için ayrıca `tahta_tam_dogruluk` (64 karenin hepsinin doğru okunması) hesaplanır.
+- **Eğitim verisi:** İki kaynaktan oluşur, ayrıntıları aşağıda verilmiştir.
+  1. **chesscog sentetik veri seti** (Wölflein & Arandjelović, 2021; [DOI 10.17605/OSF.IO/XF3KA](https://doi.org/10.17605/OSF.IO/XF3KA), CC BY 4.0). Yaklaşık 4.900 adet 3B render içerir, her birinde FEN ve tahtanın 4 köşesi bulunur. Bu görüntülerden yaklaşık 141.000 eğitim karesi kendiliğinden kesildi (`training/chesscog_hazirla.py`).
+  2. **Gerçek tahtada tek tek çekilen fotoğraflar.** 121 bilinen pozisyon sırayla tahtaya dizildi ve her biri ayrı ayrı fotoğraflandı. Böylece 7.744 kare, elle tek bir etiket girilmeden etiketlendi.
+- **Test verisi:** `test-seti/`. Tamamı O1 kamerasıyla, eğitim verisinden **ayrı bir oturumda** ve farklı ışıkta çekilir. Eğitimde kullanılan hiçbir fotoğraf test setine konmaz. Biçim sınıflandırmadır (`siniflar.txt` + `goruntuler/<sinif>/*.jpg`). `training/test_seti_hazirla.py` en fazla 500 kesit seçer: birkaç tahtanın 64 karesinin tamamı alınır, kalan kesitler sınıflar dengelenerek seçilir. Dosya adı `<oturum-no>_<kare>.jpg` biçimindedir. Test seti kart geldikten sonra çekilecek.
+- **Eğitim süreci:** Ubuntu 22.04 bilgisayarda, TI Edge AI Model Maker (`edgeai-tensorlab`, PyTorch 2.4, yalnızca CPU) ile iki aşamada yapıldı. Önce sentetik karelerle eğitim yapıldı (12 epok, yaklaşık 2 saat). Ardından bu ağırlıklardan devam edilerek gerçek fotoğraflarla ince ayar yapıldı (8 epok, yaklaşık 30 dakika). Ayrıntılar aşağıdadır. Tüm akış `training/egit.sh` ile yeniden üretilebilir.
+- **Hızlandırıcıya derleme:** Model Maker'ın derleme aşaması kullanıldı (edgeai-benchmark + TIDL tools 11.0, AM67A, C7x firmware 11_00_00_00). INT8 nicemleme için kalibrasyon eğitim kesitleriyle yapıldı. Derlenen `subgraph_0_tidl_net.bin` dosyasının sürüm işareti `0x20250429` olarak doğrulandı; bu değer kartın firmware'iyle uyumludur.
+- **Hızlandırıcıda / CPU'da çalışan kısım:** ONNX grafiğindeki **103 düğümün 103'ü** tek bir TIDL alt grafiğinde, C7x/MMA üzerinde çalışır: 52 konvolüsyon, 35 ReLU, 11 toplama, ortalama havuzlama, tam bağlı katman ve giriş dönüşümü (`model/artifacts/allowedNode.txt`, `runtimes_visualization.svg`). CPU'da şunlar kalır: kamera okuma, perspektif düzeltme ve kare kesme (OpenCV), kesitlerin yeniden boyutlandırılması, softmax, hamle tespiti (`python-chess`) ve Stockfish.
+- **Hazır model kullanıldıysa:** Satranç için hazır bir model kullanılmadı. Eğitimin başlangıç noktası olarak yalnızca ImageNet ile ön eğitilmiş MobileNetV2-lite ağırlıkları alındı (TI Edge AI Model Maker / edgeai-tensorlab, BSD-3-Clause). 13 sınıflı sınıflandırıcı bu çalışmada eğitildi.
+
+### Veri: gerçek tahtada tek tek çekilen fotoğraflar
+
+Sentetik veri iyi bir başlangıç sağladı, ancak gerçek tahtada yetersiz kaldı (aşağıdaki "önce" sonuçlarına bakın). Bu yüzden gerçek bir tahtadan veri toplanmasına karar verildi. Kareler tek tek elle etiketlenmedi; bunun yerine çekilecek pozisyonlar önceden belirlendi:
+
+1. Boş tahtadan başlayan **121 adımlık bir dizi** hazırlandı (`training/telefon_dizisi.json`). Dizide önce taşlar tek tek dizilir, ardından alma hamleleri ve şahlar içeren gerçekçi bir oyun oynanır. Her adımın FEN'i bellidir. Her taş türünün hem açık hem koyu karelerde yer almasına dikkat edildi.
+2. Çekim için küçük bir web sayfası yazıldı (`training/cekim/`). Sayfa telefonda açılır, sıradaki hamleyi büyük bir tahta çiziminde gösterir ve geri sayım bitince fotoğrafı kendisi çeker. Fotoğraf arka planda bilgisayara gönderilirken bir sonraki pozisyon hemen ekrana gelir. Böylece telefon elle tutulmadan, adım başına yaklaşık 2 saniyede 121 fotoğraf çekildi.
+3. `training/telefon_hazirla.py` boş tahta fotoğrafında tahtanın 4 köşesini kendiliğinden bulur. Telefon çekim sırasında az da olsa kayabildiği için diğer her fotoğraf ORB öznitelikleriyle boş tahtaya hizalanır. Ardından tahta düzeltilir, 64 kare kesilir ve FEN'den gelen etiketle kaydedilir. Hiçbir fotoğrafta hizalama uyarısı çıkmadı, ızgaralar ayrıca adım adım gözle denetlendi.
+
+![Ham fotoğraf ve düzeltilmiş, otomatik etiketlenmiş tahta](docs/foto-ve-izgara.jpg)
+
+*Solda 40. adımın ham fotoğrafı, sağda düzeltilmiş tahta. Kırmızı ızgara kesim sınırlarını, yeşil harfler FEN'den kendiliğinden gelen etiketleri gösterir.*
+
+![Her sınıftan gerçek kare kesitleri](docs/kesitler.jpg)
+
+*Gerçek fotoğraflardan kesilen kareler. Kesit karenin çevresinde pay bırakılarak alındığı için komşu taşlar da kısmen görünür; modelin ortadaki kareye bakması bu sayede öğrenilir.*
+
+Değerlendirmenin güvenilir olması için her 8. adım (8, 16, …, 120) eğitimden tamamen ayrıldı. Bu 15 fotoğraf açılış, oyun ortası ve oyun sonundan gelir ve 960 kare içerir (210'u taşlı). Kalan 106 fotoğraf (6.784 kare) eğitimde kullanıldı.
+
+### Eğitim ve ince ayar
+
+Eğitim iki aşamada yapıldı. İki aşamada da aynı mimari ve aynı derleme zinciri kullanıldı:
+
+| | 1. aşama: eğitim | 2. aşama: ince ayar |
+|---|---|---|
+| Başlangıç ağırlıkları | ImageNet (MobileNetV2-lite) | 1. aşamanın sonucu |
+| Veri | chesscog sentetik kareleri, sınıf başına en fazla 1.500 | sentetik (sınıf başına en fazla 400) + gerçek fotoğraflar |
+| Epok başına örnek | ~19.500 | ~7.200 |
+| Epok / öğrenme oranı | 12 / 0,005 | 8 / 0,001 |
+| Süre (12 çekirdekli CPU) | ~2 saat | ~30 dakika |
+
+Ortak ayarlar şunlardır: batch 64; giriş 144 piksele büyütülüp 128 piksel kırpılır; rastgele kırpma alanı en az %50; TrivialAugment (ışık, renk, küçük dönmeler). İnce ayarda sentetik verinin bir kısmı bilerek tutuldu. Amaç, model gerçek tahtaya uyarlanırken farklı takımlardan öğrendiklerinin unutulmamasıydı. Öğrenme oranı da aynı nedenle beşte birine düşürüldü.
+
+![Eğitim eğrisi](docs/egitim-egrisi.png)
+
+*Doğrulama doğruluğu. 1. aşamada doğrulama sentetik karelerle, 2. aşamada sentetik ve ayrılmış gerçek karelerin karışımıyla yapıldı. Bu yüzden iki eğri doğrudan karşılaştırılmamalıdır.*
+
+Asıl kazanç, modelin hiç görmediği 15 gerçek fotoğrafta görüldü. Yalnız sentetik veriyle eğitilen model bir karenin dolu mu boş mu olduğunu neredeyse kusursuz ayırıyordu, ama taş türünü sık karıştırıyordu. Örneğin beyaz şah siyah şah, siyah at da fil ya da kale sanılıyordu. En çok zorlanılan yer koyu karelerdeki taşlardı. İnce ayardan sonra bu karışıklıkların hepsi giderildi:
+
+![İnce ayar öncesi ve sonrası](docs/once-sonra.png)
+
+| Ayrılmış gerçek kareler (960) | Yalnız sentetik | İnce ayar sonrası |
+|---|---|---|
+| Siyah taş, koyu kare (54) | %38,9 | **%100** |
+| Siyah taş, açık kare (68) | %67,6 | **%100** |
+| Beyaz taş, koyu kare (43) | %27,9 | **%100** |
+| Beyaz taş, açık kare (45) | %40,0 | **%100** |
+| Boş kare (750) | %99,7 | %99,7 |
+| **Tümü** | **%88,0** | **%99,8** |
+
+Kalan tek hata, iki boş karenin siyah piyon olarak okunmasıdır.
+
+### Hamle tespiti
+
+Tek bir karenin yanlış okunmasının yanlış hamleye yol açmaması için hamle doğrudan kare okumalarından çıkarılmaz. Önceki pozisyondan yapılabilecek bütün geçerli hamleler `python-chess` ile üretilir. Her aday hamle için oluşacak tahta, modelin 64 kare için verdiği olasılıklarla puanlanır ve en uygun aday seçilir. Puan katmanlıdır. Önce karenin boş ya da dolu olduğuna, doluysa taşın rengine, en son taşın türüne bakılır; tür en düşük ağırlığı alır. Böylece model bir taşın türünden emin olamasa bile hamleyi büyük ölçüde boşalan ve dolan kareler belirler. Hiçbir aday "hamle yapılmadı" durumundan yeterince iyi değilse hamle kabul edilmez ve bir sonraki görüntü beklenir. Bu durum, örneğin el hâlâ tahtanın üstündeyken ortaya çıkar.
+
+121 adımlık gerçek dizideki 119 hamlenin hepsi doğru bulundu. Modelin görmediği 15 adımda da sonuç 15/15 oldu. Yalnız sentetik veriyle eğitilen model bile taş türlerini karıştırmasına rağmen bu yöntemle 119 hamlenin 119'unu buldu.
 
 ## Sonuçlar
 
-`olcum/calistir.py` ile `test-seti/` üzerinde ölçülen sonuçlar kart geldikten sonra buraya yazılacak. `degerlendir.sh` aynı modeli hem TIDL'de hem CPU'da çalıştırıp karşılaştırmayı `ek_metrikler` içine yazar.
+Resmî sonuçlar, kart geldikten sonra O1 kamerasıyla ayrı bir oturumda çekilecek `test-seti/` üzerinde `olcum/calistir.py` ile ölçülecek ve bu tabloya yazılacak. `degerlendir.sh` aynı modeli hem TIDL'de hem CPU'da çalıştırır ve karşılaştırmayı `ek_metrikler` içine yazar.
 
-| | Değer |
-|---|---|
-| kare_dogrulugu | |
-| makro F1 | |
-| tahta_tam_dogruluk | |
-| FPS (kare kesiti) | |
-| Gecikme ortalama / p95 (ms, kesit başına) | |
-| Tahta başına gecikme (64 kesit, ms) | |
-| CPU ile hızlanma | |
+| | O1, `test-seti/` | Ön ölçüm (bilgisayar, gerçek fotoğraflar) |
+|---|---|---|
+| kare_dogrulugu | | 0,998 |
+| makro F1 | | 0,999 |
+| tahta_tam_dogruluk | | 3/4 tahta |
+| FPS (kare kesiti) | | 787 (bilgisayar CPU'su, float) |
+| Gecikme ortalama / p95 (ms, kesit başına) | | 1,17 / 1,77 |
+| Tahta başına gecikme (64 kesit, ms) | | 75 |
+| TIDL / CPU hızlanması | | |
+
+Ön ölçüm `degerlendir.sh` ile bilgisayarda yapıldı. Ayrılmış 15 gerçek fotoğraftan `test_seti_hazirla.py` ile seçilen 500 kesit kullanıldı (4 tam tahta dahil). Bu kesitler eğitimde kullanılmadı. Ancak eğitim verisiyle aynı tahta, takım, ışık ve telefon kamerasından geldikleri için asıl test setinden daha kolay sayılmalıdır. Asıl sınav, O1 kamerasıyla farklı ışıkta çekilecek test setidir.
 
 ## Demo videosu
 
-Video çekildikten sonra eklenecek.
+Video kart üzerinde çekildikten sonra bağlantısı buraya eklenecek.
 
 ## Bu yarışmadaki katkı
 
 Proje bu yarışma için geliştirilmiştir.
 
-Yaklaşım (köşe tespiti, kare sınıflandırma, yeni takıma az örnekle uyarlama) chesscog çalışmasından esinlenmiştir. Kod bu çalışma için sıfırdan yazılmıştır. Özgün katkılar şunlardır: AM67A hızlandırıcısına uyarlama, rehberli oyunla otomatik etiketleme, geçerli hamle kısıtlı okuma ve oyun/antrenör uygulaması.
+Yaklaşım (tahta köşeleri, kare sınıflandırma, yeni bir takıma az örnekle uyarlama) chesscog çalışmasından esinlenmiştir. Kodun tamamı bu çalışma için yazıldı. Yarışma süresinde yapılanlar şunlardır:
+
+- Kare sınıflandırıcının Edge AI Model Maker ile iki aşamada eğitilmesi ve AM67A için INT8 TIDL'e derlenmesi
+- Gerçek tahtada bilinen pozisyonlarla, elle etiket girilmeden veri toplanması: otomatik çekim sayfası, köşe bulma ve fotoğraf hizalama
+- Geçerli hamlelerle sınırlı, katmanlı puanlamaya dayanan hamle tespiti
+- Oyun, antrenör ve kayıt modlarıyla kart üzerinde çalışan uygulama
 
 ## Kullanılan yapay zekâ araçları
 
-Claude (Anthropic) ve Claude Code; kodun yazılmasında, geliştirme ortamının kurulumunda ve dokümantasyonda kullanıldı.
+Claude (Anthropic) ve Claude Code kullanıldı. Kodun yazılmasında, eğitim ortamının kurulmasında, deneylerin yürütülmesinde ve dokümantasyonda yardımcı olarak yararlanıldı. Veri toplama düzeneği, fotoğraf çekimi ve sonuçların denetimi takım tarafından yapıldı.
 
 ## Takım ve lisans
 
@@ -100,7 +178,7 @@ Claude (Anthropic) ve Claude Code; kodun yazılmasında, geliştirme ortamının
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
 - **Üçüncü taraf model, veri seti ve kütüphaneler:**
   - chesscog sentetik veri seti, Wölflein & Arandjelović (2021), [OSF](https://doi.org/10.17605/OSF.IO/XF3KA), CC BY 4.0 (yalnızca eğitimde kullanıldı, repoda yok)
-  - TI Edge AI Model Maker / edgeai-tensorlab ve MobileNetV2-lite ön eğitimli ağırlıkları, BSD-3-Clause
+  - TI Edge AI Model Maker / edgeai-tensorlab ve MobileNetV2-lite ImageNet ağırlıkları, BSD-3-Clause
   - [python-chess](https://github.com/niklasf/python-chess), GPL-3.0
   - [Stockfish](https://stockfishchess.org), GPL-3.0 (apt paketi, ayrı süreç olarak UCI ile kullanılır)
   - OpenCV (Apache-2.0), NumPy (BSD-3-Clause), ONNX Runtime (MIT)

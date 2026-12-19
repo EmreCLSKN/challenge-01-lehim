@@ -52,6 +52,12 @@ class KareSiniflandirici:
             so.intra_op_num_threads = os.cpu_count() or 1
             self.oturum = ort.InferenceSession(model, providers=["CPUExecutionProvider"], sess_options=so)
             self.saglayici = "CPU"
+            if not cpu:
+                # "sudo python3" ortam değişkenlerini sildiğinde TIDL sessizce düşer; bunu gizleme
+                import sys
+                print("UYARI: TIDLExecutionProvider bulunamadı, model CPU'da çalışıyor. Kartta "
+                      "'sudo su; source /opt/t3-edgeai-env' sonrası çalıştırın. Sağlayıcılar: "
+                      f"{saglayicilar}", file=sys.stderr, flush=True)
         self.girdi = self.oturum.get_inputs()[0].name
         # Model Maker param.yaml'a önişleme boyutunu bazen varsayılan (256/224) yazıyor; asıl ölçü modelin girişi
         sekil = self.oturum.get_inputs()[0].shape
