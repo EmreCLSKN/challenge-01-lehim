@@ -105,3 +105,18 @@ $PY tidl_derle.py --model /content/sifir_atik_320_tidl.onnx --kalibrasyon-klasor
 ls /content/artifacts
 cd /content && zip -rq artifacts.zip artifacts && ls -la artifacts.zip
 ```
+
+## Split->Slice + hatalı düğümü bul (tek hücre)
+```
+%%bash
+set +e
+export TIDL_TOOLS_PATH=/content/tidl/tidl_tools
+export LD_LIBRARY_PATH=$TIDL_TOOLS_PATH:/content/tidl/osrt_deps:/content/tidl/osrt_deps/opencv_4.2.0_x86_u22/opencv:$LD_LIBRARY_PATH
+cd /content/challenge-01 && git pull -q origin claude/project-thread-rv7098
+cd takimlar/sifir-atik-tespiti/training
+PY=/content/tidl310/bin/python
+$PY onnx_split_slice.py /content/sifir_atik_320_tidl.onnx /content/sifir_atik_320_tidl_ss.onnx
+rm -rf /content/artifacts
+$PY tidl_derle.py --model /content/sifir_atik_320_tidl_ss.onnx --kalibrasyon-klasor /content/kalib --artifacts /content/artifacts 2>&1 | grep -E "Derlenmiş|Subgraph Compiled|LayerIndex|HATA"
+if [ -n "$(ls /content/artifacts/*.bin 2>/dev/null)" ]; then echo "=== SPLIT->SLICE ÇÖZDÜ ==="; cd /content && zip -rq artifacts.zip artifacts && ls -la artifacts.zip; else echo "=== ÇÖZMEDİ, hatalı düğüm aranıyor ==="; $PY tidl_bisect.py --model /content/sifir_atik_320_tidl_ss.onnx --kalibrasyon-klasor /content/kalib; fi
+```
