@@ -29,7 +29,29 @@ MAX_KALIBRASYON = 100
 UZANTILAR = ("*.jpg", "*.jpeg", "*.png", "*.bmp")
 
 
+ONISLEME = "ultralytics"  # "yolox": BGR, 0-255, görüntü sol üstte (114 dolgu), TI YOLOX-lite zoo modelleri
+
+
+def goruntu_hazirla_yolox(yol):
+    img = cv2.imread(yol)
+    if img is None:
+        raise IOError(f"Görüntü okunamadı: {yol}")
+    h, w = img.shape[:2]
+    oran = min(IMGSZ / h, IMGSZ / w)
+    yeni_w, yeni_h = int(round(w * oran)), int(round(h * oran))
+    kucuk = cv2.resize(img, (yeni_w, yeni_h), interpolation=cv2.INTER_LINEAR)
+    tuval = np.full((IMGSZ, IMGSZ, 3), 114, dtype=np.uint8)
+    tuval[:yeni_h, :yeni_w] = kucuk
+    return np.transpose(tuval.astype(np.float32), (2, 0, 1))[None, ...]  # BGR, 0-255
+
+
 def goruntu_hazirla(yol):
+    if ONISLEME == "yolox":
+        return goruntu_hazirla_yolox(yol)
+    return goruntu_hazirla_ultralytics(yol)
+
+
+def goruntu_hazirla_ultralytics(yol):
     """
     Eğitimdeki Ultralytics ön işlemine yakın bir letterbox (114 dolgu),
     BGR->RGB, [0,1] normalizasyon ve NCHW float32 çıktı üretir.
@@ -124,6 +146,10 @@ def derle(args):
     shutil.copy(args.model, gecici)
     onnx.shape_inference.infer_shapes_path(gecici, gecici)
     args.model = gecici
+    if args.meta_prototxt:
+        provider_options["object_detection:meta_layers_names_list"] = os.path.abspath(args.meta_prototxt)
+        provider_options["object_detection:meta_arch_type"] = args.meta_arch_tipi
+        print(f"[derle] Meta-mimari: {args.meta_prototxt} (tip {args.meta_arch_tipi})")
     if args.deny_tur:
         provider_options["deny_list:layer_type"] = args.deny_tur
         print(f"[derle] CPU'ya bırakılan katman türleri: {args.deny_tur}")
@@ -180,13 +206,17 @@ def main():
     p.add_argument("--debug-level", type=int, default=0)
     p.add_argument("--accuracy-level", type=int, default=1)
     p.add_argument("--kalibrasyon-iterasyon", type=int, default=10)
+    p.add_argument("--meta-prototxt", default=None, help="TI YOLOX-lite için .prototxt (tespit katmanı)")
+    p.add_argument("--meta-arch-tipi", type=int, default=6, help="6 = YOLOX")
+    p.add_argument("--onisleme", choices=["ultralytics", "yolox"], default="ultralytics")
     p.add_argument("--girdi-boyutu", type=int, default=320, help="kare girdi kenarı (zoo testi için 224)")
     p.add_argument("--tensor-bits", type=int, default=8, choices=[8, 16])
     p.add_argument("--deny-tur", default="", help='CPU\'da kalacak katman türleri, ör. "Sigmoid,Mul"')
     p.add_argument("--cikti-16bit", action="store_true", help="çıktı tensörlerini 16 bit tut (deneysel)")
     args = p.parse_args()
-    global IMGSZ
+    global IMGSZ, ONISLEME
     IMGSZ = args.girdi_boyutu
+    ONISLEME = args.onisleme
 
     if not os.path.isfile(args.model):
         sys.exit(f"ONNX dosyası bulunamadı: {args.model}")

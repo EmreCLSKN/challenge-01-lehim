@@ -120,3 +120,19 @@ rm -rf /content/artifacts
 $PY tidl_derle.py --model /content/sifir_atik_320_tidl_ss.onnx --kalibrasyon-klasor /content/kalib --artifacts /content/artifacts 2>&1 | grep -E "Derlenmiş|Subgraph Compiled|LayerIndex|HATA"
 if [ -n "$(ls /content/artifacts/*.bin 2>/dev/null)" ]; then echo "=== SPLIT->SLICE ÇÖZDÜ ==="; cd /content && zip -rq artifacts.zip artifacts && ls -la artifacts.zip; else echo "=== ÇÖZMEDİ, hatalı düğüm aranıyor ==="; $PY tidl_bisect.py --model /content/sifir_atik_320_tidl_ss.onnx --kalibrasyon-klasor /content/kalib; fi
 ```
+
+## TI model zoo: hazır YOLOX-S-lite (COCO, 640) derlemesi (mmcv gerekmez)
+```
+%%bash
+set +e
+export TIDL_TOOLS_PATH=/content/tidl/tidl_tools
+export LD_LIBRARY_PATH=$TIDL_TOOLS_PATH:/content/tidl/osrt_deps:/content/tidl/osrt_deps/opencv_4.2.0_x86_u22/opencv:$LD_LIBRARY_PATH
+cd /content/challenge-01 && git pull -q origin claude/project-thread-rv7098
+mkdir -p /content/zoo && cd /content/zoo
+Z=http://software-dl.ti.com/jacinto7/esd/modelzoo/latest/models/vision/detection/coco/edgeai-mmdet
+wget -q $Z/yolox_s_lite_640x640_20220221_model.onnx $Z/yolox_s_lite_640x640_20220221_model.prototxt
+ls -la /content/zoo
+cd /content/challenge-01/takimlar/sifir-atik-tespiti/training
+/content/tidl310/bin/python tidl_derle.py --model /content/zoo/yolox_s_lite_640x640_20220221_model.onnx --meta-prototxt /content/zoo/yolox_s_lite_640x640_20220221_model.prototxt --onisleme yolox --girdi-boyutu 640 --kalibrasyon-klasor /content/kalib --artifacts /content/art_zoo 2>&1 | tail -25
+ls /content/art_zoo
+```
