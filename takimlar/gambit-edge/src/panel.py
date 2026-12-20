@@ -69,6 +69,7 @@ class Durum:
         self.koseler = None          # a8,h8,h1,a1
         self.tahminler = None        # 64 sınıf adı
         self.guven = None            # 64 olasılık
+        self.olasilik = None         # 64x13 olasılık matrisi (oyun için)
         self.duz = None              # düzeltilmiş tahta görüntüsü
         self.sure_ms = 0.0
         self.beklenen = BASLANGIC
@@ -172,7 +173,13 @@ def model_dongusu(model: KareSiniflandirici):
             D.duz = duz
             D.tahminler = tahmin
             D.guven = p.max(1).tolist()
+            D.olasilik = p
             D.sure_ms = sure
+        if O.aktif:
+            try:
+                oyun_adim(p)
+            except Exception as e:  # oyun hatası paneli düşürmesin
+                O.mesaj = [f"Oyun hatası: {e}"]
         if T.aktif and not T.duraklat and T.adim < len(T.dizi):
             hedef = tahta.fen_etiketleri(T.dizi[T.adim]["fen"])
             if renk_deseni(hedef) == renk_deseni(tahmin):
@@ -258,12 +265,14 @@ def canli_jpg(genislik=1024) -> bytes:
     return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
 
 
-def duz_jpg(toplama_kipi: bool = False) -> bytes:
+def duz_jpg(toplama_kipi: bool = False, sade: bool = False) -> bytes:
     with D.kilit:
         duz, tah, beklenen = D.duz, D.tahminler, D.beklenen
     if duz is None:
         duz = np.zeros((512, 512, 3), np.uint8)
     img = duz.copy()
+    if sade:
+        tah = None
     if tah is not None and toplama_kipi:
         n = img.shape[0]
         k = tahta.KENAR * tahta.KARE_PX
@@ -296,7 +305,7 @@ def duz_jpg(toplama_kipi: bool = False) -> bytes:
                 kenar_renk = (0, 0, 0) if sembol.isupper() else (255, 255, 255)
                 for kalin, rr in ((4, kenar_renk), (2, renk)):
                     cv2.putText(img, sembol, (x0 + 4, int(y0 + kare) - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.7, rr, kalin)
-    if T.aktif and T.adim < len(T.dizi):
+    if T.aktif and not sade and T.adim < len(T.dizi):
         n = img.shape[0]
         k = tahta.KENAR * tahta.KARE_PX
         kare = (n - 2 * k) / 8
@@ -371,7 +380,7 @@ button{background:#2f6fde;color:#fff;border:0;border-radius:6px;padding:8px 12px
 button.gri{background:#444}input{width:100%;padding:6px;background:#111;color:#eee;border:1px solid #444;border-radius:4px}
 .buyuk{font-size:28px;font-weight:600}.iyi{color:#5fd068}.kotu{color:#ff6b6b}small{color:#999}
 </style></head><body>
-<h1>gambit-edge · kamera ve model paneli <a href="/toplama" style="font-size:15px;color:#7fb0ff;margin-left:12px">→ Veri toplama sayfası</a></h1>
+<h1>gambit-edge · kamera ve model paneli <a href="/toplama" style="font-size:15px;color:#7fb0ff;margin-left:12px">→ Veri toplama</a> <a href="/oyun" style="font-size:15px;color:#7fb0ff;margin-left:12px">→ Oyun</a></h1>
 <div class=satir>
  <div class=kutu><img id=canli src="/canli.jpg"><br>
   <small id=ipucu></small><br>
@@ -438,6 +447,158 @@ setInterval(()=>{const t=Date.now();document.getElementById('canli').src='/canli
    if(sonKayit!==null&&t.kayit_no!==sonKayit)bip();sonKayit=t.kayit_no;}
  })},500);
 </script></body></html>"""
+
+class Oyun:
+    """Bilgisayara karşı oyun: okunan tahtadan geçerli hamle bulunur, Stockfish karşılık verir."""
+    def __init__(self):
+        self.aktif = False
+        self.board = None
+        self.motor = None
+        self.renk = "beyaz"
+        self.adaylar = []
+        self.beklenen = None
+        self.son_hamle = None
+        self.mesaj = []
+        self.uyum = None
+        self.kararlilik = 3
+
+
+O = Oyun()
+
+
+def oyun_yeni(renk: str = "beyaz"):
+    import chess
+    from oyun import Motor
+    if O.motor is None:
+        O.motor = Motor(sure=0.5)
+    O.board, O.renk = chess.Board(), renk
+    O.adaylar, O.beklenen, O.son_hamle = [], None, None
+    O.mesaj = ["Yeni oyun. Taşları başlangıç dizilişine koy" + (", ilk hamle senin." if renk == "beyaz" else ".")]
+    T.aktif = False  # toplama ile karışmasın
+    O.aktif = True
+    if renk == "siyah":
+        oyun_motor_oynasin()
+
+
+def oyun_motor_oynasin():
+    m = O.motor.hamle(O.board)
+    O.beklenen = m
+    O.mesaj = [f"Bilgisayar: {O.board.san(m)} — tahtada sen yap (oka bak)."]
+
+
+def oyun_adim(p):
+    import chess
+    from oyun import hamle_bul, okunan_tahta_tutarli
+    O.uyum = round(okunan_tahta_tutarli(O.board, p), 2)
+    if O.board.is_game_over():
+        return
+    hamle, _ = hamle_bul(O.board, p)
+    O.adaylar = (O.adaylar + [hamle])[-O.kararlilik:]
+    if hamle is None or len(O.adaylar) < O.kararlilik or any(h != hamle for h in O.adaylar):
+        return
+    O.adaylar = []
+    benim = chess.WHITE if O.renk == "beyaz" else chess.BLACK
+    san = O.board.san(hamle)
+    beklenen = O.beklenen
+    O.board.push(hamle)
+    O.son_hamle = hamle
+    if beklenen is not None:
+        O.beklenen = None
+        O.mesaj = [f"Bilgisayarın hamlesi tahtada: {san}. Sıra sende."] if hamle == beklenen else \
+            [f"Beklenen {beklenen.uci()} idi, {san} okundu. Geri al'a basıp düzelt."]
+    else:
+        O.mesaj = [f"Senin hamlen okundu: {san}"]
+    if O.board.is_game_over():
+        O.mesaj.append(f"Oyun bitti: {O.board.result()}")
+        return
+    if O.board.turn != benim and O.beklenen is None:
+        oyun_motor_oynasin()
+        O.mesaj.insert(0, f"Senin hamlen okundu: {san}.")
+
+
+def oyun_bilgi() -> dict:
+    with D.kilit:
+        tah, sure = D.tahminler, D.sure_ms
+    d = {"aktif": O.aktif, "saglayici": MODEL.saglayici, "sure_ms": round(sure, 1),
+         "okunan_fen": tahta.etiketlerden_fen(tah) if tah else None, "mesaj": O.mesaj, "uyum": O.uyum}
+    if O.board is not None:
+        import chess
+        b = chess.Board()
+        san = []
+        for m in O.board.move_stack:
+            san.append(b.san(m))
+            b.push(m)
+        d.update({"fen": O.board.board_fen(), "sira": "Beyaz" if O.board.turn else "Siyah", "hamleler": san,
+                  "son": [chess.square_name(O.son_hamle.from_square), chess.square_name(O.son_hamle.to_square)]
+                  if O.son_hamle else None,
+                  "beklenen": [chess.square_name(O.beklenen.from_square), chess.square_name(O.beklenen.to_square)]
+                  if O.beklenen else None, "renk": O.renk})
+    return d
+
+
+OYUN_SAYFA = """<!doctype html><html lang=tr><head><meta charset=utf-8><title>gambit-edge · oyun</title>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<style>
+body{background:#14161a;color:#e8e8e8;font-family:system-ui,sans-serif;margin:0;padding:16px}
+h1{font-size:20px;margin:0 0 12px;color:#bbb}.ana{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.kutu{display:flex;flex-direction:column;gap:6px}.etiket{font-size:14px;color:#999}
+#duz{width:min(40vw,72vh);border-radius:8px}
+.tahta{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border:3px solid #555;border-radius:4px}
+#dijital{width:min(40vw,72vh)}#ham{width:200px}
+.tahta div{display:flex;align-items:center;justify-content:center;position:relative;line-height:1}
+#dijital div{font-size:min(4vw,7vh)}#ham div{font-size:19px}
+.a{background:#c9dbe6}.k{background:#5b7a8c}
+.w{color:#fff;-webkit-text-stroke:1.5px #000}.b{color:#000;-webkit-text-stroke:1px #fff}
+.son{box-shadow:inset 0 0 0 4px #f5d142}.hedef{box-shadow:inset 0 0 0 5px #2f8cff}.kaynak{box-shadow:inset 0 0 0 4px #ff9a2f}
+.yan{flex:1;min-width:260px;max-width:420px;display:flex;flex-direction:column;gap:12px}
+#mesaj{font-size:24px;font-weight:600;line-height:1.35;min-height:64px}
+#durum{font-size:15px;color:#aaa}#hamleler{font-family:monospace;font-size:17px;line-height:1.6;color:#ddd}
+button{font-size:16px;background:#2f6fde;color:#fff;border:0;border-radius:8px;padding:10px 14px;cursor:pointer}
+button.ikincil{background:#3a3d44}a{color:#7fb0ff}
+</style></head><body>
+<h1>gambit-edge · kamerayla okunan gerçek tahtada Stockfish'e karşı oyun</h1>
+<div class=ana>
+ <div class=kutu><div class=etiket>Kamera (perspektifi düzeltilmiş)</div><img id=duz src="/duz.jpg?mod=sade"></div>
+ <div class=kutu><div class=etiket>Oyunun tahtası (mavi: bilgisayarın hamlesi, sarı: son hamle)</div><div id=dijital class=tahta></div></div>
+ <div class=yan>
+  <div id=mesaj>Oyun başlamadı.</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+   <button onclick="komut('/oyun/yeni?renk=beyaz')">Yeni oyun (ben beyaz)</button>
+   <button class=ikincil onclick="komut('/oyun/yeni?renk=siyah')">Yeni oyun (ben siyah)</button>
+   <button class=ikincil onclick="komut('/oyun/geri')">Geri al</button>
+  </div>
+  <div id=durum></div>
+  <div class=etiket>Hamleler</div><div id=hamleler>–</div>
+  <div class=etiket>Modelin bu anki ham okuması (64 kare, kural uygulanmadan)</div><div id=ham class=tahta></div>
+  <small style="color:#777"><a href="/">Ana panel</a> · <a href="/toplama">Veri toplama</a></small>
+ </div>
+</div>
+<script>
+const SEM={K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'};const onceki={};
+function ciz(id,fen,isaret){const anahtar=fen+JSON.stringify(isaret);if(onceki[id]==anahtar)return;onceki[id]=anahtar;
+ let h='',r=0;for(const satir of fen.split('/')){let c=0;for(const ch of satir){if(ch>='1'&&ch<='8'){for(let i=0;i<+ch;i++){h+=kare(r,c,'');c++}}else{h+=kare(r,c,ch);c++}}r++}
+ function kare(r,c,ch){const ad='abcdefgh'[c]+(8-r);let cls=(r+c)%2?'k':'a';if(isaret[ad])cls+=' '+isaret[ad];
+  const t=ch?'<span class='+(ch==ch.toUpperCase()?'w':'b')+'>'+SEM[ch.toUpperCase()]+'</span>':'';return '<div class="'+cls+'">'+t+'</div>'}
+ document.getElementById(id).innerHTML=h}
+function bip(){try{const c=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.frequency.value=660;
+ g.gain.value=0.2;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+0.12)}catch(e){}}
+function komut(u){fetch(u).then(r=>r.text()).then(t=>{document.getElementById('mesaj').textContent=t})}
+let sonSayi=null;
+setInterval(()=>{document.getElementById('duz').src='/duz.jpg?mod=sade&'+Date.now();
+ fetch('/oyun/bilgi').then(r=>r.json()).then(d=>{
+  if(d.okunan_fen)ciz('ham',d.okunan_fen,{});
+  document.getElementById('durum').innerHTML='Hızlandırıcı: <b>'+d.saglayici+'</b> · 64 kare: <b>'+d.sure_ms+' ms</b>'+
+   (d.uyum!=null?' · okunan/oyun uyumu: '+d.uyum:'')+(d.sira?' · sıra: <b>'+d.sira+'</b>':'');
+  if(!d.fen){return}
+  const is={};if(d.son){is[d.son[0]]='son';is[d.son[1]]='son'}if(d.beklenen){is[d.beklenen[0]]='kaynak';is[d.beklenen[1]]='hedef'}
+  ciz('dijital',d.fen,is);
+  document.getElementById('mesaj').textContent=d.mesaj.join(' ');
+  let h='';d.hamleler.forEach((m,i)=>{if(i%2==0)h+=(i/2+1)+'. ';h+=m+(i%2?'<br>':' ')});
+  document.getElementById('hamleler').innerHTML=h||'–';
+  if(sonSayi!==null&&d.hamleler.length!==sonSayi)bip();sonSayi=d.hamleler.length;
+ })},400);
+</script></body></html>"""
+
 
 TOPLAMA_SAYFA = """<!doctype html><html lang=tr><head><meta charset=utf-8><title>gambit-edge · veri toplama</title>
 <meta name=viewport content="width=device-width,initial-scale=1">
@@ -534,7 +695,24 @@ class Isleyici(BaseHTTPRequestHandler):
         if u.path == "/canli.jpg":
             return self.gonder(canli_jpg(int(q.get("genislik", ["1024"])[0])), "image/jpeg")
         if u.path == "/duz.jpg":
-            return self.gonder(duz_jpg(q.get("mod", [""])[0] == "toplama"), "image/jpeg")
+            mod = q.get("mod", [""])[0]
+            return self.gonder(duz_jpg(mod == "toplama", mod == "sade"), "image/jpeg")
+        if u.path == "/oyun":
+            return self.gonder(OYUN_SAYFA.encode(), "text/html; charset=utf-8")
+        if u.path == "/oyun/bilgi":
+            return self.gonder(json.dumps(oyun_bilgi(), ensure_ascii=False).encode(), "application/json")
+        if u.path == "/oyun/yeni":
+            try:
+                oyun_yeni(q.get("renk", ["beyaz"])[0])
+                return self.gonder("Yeni oyun başladı".encode(), "text/plain; charset=utf-8")
+            except Exception as e:
+                return self.gonder(f"Oyun başlatılamadı: {e}".encode(), "text/plain; charset=utf-8")
+        if u.path == "/oyun/geri":
+            if O.board is not None and O.board.move_stack:
+                O.board.pop()
+                O.beklenen, O.adaylar, O.son_hamle = None, [], None
+                O.mesaj = ["Son hamle geri alındı. Tahtayı ekrandaki gibi düzelt."]
+            return self.gonder("Geri alındı".encode(), "text/plain; charset=utf-8")
         if u.path == "/toplama":
             return self.gonder(TOPLAMA_SAYFA.encode(), "text/html; charset=utf-8")
         if u.path == "/bilgi":
