@@ -1,0 +1,3 @@
+# Model: SAM3 (Meta) türevi, SAM License (model/SAM_LICENSE.txt). Adres commit'e sabitlenmiştir.
+# dosya adı, indirme adresi, SHA256
+sam3-336-tidl-11_00_00_00.tar.gz https://huggingface.co/ayberj/beat-sam3-gemstone/resolve/6aab3b5a2a8306ee84a942cb4b3f78e595a158c9/sam3-336-tidl-11_00_00_00.tar.gz cc0b7caf91d0def188bcb8271437043f74acda59de1ad26a4aa3c06958da62bb
