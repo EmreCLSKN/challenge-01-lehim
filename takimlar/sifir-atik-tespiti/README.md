@@ -51,7 +51,7 @@ sudo python3 olcum/calistir.py --takim sifir-atik-tespiti
 
 ## Sonuçlar
 
-**Kartta ölçüldü (T3 Gemstone O1, referans ortam, `sudo python3 olcum/calistir.py --takim sifir-atik-tespiti`): `basarili`, mAP@0.5 = 0,384, çıkarım TIDLExecutionProvider ile C7x'te** (oturum sağlayıcısı günlükte doğrulandı). Kartta FPS ve gecikme `sonuc.json` içindedir; aşağıdaki tablo bilgisayar ölçümleridir.
+**Kartta ölçüldü (T3 Gemstone O1, referans ortam, `sudo python3 olcum/calistir.py --takim sifir-atik-tespiti`): `basarili`, mAP@0.5 = 0,384, çıkarım TIDLExecutionProvider ile C7x'te** (oturum sağlayıcısı günlükte doğrulandı). 
 
 | Test | Çalışma biçimi | mAP@0.5 | mAP@0.5:0.95 |
 |---|---|---|---|
@@ -60,13 +60,18 @@ sudo python3 olcum/calistir.py --takim sifir-atik-tespiti
 | Test, 240 görsel | derlenmiş model, C7x emülasyonu | 0,388 | 0,261 |
 | Test, 240 görsel | derlenmiş model, **kartta C7x** | **0,384** | |
 
+**Kartta hız (C7x, `src/kamera.py`, 240 görsel, kare başına ön işleme + çıkarım + çözme):** ortalama 22,9 ms/kare. Kutu çizme ve 1280×720 video yazma dahil uçtan uca hız 3,5 FPS'tir (kayıt yavaştır, çıkarım değil). `calistir.py` çıktısındaki gerçek FPS ve gecikme `sonuc.json` içindedir.
+
+**Kamera notu:** Geliştirme kartındaki IMX219 sensörü açılışta tanınmadı (`imx219 5-0010: failed to read chip id`, I2C `-121`; reset pini polaritesi yamasına rağmen). USB kamera da kullanılamadı (referans imajda `uvcvideo` modülü yok). Bu nedenle canlı kamera yolu (`--kaynak imx219`) denenemedi; `kamera.py` yalnızca kayıtlı görüntüyle (test seti klasörü) doğrulandı. Demo videosu kayıtlı görüntülerle çekilmiştir ve bu şekilde belirtilmiştir.
+
+
 Sınıf başına AP50 (emülasyon): teneke 0,47, pet şişe 0,58, kağıt 0,35, karton kutu 0,12, ambalaj 0,42. Test nesnelerinin %44'ü model girişinde 32 pikselden küçüktür ve çoğu kaçırılır; kamera nesneye yakın olmalıdır. Ayrıntı: `training/yolox_nano_lite/`.
 
 
 
 ## Demo videosu
 
-Henüz çekilmedi.
+Demo, kartta C7x üzerinde `src/kamera.py` ile test-seti görüntülerinden (kayıtlı görüntü, canlı kamera değil) çekilmiştir. Bağlantı eklenecek.
 
 ## Bu yarışmadaki katkı
 
