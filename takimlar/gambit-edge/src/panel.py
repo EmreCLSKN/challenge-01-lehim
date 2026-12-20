@@ -503,26 +503,37 @@ def oyun_yeni(renk: str = "beyaz"):
     oyun_durum("tahta_bekleniyor", "Taşları başlangıç dizilişine koy; tahta eşleşince oyun başlar.")
 
 
-COBAN = {False: ["e7e5", "f8c5", "d8h4", "d8f6"],   # bilgisayar siyahken: ...e5, ...Fc5, ...Vh4/Vf6, ...Vxf2#
-         True: ["e2e4", "f1c4", "d1h5", "d1f3"]}    # bilgisayar beyazken: e4, Fc4, Vh5/Vf3, Vxf7#
+# Gösterim senaryosu (bilgisayar siyahken): Blackburne Shilling tuzağı. Beyazın hamleleri doğal görünür
+# (merkez, gelişim, piyon ve kale kazanma), ama 7. hamlede ...Af3# ile mat olur. Beyaz senaryodan çıkarsa
+# Stockfish (en zor seviye) devam eder. Her durumda mat fırsatı varsa bilgisayar matı oynar.
+SENARYO = "e4 e5 Nf3 Nc6 Bc4 Nd4 Nxe5 Qg5 Nxf7 Qxg2 Rf1 Qxe4+ Be2 Nf3#".split()
+TR_TAS = str.maketrans({"K": "Ş", "Q": "V", "R": "K", "B": "F", "N": "A"})
+
+
+def tr(san: str) -> str:
+    """İngilizce notasyonu Türkçeye çevirir (Nf3 → Af3, Qxe4+ → Vxe4+)."""
+    return san.translate(TR_TAS)
 
 
 def coban_hamlesi(b):
-    """Gösterim modu: mat varsa matı, yoksa çoban matı düzeninin sıradaki hamlesini döndürür."""
-    import chess
+    """Gösterim modu: mat varsa matı, oyun senaryoyu izliyorsa senaryonun sıradaki hamlesini döndürür."""
     for m in b.legal_moves:
         b.push(m)
         mat = b.is_checkmate()
         b.pop()
         if mat:
             return m
-    if b.fullmove_number > 6:
-        return None
-    for u in COBAN[b.turn == chess.WHITE]:
-        m = chess.Move.from_uci(u)
-        tas = b.piece_at(m.from_square)
-        if m in b.legal_moves and tas and not b.is_attacked_by(not b.turn, m.to_square):
-            return m
+    t = b.root()
+    oynanan = []
+    for m in b.move_stack:
+        oynanan.append(t.san(m))
+        t.push(m)
+    n = len(oynanan)
+    if n < len(SENARYO) and oynanan == SENARYO[:n]:
+        try:
+            return b.parse_san(SENARYO[n])
+        except ValueError:
+            return None
     return None
 
 
@@ -530,7 +541,7 @@ def oyun_motor_oynasin():
     oyun_durum("dusunuyor", "Bilgisayar düşünüyor…")
     m = (coban_hamlesi(O.board) if O.coban else None) or O.motor.hamle(O.board)
     O.beklenen = m
-    oyun_durum("motor_hamlesi", f"Bilgisayar: {O.board.san(m)}. Tahtada bu hamleyi yap.")
+    oyun_durum("motor_hamlesi", f"Bilgisayar: {tr(O.board.san(m))}. Tahtada bu hamleyi yap.")
 
 
 def oyun_adim(p):
@@ -595,7 +606,7 @@ def oyun_adim(p):
 
     # Kabul
     O.aday = None
-    san = O.board.san(hamle)
+    san = tr(O.board.san(hamle))
     motorun = O.beklenen is not None
     O.board.push(hamle)
     O.son_hamle, O.beklenen = hamle, None
@@ -632,7 +643,7 @@ def oyun_bilgi() -> dict:
         b = chess.Board()
         san = []
         for m in O.board.move_stack:
-            san.append(b.san(m))
+            san.append(tr(b.san(m)))
             b.push(m)
         kare = chess.square_name
         d.update({"fen": O.board.board_fen(), "sira": "Beyaz" if O.board.turn else "Siyah", "hamleler": san,
@@ -672,7 +683,7 @@ def son_san(b) -> str:
         return ""
     t = b.copy()
     m = t.pop()
-    return t.san(m)
+    return tr(t.san(m))
 
 
 def oled_dongusu():
@@ -696,7 +707,7 @@ def oled_dongusu():
                 img = ot.ekran("bekle", SET, kucuk=f"uymayan kare: {n}" if n else "başlangıç dizilişi")
             elif d == "motor_hamlesi" and O.beklenen is not None:
                 m = O.beklenen
-                img = ot.ekran("hamle", SET, b.piece_at(m.from_square).symbol(), b.san(m),
+                img = ot.ekran("hamle", SET, b.piece_at(m.from_square).symbol(), tr(b.san(m)),
                                f"son: {son_san(b)}" if b.move_stack else f"{ad(m.from_square)} → {ad(m.to_square)}")
             elif d in ("dusunuyor", "okunuyor"):
                 m = O.son_hamle if d == "dusunuyor" else None
@@ -968,6 +979,9 @@ class Isleyici(BaseHTTPRequestHandler):
             return self.gonder("Elle kaydedildi".encode(), "text/plain; charset=utf-8")
         if u.path == "/yeniden":
             self.gonder("Panel yeniden başlıyor".encode(), "text/plain; charset=utf-8")
+            if os.environ.get("INVOCATION_ID"):  # systemd servisi: çık, systemd yeniden başlatsın
+                threading.Timer(0.5, lambda: os._exit(0)).start()
+                return
             komut = " ".join(["sleep 3; exec", sys.executable, *map(repr, sys.argv)])
             subprocess.Popen(["bash", "-c", komut], start_new_session=True, cwd=os.getcwd(),
                              stdout=open(KAYIT.parent.parent / "panel.log", "a"), stderr=subprocess.STDOUT)
