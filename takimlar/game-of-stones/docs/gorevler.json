@@ -1,0 +1,482 @@
+[
+  {
+    "id": "G-01",
+    "baslik": "Başlangıç toplantısı: Fikir v2 kapsamı, takım adı (game-of-stones), kaptan ve 5 forum hesabı kilidi",
+    "sorumlu": "KAP",
+    "tahmini_saat": 0.5,
+    "son_tarih": "2026-12-13",
+    "bagimli": [],
+    "cikti": "Onaylı kapsam, takım adı ve 5 forum linki",
+    "etiketler": ["basvuru", "dokuman"]
+  },
+  {
+    "id": "G-02",
+    "baslik": "support@t3gemstone.org adresine uzaktan erişim ve kargo teslim süresi e-postası gönderimi",
+    "sorumlu": "KAP",
+    "tahmini_saat": 0.5,
+    "son_tarih": "2026-12-13",
+    "bagimli": ["G-01"],
+    "cikti": "Gönderilmiş uzaktan erişim ve kargo e-postası",
+    "etiketler": ["basvuru", "donanim"]
+  },
+  {
+    "id": "G-03",
+    "baslik": "O1 kart (12.500 TL), USB/MIPI kamera, 5-12V 5A adaptör siparişi ve ışık kutusu (~50 TL) malzeme temini",
+    "sorumlu": "SAHA",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-13",
+    "bagimli": ["G-01"],
+    "cikti": "Sipariş dekontu, takip linki ve kutu malzemesi",
+    "etiketler": ["donanim"]
+  },
+  {
+    "id": "G-04",
+    "baslik": "t3gemstone/challenge-01 public fork, klasör adlandırma, LICENSE Copyright güncelleme ve Actions etkinleştirme",
+    "sorumlu": "REPO",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-13",
+    "bagimli": ["G-01"],
+    "cikti": "Canlı public fork, yeşil CI, kontrol.py 0 hata",
+    "etiketler": ["repo"]
+  },
+  {
+    "id": "G-05",
+    "baslik": "Çekim protokolü (<sinif>-<nesneid>_<n>.jpg, 4 açı, EXIF temizliği, zor/OOD listesi) ve ilk eğitim reçetesi yazımı",
+    "sorumlu": "MET",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-13",
+    "bagimli": ["G-01"],
+    "cikti": "docs/cekim_protokolu.md",
+    "etiketler": ["veri", "dokuman"]
+  },
+  {
+    "id": "G-06",
+    "baslik": "src/canli.py incelemesi ve kart içi hafif HTTP/MJPEG yerel web akışı arayüz tasarımı",
+    "sorumlu": "DEMO",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-13",
+    "bagimli": ["G-01"],
+    "cikti": "docs/canli_tasarim.md (arayüz tasarım notu)",
+    "etiketler": ["demo", "dokuman"]
+  },
+  {
+    "id": "G-07",
+    "baslik": "T3KYS form alanları listesi, 5 community.t3gemstone.org profil linki ve danışman kaydı hazırlığı",
+    "sorumlu": "DOK",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-13",
+    "bagimli": ["G-01"],
+    "cikti": "5 doğrulanmış forum linki + T3KYS alan listesi",
+    "etiketler": ["basvuru", "dokuman"]
+  },
+  {
+    "id": "G-08",
+    "baslik": "Çekim protokolü, nesne-grubu bölme stratejisi ve 4 sınıf tanımının bilimsel incelemesi",
+    "sorumlu": "DAN",
+    "tahmini_saat": 0.5,
+    "son_tarih": "2026-12-13",
+    "bagimli": ["G-05"],
+    "cikti": "Onaylı çekim protokolü geri bildirimi",
+    "etiketler": ["veri", "model"]
+  },
+  {
+    "id": "G-09",
+    "baslik": "Işık kutusu montajı, sabit LED aydınlatma, kamera sabitleme ve taslak düzenek fotoğrafı",
+    "sorumlu": "SAHA",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-14",
+    "bagimli": ["G-03"],
+    "cikti": "Kurulu ışık kutusu + taslak docs/duzenek.jpg",
+    "etiketler": ["donanim"]
+  },
+  {
+    "id": "G-10",
+    "baslik": "WSL2 Ubuntu 22.04 + Docker + edgeai-tidl-tools (rel_11_00, SOC=am67a) kurulumu",
+    "sorumlu": "REPO",
+    "tahmini_saat": 2.0,
+    "son_tarih": "2026-12-14",
+    "bagimli": ["G-04"],
+    "cikti": "Çalışan rel_11_00 TIDL Docker ortamı",
+    "etiketler": ["tidl"]
+  },
+  {
+    "id": "G-11",
+    "baslik": "TrashNet (MIT) indirme ve 4 sınıfa (pet, cam, metal, kagit-karton) eşleme betiği yazımı",
+    "sorumlu": "MET",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-14",
+    "bagimli": ["G-04"],
+    "cikti": "training/veri_hazirla.py",
+    "etiketler": ["veri"]
+  },
+  {
+    "id": "G-12",
+    "baslik": "İlk tur TR ambalaj çekimi: >=200 eğitim fotoğrafı (sınıf başı >=15 farklı nesne x 3-4 açı, EXIF temiz)",
+    "sorumlu": "SAHA",
+    "tahmini_saat": 2.5,
+    "son_tarih": "2026-12-14",
+    "bagimli": ["G-05", "G-09"],
+    "cikti": ">=200 etiketli ham fotoğraf (ortak Drive)",
+    "etiketler": ["veri"]
+  },
+  {
+    "id": "G-13",
+    "baslik": "MobileNetV2 eğitim hiperparametreleri (katman dondurma, augmentasyon, epoch, öğrenme oranı) onayı",
+    "sorumlu": "DAN",
+    "tahmini_saat": 1.0,
+    "son_tarih": "2026-12-14",
+    "bagimli": ["G-08", "G-11"],
+    "cikti": "Onaylı eğitim reçetesi",
+    "etiketler": ["model"]
+  },
+  {
+    "id": "G-14",
+    "baslik": "Hazır ImageNet MobileNetV2 ONNX ile TIDL kuru derleme (1 subgraph doğrulaması, K1 kapısı)",
+    "sorumlu": "REPO",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-14",
+    "bagimli": ["G-10"],
+    "cikti": "training/tidl_derle.py + taslak artifacts/ (1 subgraph)",
+    "etiketler": ["tidl"]
+  },
+  {
+    "id": "G-15",
+    "baslik": "PC web kamerasıyla çevrimdışı yerel web demo v1 (src/canli.py: görüntü, sınıf, 3 DOA kararı, ms/FPS)",
+    "sorumlu": "DEMO",
+    "tahmini_saat": 2.5,
+    "son_tarih": "2026-12-14",
+    "bagimli": ["G-06"],
+    "cikti": "Çalışan yerel web demo v1 (src/canli.py)",
+    "etiketler": ["demo"]
+  },
+  {
+    "id": "G-16",
+    "baslik": "README.md 9 bölüm iskeleti, üçüncü taraf lisans/atıf tablosu ve kullanılmayan TACO referanslarının temizlenmesi",
+    "sorumlu": "DOK",
+    "tahmini_saat": 2.0,
+    "son_tarih": "2026-12-14",
+    "bagimli": ["G-04"],
+    "cikti": "Güncel README.md taslağı (TACO temiz)",
+    "etiketler": ["dokuman"]
+  },
+  {
+    "id": "G-17",
+    "baslik": "İlk 200 fotoğrafta training/bolme.py kuru koşusu, sınıf dengesi ve dHash yakın-kopya doğrulaması",
+    "sorumlu": "MET",
+    "tahmini_saat": 1.0,
+    "son_tarih": "2026-12-14",
+    "bagimli": ["G-11", "G-12"],
+    "cikti": "Temiz kuru koşu bolme_raporu.json (yakin_kopya == 0)",
+    "etiketler": ["veri"]
+  },
+  {
+    "id": "G-18",
+    "baslik": "İkinci tur saha çekimi: toplam >=400 eğitim/doğrulama + ~120 ayrı fiziksel nesneden kilitli test fotoğrafı",
+    "sorumlu": "SAHA",
+    "tahmini_saat": 2.5,
+    "son_tarih": "2026-12-15",
+    "bagimli": ["G-12"],
+    "cikti": ">=400 eğitim/doğrulama + ~120 test fotoğrafı",
+    "etiketler": ["veri"]
+  },
+  {
+    "id": "G-19",
+    "baslik": "Zor örnek (ezik, ıslak, etiketsiz) + 4 sınıf dışı OOD çekimi (>=40 foto), EXIF temizliği ve tam ham set devri",
+    "sorumlu": "SAHA",
+    "tahmini_saat": 1.0,
+    "son_tarih": "2026-12-15",
+    "bagimli": ["G-18"],
+    "cikti": ">=40 zor/OOD foto + tam ham set (>=560 foto)",
+    "etiketler": ["veri"]
+  },
+  {
+    "id": "G-20",
+    "baslik": "training/bolme.py son bölme (sınıf dengesi + 0 yakın-kopya), test-seti/ kilidi ve siniflar.txt eşlemesi (K2 kapısı)",
+    "sorumlu": "MET",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-15",
+    "bagimli": ["G-17", "G-19"],
+    "cikti": "Kilitli test-seti/ (~120 foto) + bolme_raporu.json (0 kopya)",
+    "etiketler": ["veri", "repo"]
+  },
+  {
+    "id": "G-21",
+    "baslik": "Uzaktan O1'de TIDLExecutionProvider doğrulaması ve taslak MobileNetV2 ile calistir.py kuru koşusu (14.00 takip yedeği)",
+    "sorumlu": "REPO",
+    "tahmini_saat": 2.5,
+    "son_tarih": "2026-12-15",
+    "bagimli": ["G-02", "G-14"],
+    "cikti": "tidl_kullanildi: 1.0 doğrulama logu + dpkg sürüm kaydı",
+    "etiketler": ["tidl", "repo"]
+  },
+  {
+    "id": "G-22",
+    "baslik": "Google Colab'da Model A (yalnız TrashNet) eğitimi ve kilitli test setinde baz metriklerin alınması",
+    "sorumlu": "MET",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-15",
+    "bagimli": ["G-13", "G-20"],
+    "cikti": "training/egit.py + Model A baz metrik tablosu",
+    "etiketler": ["model"]
+  },
+  {
+    "id": "G-23",
+    "baslik": "src/canli.py web moduna hareket kapısı, 3 kare histerezis ve enerji/güven göstergesi eklenmesi + sahte ONNX testi",
+    "sorumlu": "DEMO",
+    "tahmini_saat": 2.5,
+    "son_tarih": "2026-12-15",
+    "bagimli": ["G-15"],
+    "cikti": "Uçtan uca sahte ONNX ile testli src/canli.py",
+    "etiketler": ["demo"]
+  },
+  {
+    "id": "G-24",
+    "baslik": "README.md veri seti niteliği bölümü ve ~60 sn tek plan demo video senaryosu taslağı",
+    "sorumlu": "DOK",
+    "tahmini_saat": 2.0,
+    "son_tarih": "2026-12-15",
+    "bagimli": ["G-16", "G-19"],
+    "cikti": "README veri bölümü + docs/video_senaryosu.md",
+    "etiketler": ["dokuman"]
+  },
+  {
+    "id": "G-25",
+    "baslik": "Model A (TrashNet) baz sonuçlarının incelenmesi ve Model B fine-tune parametre onayı",
+    "sorumlu": "DAN",
+    "tahmini_saat": 0.5,
+    "son_tarih": "2026-12-15",
+    "bagimli": ["G-22"],
+    "cikti": "Model B eğitim onayı",
+    "etiketler": ["model"]
+  },
+  {
+    "id": "G-26",
+    "baslik": "Google Colab'da Model B (TrashNet + TR ambalaj) eğitimi ve ham logitli model/model.onnx (opset=13, Softmax'sız) ihracı",
+    "sorumlu": "MET",
+    "tahmini_saat": 2.0,
+    "son_tarih": "2026-12-16",
+    "bagimli": ["G-20", "G-25"],
+    "cikti": "model/model.onnx + siniflar.txt eşleme testi",
+    "etiketler": ["model"]
+  },
+  {
+    "id": "G-27",
+    "baslik": "val setinde taslak sıcaklık T / enerji eşiği (model/esik.json) ve risk-kapsam eğrisi verisinin üretilmesi",
+    "sorumlu": "MET",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-16",
+    "bagimli": ["G-26"],
+    "cikti": "Taslak model/esik.json + risk-kapsam eğri verisi",
+    "etiketler": ["model"]
+  },
+  {
+    "id": "G-28",
+    "baslik": "Kargo takibi, canlı demo için eğitim/test dışı 8-10 yeni nesne ayırma ve USB-C güç ölçer/multimetre hazırlığı",
+    "sorumlu": "SAHA",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-16",
+    "bagimli": ["G-03"],
+    "cikti": "8-10 demo nesnesi paketi + hazır güç ölçüm düzeneği",
+    "etiketler": ["donanim", "veri"]
+  },
+  {
+    "id": "G-29",
+    "baslik": "Model B için TIDL int8 PTQ derlemesi (model/artifacts/, 40 kalibrasyon karesi, gerekirse 16-bit hassas katman)",
+    "sorumlu": "REPO",
+    "tahmini_saat": 2.0,
+    "son_tarih": "2026-12-16",
+    "bagimli": ["G-21", "G-26"],
+    "cikti": "model/artifacts/ (1 subgraph, tempDir temiz)",
+    "etiketler": ["tidl"]
+  },
+  {
+    "id": "G-30",
+    "baslik": "Metrik gerekçesi, 3'lü DOA karar tablosu ve ablasyon şablonunun README.md'ye işlenmesi",
+    "sorumlu": "DOK",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-16",
+    "bagimli": ["G-24"],
+    "cikti": "Tablo şablonları hazır README.md",
+    "etiketler": ["dokuman"]
+  },
+  {
+    "id": "G-31",
+    "baslik": "Uzaktan O1'de Model B için INT8 val logitlerinin çıkarılması ve ilk CPU vs. TIDL hız/doğruluk farkı kontrolü (K3 ön kapısı)",
+    "sorumlu": "REPO",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-16",
+    "bagimli": ["G-29"],
+    "cikti": "INT8 val logitleri + FP32/INT8 fark raporu",
+    "etiketler": ["tidl", "model"]
+  },
+  {
+    "id": "G-32",
+    "baslik": "Gerçek model/model.onnx ve taslak model/esik.json ile src/canli.py yerel web modunun PC'de sonlandırılması",
+    "sorumlu": "DEMO",
+    "tahmini_saat": 2.0,
+    "son_tarih": "2026-12-16",
+    "bagimli": ["G-23", "G-27"],
+    "cikti": "Son src/canli.py PR'ı",
+    "etiketler": ["demo"]
+  },
+  {
+    "id": "G-33",
+    "baslik": "INT8 PTQ doğruluk kaybı (<=%1,5) incelemesi ve esik.json kalibrasyon yöntemi onayı",
+    "sorumlu": "DAN",
+    "tahmini_saat": 1.0,
+    "son_tarih": "2026-12-16",
+    "bagimli": ["G-27", "G-31"],
+    "cikti": "Model B + PTQ + kalibrasyon onayı",
+    "etiketler": ["model", "tidl"]
+  },
+  {
+    "id": "G-34",
+    "baslik": "INT8 val logitleriyle son model/esik.json kalibrasyonu + commit; ablasyon, zor örnek/OOD raporu ve docs/guvenilirlik_egrisi.png",
+    "sorumlu": "MET",
+    "tahmini_saat": 2.5,
+    "son_tarih": "2026-12-17",
+    "bagimli": ["G-31", "G-33"],
+    "cikti": "Final model/esik.json, docs/guvenilirlik_egrisi.png, metrik tabloları",
+    "etiketler": ["model", "dokuman"]
+  },
+  {
+    "id": "G-35",
+    "baslik": "Kendi O1 kurulumu (Gem Imager: Minimal v2026.1 + t3-gem-o1-edgeai 11.0 + overlay), kamera testi ve enerji ölçümü (W x ms = mJ)",
+    "sorumlu": "SAHA",
+    "tahmini_saat": 2.5,
+    "son_tarih": "2026-12-17",
+    "bagimli": ["G-09", "G-28"],
+    "cikti": "Hazır O1 kartı + çıkarım başı enerji verisi (mJ)",
+    "etiketler": ["donanim"]
+  },
+  {
+    "id": "G-36",
+    "baslik": "O1'de final esik.json ile internetsiz calistir.py --takim game-of-stones tam koşusu + CPU vs. TIDL katman/gecikme tablosu (K3 kesin kapısı)",
+    "sorumlu": "REPO",
+    "tahmini_saat": 3.0,
+    "son_tarih": "2026-12-17",
+    "bagimli": ["G-34"],
+    "cikti": "ozet.csv (basarili, tidl_kullanildi: 1.0) + CPU/TIDL tablosu",
+    "etiketler": ["tidl", "repo"]
+  },
+  {
+    "id": "G-37",
+    "baslik": "O1 üzerinde src/canli.py yerel web ekranı yayını ve harici tarayıcıdan gecikmesiz akış testi",
+    "sorumlu": "DEMO",
+    "tahmini_saat": 2.0,
+    "son_tarih": "2026-12-17",
+    "bagimli": ["G-32", "G-35"],
+    "cikti": "O1'de çalışan canlı web ekranı + cv2/V4L2 doğrulama notu",
+    "etiketler": ["demo", "donanim"]
+  },
+  {
+    "id": "G-38",
+    "baslik": "Gerçek ölçüm tabloları, güvenilirlik eğrisi, CPU/TIDL kıyası ve enerji verisinin README.md'ye yerleştirilmesi",
+    "sorumlu": "DOK",
+    "tahmini_saat": 2.0,
+    "son_tarih": "2026-12-17",
+    "bagimli": ["G-30", "G-34", "G-35", "G-36"],
+    "cikti": "Sayıları dolu README.md",
+    "etiketler": ["dokuman"]
+  },
+  {
+    "id": "G-39",
+    "baslik": "Kendi O1 (kart kadrajda görünür, K4/K5) + ışık kutusu + web ekranıyla 30-90 sn kesintisiz, kurgusuz demo videosu + son docs/duzenek.jpg",
+    "sorumlu": "SAHA",
+    "tahmini_saat": 2.0,
+    "son_tarih": "2026-12-18",
+    "bagimli": ["G-28", "G-35", "G-37"],
+    "cikti": "Ham tek plan video (30-90 sn) + EXIF'siz docs/duzenek.jpg",
+    "etiketler": ["donanim", "demo"]
+  },
+  {
+    "id": "G-40",
+    "baslik": "Video çekimi sırasında O1 yerel web ekranı karar/FPS kararlılık desteği ve gerekirse doğrudan Ethernet yedeği (K5)",
+    "sorumlu": "DEMO",
+    "tahmini_saat": 1.0,
+    "son_tarih": "2026-12-18",
+    "bagimli": ["G-37"],
+    "cikti": "Kayıtta kesintisiz çalışan web arayüzü",
+    "etiketler": ["demo"]
+  },
+  {
+    "id": "G-41",
+    "baslik": "Kendi O1 kartında temiz git clone ile son calistir.py doğrulaması (dosya >50 MB ise HuggingFace + model/indir.txt SHA256 testi)",
+    "sorumlu": "REPO",
+    "tahmini_saat": 2.0,
+    "son_tarih": "2026-12-18",
+    "bagimli": ["G-35", "G-36"],
+    "cikti": "Kendi O1'de temiz basarili logu",
+    "etiketler": ["repo", "tidl"]
+  },
+  {
+    "id": "G-42",
+    "baslik": "sonuc.json, ayrinti.json ve README.md sayılarının birebir çapraz kontrolü ve tutarlılık onayı",
+    "sorumlu": "MET",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-18",
+    "bagimli": ["G-38", "G-41"],
+    "cikti": "Tutarlılık doğrulama onayı",
+    "etiketler": ["model", "dokuman"]
+  },
+  {
+    "id": "G-43",
+    "baslik": "Videonun YouTube'a liste dışı (unlisted) yüklenmesi, gizli sekme testi, linkin README.md'ye eklenmesi ve tüm TODO:'ların sıfırlanması",
+    "sorumlu": "DOK",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-18",
+    "bagimli": ["G-38", "G-39"],
+    "cikti": "Yayında YouTube URL + 0 TODO:'lu README.md",
+    "etiketler": ["dokuman", "basvuru"]
+  },
+  {
+    "id": "G-44",
+    "baslik": "main dalında kontrol.py (0 hata, 0 uyarı), CI yeşil, sır/kişisel veri/EXIF taraması ve 20.00 kod dondurma",
+    "sorumlu": "REPO",
+    "tahmini_saat": 2.0,
+    "son_tarih": "2026-12-19",
+    "bagimli": ["G-41", "G-42", "G-43"],
+    "cikti": "Dondurulmuş main dalı (kontrol.py uygun, CI yeşil)",
+    "etiketler": ["repo"]
+  },
+  {
+    "id": "G-45",
+    "baslik": "T3KYS başvuru formunun (5 forum linki, danışman bilgisi, public fork URL, YouTube URL) taslak olarak eksiksiz doldurulması",
+    "sorumlu": "DOK",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-19",
+    "bagimli": ["G-07", "G-43"],
+    "cikti": "Teslime hazır eksiksiz T3KYS taslağı",
+    "etiketler": ["basvuru"]
+  },
+  {
+    "id": "G-46",
+    "baslik": "README.md ve teknik raporun bilimsel/teknik son okuması",
+    "sorumlu": "DAN",
+    "tahmini_saat": 1.0,
+    "son_tarih": "2026-12-19",
+    "bagimli": ["G-42", "G-43"],
+    "cikti": "Son bilimsel ve teknik onay",
+    "etiketler": ["dokuman", "model"]
+  },
+  {
+    "id": "G-47",
+    "baslik": "Sıfır git clone + O1 kartta son duman testi, repo public ve YouTube liste dışı son doğrulaması",
+    "sorumlu": "REPO",
+    "tahmini_saat": 1.5,
+    "son_tarih": "2026-12-20",
+    "bagimli": ["G-44", "G-46"],
+    "cikti": "Teslime hazır doğrulanmış repo ve video",
+    "etiketler": ["repo", "basvuru"]
+  },
+  {
+    "id": "G-48",
+    "baslik": "Başvuru formu (https://mth.tc/T3GemstoneChallenge, T3KYS) tek adım teslimi ve onay ekran görüntüsünün özel kanalda paylaşımı",
+    "sorumlu": "KAP",
+    "tahmini_saat": 0.5,
+    "son_tarih": "2026-12-20",
+    "bagimli": ["G-45", "G-47"],
+    "cikti": "T3KYS teslim alındı kanıtı (iç hedef 12.00)",
+    "etiketler": ["basvuru"]
+  }
+]

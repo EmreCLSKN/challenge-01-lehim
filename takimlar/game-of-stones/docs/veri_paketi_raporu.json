@@ -1,0 +1,91 @@
+{
+  "kilitli_test_seti_toplam": 120,
+  "kilitli_test_seti_siniflar": {
+    "cam": 30,
+    "kagit-karton": 30,
+    "metal": 30,
+    "pet": 30
+  },
+  "toplam_boyut_mb": 4.03,
+  "kaynaklar": {
+    "egitim_lab": {
+      "ad": "TrashNet",
+      "lisans": "MIT",
+      "repoda": false,
+      "betik": "training/acik_veri_hazirla.py"
+    },
+    "egitim_saha": {
+      "ad": "TACO bbox kirpim (ODbL haric, img.tacodataset.org)",
+      "lisanslar": [
+        "TACO (CC BY 4.0 / arXiv:2003.06975)",
+        "CC (TACO)"
+      ],
+      "repoda": false,
+      "betik": "training/acik_veri_hazirla.py"
+    },
+    "kilitli_test": {
+      "ad": "TACO bbox kirpim (ODbL haric, ayri image_id)",
+      "lisanslar": [
+        "TACO (CC BY 4.0 / arXiv:2003.06975)",
+        "CC (TACO)"
+      ],
+      "kaynak_baglantilari": [
+        "https://arxiv.org/abs/2003.06975",
+        "https://github.com/pedropro/TACO",
+        "https://creativecommons.org/licenses/by/4.0/"
+      ],
+      "repoda": true
+    }
+  },
+  "bolme_dagilimi": {
+    "trashnet_egitim": {
+      "cam": 501,
+      "kagit-karton": 997,
+      "metal": 410,
+      "pet": 482
+    },
+    "taco_ek_egitim": {
+      "cam": 15,
+      "kagit-karton": 80,
+      "metal": 52,
+      "pet": 80
+    },
+    "kilitli_test_seti": {
+      "cam": 30,
+      "kagit-karton": 30,
+      "metal": 30,
+      "pet": 30
+    },
+    "ood_seti": {
+      "ood": 60
+    },
+    "trashnet_ood": {
+      "ood": 137
+    }
+  },
+  "ood_kategori_dagilimi": {
+    "Crisp packet": 8,
+    "Disposable plastic cup": 8,
+    "Plastic straw": 8,
+    "Single-use carrier bag": 8,
+    "Styrofoam piece": 8,
+    "Aluminium foil": 6,
+    "Rope & strings": 6,
+    "Foam cup": 3,
+    "Food waste": 3,
+    "Squeezable tube": 2
+  },
+  "dogrulama": {
+    "odbl_gorsel_sayisi": 0,
+    "exif_hatasi": 0,
+    "ad_kurali_hatasi": 0,
+    "image_id_cakismasi_egitim_test": 0,
+    "image_id_cakismasi_ood_diger": 0,
+    "ood_saf_kare_kurali": true,
+    "capraz_dhash_yakin_kopya_hamming_le_5": 0
+  },
+  "kilitli_test_lisans_dagilimi": {
+    "CC (TACO)": 28,
+    "TACO (CC BY 4.0 / arXiv:2003.06975)": 92
+  }
+}

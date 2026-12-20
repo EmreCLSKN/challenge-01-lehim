@@ -1,0 +1,75 @@
+{
+  "gorev": "G-19",
+  "durum": "cekirdek_acik_veri_hazir",
+  "not": "Cekirdek fazi icin 40 dengeli zor ornek + 197 OOD (60 saf TACO + 137 TrashNet) hazirlandi. Canli demo fazinda gercek isik kutusu cekimleri eklenecektir.",
+  "repoda_gorsel_var_mi": false,
+  "betikler": [
+    "training/acik_veri_hazirla.py",
+    "training/zor_ornek_hazirla.py"
+  ],
+  "zor_ornekler": {
+    "toplam": 40,
+    "sinif_dagilimi": {
+      "pet": 10,
+      "cam": 10,
+      "metal": 10,
+      "kagit-karton": 10
+    },
+    "kategori_dagilimi": {
+      "Clear plastic bottle": 10,
+      "Drink can": 10,
+      "Glass bottle": 8,
+      "Other carton": 3,
+      "Broken glass": 2,
+      "Normal paper": 2,
+      "Paper cup": 2,
+      "Corrugated carton": 1,
+      "Drink carton": 1,
+      "Paper bag": 1
+    },
+    "lisans_dagilimi": {
+      "CC (TACO)": 20,
+      "TACO (CC BY 4.0 / arXiv:2003.06975)": 20
+    },
+    "etiket_dosyasi": "zor_ornekler/zor_etiketler.csv"
+  },
+  "ood_ornekler": {
+    "taco_saf_ood_toplam": 60,
+    "taco_ood_kategori_dagilimi": {
+      "Crisp packet": 8,
+      "Disposable plastic cup": 8,
+      "Plastic straw": 8,
+      "Single-use carrier bag": 8,
+      "Styrofoam piece": 8,
+      "Aluminium foil": 6,
+      "Rope & strings": 6,
+      "Foam cup": 3,
+      "Food waste": 3,
+      "Squeezable tube": 2
+    },
+    "trashnet_ood_toplam": 137,
+    "toplam_ood": 197
+  },
+  "toplam_zor_ve_ood": 237,
+  "tam_paket_ozeti": {
+    "egitim_toplam": 2617,
+    "kilitli_test_toplam": 120,
+    "zor_ve_ood_toplam": 237,
+    "genel_toplam": 2974
+  },
+  "dogrulama": {
+    "odbl_gorsel_sayisi": 0,
+    "exif_hatasi": 0,
+    "ad_kurali_hatasi": 0,
+    "image_id_cakismasi_mevcut_setlerle": 0,
+    "capraz_dhash_yakin_kopya_hamming_le_5": 0,
+    "gorsel_gizlilik_k46_denetlendi": true,
+    "test_seti_goruntuler_disinda_k19": true
+  },
+  "ortak_arsiv": {
+    "dosya": "game-of-stones-egitim-ood-zor-v3.zip",
+    "boyut_mb": 64.7,
+    "sha256": "73deb2fb873fe83f72e0403f729370b70402b502dfecc380e9499a68fda965b9",
+    "kilitli_test_dahil_mi": false
+  }
+}

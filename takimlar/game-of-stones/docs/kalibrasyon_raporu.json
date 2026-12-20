@@ -1,0 +1,301 @@
+{
+  "gorev": "G-34",
+  "model_adi": "Model B v3",
+  "kaynak": "onnx_fp32_val",
+  "val_ornek_sayisi": 393,
+  "k12_test_seti_haric": true,
+  "sicaklik_olcekleme": {
+    "T_once": 1.0,
+    "T_kalibre": 0.782,
+    "nll_once": 0.2346,
+    "nll_sonra": 0.2234,
+    "ece_once": 0.0377,
+    "ece_sonra": 0.018
+  },
+  "enerji_esigi": {
+    "kapsam_hedefi": 0.95,
+    "esik": -2.6968,
+    "val_tum_dogruluk": 0.9237,
+    "val_kapsam": 0.9491,
+    "val_emin_degilim_orani": 0.0509,
+    "val_secici_dogruluk": 0.9276,
+    "hata_ayirma_auroc": 0.7443,
+    "aurc": 0.0331,
+    "enerji_ozeti": {
+      "val_ortalama": -4.7543,
+      "val_dogru_ortalama": -4.8355,
+      "val_hatali_ortalama": -3.7715
+    },
+    "esik_percentile_ham": -2.6925,
+    "esik_notu": "model/esik.json Model B v3 aday paketindeki val95 esigini (-2.6968) korur. Bu betigin percentile enterpolasyonu -2.6925 verir; iki deger de ardisik val enerjileri (-2.7064, -2.6871) arasinda kaldigi icin val (393/393) ve kilitli test (120/120, red 42) kararlari birebir aynidir."
+  },
+  "guvenilirlik_kutulari_once": [
+    {
+      "alt": 0.0,
+      "ust": 0.1,
+      "adet": 0,
+      "ort_guven": null,
+      "dogruluk": null
+    },
+    {
+      "alt": 0.1,
+      "ust": 0.2,
+      "adet": 0,
+      "ort_guven": null,
+      "dogruluk": null
+    },
+    {
+      "alt": 0.2,
+      "ust": 0.3,
+      "adet": 0,
+      "ort_guven": null,
+      "dogruluk": null
+    },
+    {
+      "alt": 0.3,
+      "ust": 0.4,
+      "adet": 3,
+      "ort_guven": 0.3814,
+      "dogruluk": 0.3333
+    },
+    {
+      "alt": 0.4,
+      "ust": 0.5,
+      "adet": 8,
+      "ort_guven": 0.4741,
+      "dogruluk": 0.375
+    },
+    {
+      "alt": 0.5,
+      "ust": 0.6,
+      "adet": 15,
+      "ort_guven": 0.5406,
+      "dogruluk": 0.6
+    },
+    {
+      "alt": 0.6,
+      "ust": 0.7,
+      "adet": 25,
+      "ort_guven": 0.6508,
+      "dogruluk": 0.76
+    },
+    {
+      "alt": 0.7,
+      "ust": 0.8,
+      "adet": 21,
+      "ort_guven": 0.7399,
+      "dogruluk": 0.8095
+    },
+    {
+      "alt": 0.8,
+      "ust": 0.9,
+      "adet": 51,
+      "ort_guven": 0.8533,
+      "dogruluk": 0.9412
+    },
+    {
+      "alt": 0.9,
+      "ust": 1.0,
+      "adet": 270,
+      "ort_guven": 0.9692,
+      "dogruluk": 0.9852
+    }
+  ],
+  "guvenilirlik_kutulari_sonra": [
+    {
+      "alt": 0.0,
+      "ust": 0.1,
+      "adet": 0,
+      "ort_guven": null,
+      "dogruluk": null
+    },
+    {
+      "alt": 0.1,
+      "ust": 0.2,
+      "adet": 0,
+      "ort_guven": null,
+      "dogruluk": null
+    },
+    {
+      "alt": 0.2,
+      "ust": 0.3,
+      "adet": 0,
+      "ort_guven": null,
+      "dogruluk": null
+    },
+    {
+      "alt": 0.3,
+      "ust": 0.4,
+      "adet": 1,
+      "ort_guven": 0.3723,
+      "dogruluk": 1.0
+    },
+    {
+      "alt": 0.4,
+      "ust": 0.5,
+      "adet": 4,
+      "ort_guven": 0.4406,
+      "dogruluk": 0.0
+    },
+    {
+      "alt": 0.5,
+      "ust": 0.6,
+      "adet": 16,
+      "ort_guven": 0.5481,
+      "dogruluk": 0.5
+    },
+    {
+      "alt": 0.6,
+      "ust": 0.7,
+      "adet": 12,
+      "ort_guven": 0.6548,
+      "dogruluk": 0.75
+    },
+    {
+      "alt": 0.7,
+      "ust": 0.8,
+      "adet": 24,
+      "ort_guven": 0.7516,
+      "dogruluk": 0.7917
+    },
+    {
+      "alt": 0.8,
+      "ust": 0.9,
+      "adet": 28,
+      "ort_guven": 0.8549,
+      "dogruluk": 0.8214
+    },
+    {
+      "alt": 0.9,
+      "ust": 1.0,
+      "adet": 308,
+      "ort_guven": 0.981,
+      "dogruluk": 0.9838
+    }
+  ],
+  "risk_kapsam_egrisi": [
+    {
+      "hedef_kapsam": 0.5,
+      "gercek_kapsam": 0.4987,
+      "kabul_adedi": 196,
+      "esik": -4.730175,
+      "secici_dogruluk": 0.9745,
+      "risk": 0.0255
+    },
+    {
+      "hedef_kapsam": 0.6,
+      "gercek_kapsam": 0.6005,
+      "kabul_adedi": 236,
+      "esik": -4.401078,
+      "secici_dogruluk": 0.9703,
+      "risk": 0.0297
+    },
+    {
+      "hedef_kapsam": 0.7,
+      "gercek_kapsam": 0.6997,
+      "kabul_adedi": 275,
+      "esik": -4.092904,
+      "secici_dogruluk": 0.9527,
+      "risk": 0.0473
+    },
+    {
+      "hedef_kapsam": 0.75,
+      "gercek_kapsam": 0.7506,
+      "kabul_adedi": 295,
+      "esik": -3.928227,
+      "secici_dogruluk": 0.9525,
+      "risk": 0.0475
+    },
+    {
+      "hedef_kapsam": 0.8,
+      "gercek_kapsam": 0.799,
+      "kabul_adedi": 314,
+      "esik": -3.700671,
+      "secici_dogruluk": 0.9554,
+      "risk": 0.0446
+    },
+    {
+      "hedef_kapsam": 0.85,
+      "gercek_kapsam": 0.8499,
+      "kabul_adedi": 334,
+      "esik": -3.394398,
+      "secici_dogruluk": 0.9491,
+      "risk": 0.0509
+    },
+    {
+      "hedef_kapsam": 0.88,
+      "gercek_kapsam": 0.8804,
+      "kabul_adedi": 346,
+      "esik": -3.247481,
+      "secici_dogruluk": 0.9422,
+      "risk": 0.0578
+    },
+    {
+      "hedef_kapsam": 0.9,
+      "gercek_kapsam": 0.9008,
+      "kabul_adedi": 354,
+      "esik": -3.056886,
+      "secici_dogruluk": 0.9407,
+      "risk": 0.0593
+    },
+    {
+      "hedef_kapsam": 0.92,
+      "gercek_kapsam": 0.9211,
+      "kabul_adedi": 362,
+      "esik": -2.93111,
+      "secici_dogruluk": 0.9337,
+      "risk": 0.0663
+    },
+    {
+      "hedef_kapsam": 0.95,
+      "gercek_kapsam": 0.9491,
+      "kabul_adedi": 373,
+      "esik": -2.69675,
+      "secici_dogruluk": 0.9276,
+      "risk": 0.0724
+    },
+    {
+      "hedef_kapsam": 1.0,
+      "gercek_kapsam": 1.0,
+      "kabul_adedi": 393,
+      "esik": -1.397857,
+      "secici_dogruluk": 0.9237,
+      "risk": 0.0763
+    }
+  ],
+  "ood_degerlendirme": null,
+  "o1_tidl_val_dogrulama": {
+    "dogrulama_kaynagi": "o1_val_logitler.npz",
+    "kart": "o1-01",
+    "saglayici": "TIDLExecutionProvider",
+    "val_ornek_sayisi": 393,
+    "k12_test_seti_haric": true,
+    "kilitli_esik_performansi": {
+      "T": 0.782,
+      "esik": -2.6968,
+      "nll_once": 0.2337,
+      "nll_sonra": 0.2229,
+      "ece_once": 0.0345,
+      "ece_sonra": 0.017,
+      "val_tum_dogruluk": 0.9237,
+      "val_kabul_adedi": 373,
+      "val_kapsam": 0.9491,
+      "val_emin_degilim_orani": 0.0509,
+      "val_secici_dogruluk": 0.9276,
+      "hata_ayirma_auroc": 0.7443,
+      "aurc": 0.0332
+    },
+    "serbest_yeniden_kalibrasyon": {
+      "T_kalibre": 0.7851,
+      "esik": -2.6992,
+      "nll_sonra": 0.2229,
+      "ece_sonra": 0.0172,
+      "val_kabul_adedi": 373,
+      "val_kapsam": 0.9491,
+      "val_secici_dogruluk": 0.9276,
+      "val_karar_uyumu": "393/393",
+      "val_karar_uyum_orani": 1.0
+    },
+    "karar": "16-bit TIDL val logitlerinde kilitli T=0.782 / esik=-2.6968 ayari %94.91 kapsam (373/393) ve %92.76 kabul dogrulugu verdi; serbest yeniden kalibrasyonla karar uyumu 393/393 oldugu icin model/esik.json O1 resmi kosusuyla (K-25) tutarli bicimde kilitlendi."
+  }
+}

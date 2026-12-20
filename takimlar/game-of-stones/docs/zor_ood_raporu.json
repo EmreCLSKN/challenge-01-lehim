@@ -1,0 +1,134 @@
+{
+  "gorev": "G-34",
+  "saglayici": "CPUExecutionProvider",
+  "sicaklik_T": 0.782,
+  "enerji_esigi": -2.6968,
+  "val_referans_kaynagi": "val_logit_npz",
+  "k19_test_seti_disinda": true,
+  "zor_ornekler": null,
+  "ood_degerlendirme": {
+    "toplam_ornek": 197,
+    "birlesik_red_orani": 0.4416,
+    "birlesik_yanlis_doa_kabul_orani": 0.203,
+    "birlesik_yanlis_mavi_kabul_orani": 0.3553,
+    "birlesik_auroc": 0.8649,
+    "birlesik_enerji_ozeti": {
+      "ortalama": -2.8775,
+      "medyan": -2.824,
+      "p90": -1.473
+    },
+    "gruplar": {
+      "ood_seti": {
+        "ornek_sayisi": 60,
+        "red_sayisi": 54,
+        "kabul_sayisi": 6,
+        "red_orani": 0.9,
+        "yanlis_doa_kabul_orani": 0.05,
+        "yanlis_mavi_kabul_orani": 0.05,
+        "auroc_id_vs_ood": 0.9715,
+        "enerji_ozeti": {
+          "ortalama": -1.8135,
+          "medyan": -1.6614,
+          "p90": -0.8807
+        },
+        "kabul_edilen_sinif_dagilimi": {
+          "cam": 1,
+          "kagit-karton": 3,
+          "metal": 2
+        },
+        "kategori_bazli": {
+          "Crisp packet": {
+            "adet": 8,
+            "red_orani": 1.0,
+            "yanlis_doa_kabul_orani": 0.0,
+            "en_sik_kabul_tahmini": null,
+            "enerji_ortalama": -1.827
+          },
+          "Disposable plastic cup": {
+            "adet": 8,
+            "red_orani": 0.875,
+            "yanlis_doa_kabul_orani": 0.125,
+            "en_sik_kabul_tahmini": "cam",
+            "enerji_ortalama": -2.0473
+          },
+          "Plastic straw": {
+            "adet": 8,
+            "red_orani": 1.0,
+            "yanlis_doa_kabul_orani": 0.0,
+            "en_sik_kabul_tahmini": null,
+            "enerji_ortalama": -1.4671
+          },
+          "Single-use carrier bag": {
+            "adet": 8,
+            "red_orani": 1.0,
+            "yanlis_doa_kabul_orani": 0.0,
+            "en_sik_kabul_tahmini": null,
+            "enerji_ortalama": -1.248
+          },
+          "Styrofoam piece": {
+            "adet": 8,
+            "red_orani": 0.75,
+            "yanlis_doa_kabul_orani": 0.0,
+            "en_sik_kabul_tahmini": "kagit-karton",
+            "enerji_ortalama": -2.1646
+          },
+          "Aluminium foil": {
+            "adet": 6,
+            "red_orani": 0.6667,
+            "yanlis_doa_kabul_orani": 0.3333,
+            "en_sik_kabul_tahmini": "metal",
+            "enerji_ortalama": -2.2456
+          },
+          "Rope & strings": {
+            "adet": 6,
+            "red_orani": 1.0,
+            "yanlis_doa_kabul_orani": 0.0,
+            "en_sik_kabul_tahmini": null,
+            "enerji_ortalama": -1.4944
+          },
+          "Foam cup": {
+            "adet": 3,
+            "red_orani": 1.0,
+            "yanlis_doa_kabul_orani": 0.0,
+            "en_sik_kabul_tahmini": null,
+            "enerji_ortalama": -2.1412
+          },
+          "Food waste": {
+            "adet": 3,
+            "red_orani": 1.0,
+            "yanlis_doa_kabul_orani": 0.0,
+            "en_sik_kabul_tahmini": null,
+            "enerji_ortalama": -1.5377
+          },
+          "Squeezable tube": {
+            "adet": 2,
+            "red_orani": 0.5,
+            "yanlis_doa_kabul_orani": 0.0,
+            "en_sik_kabul_tahmini": "kagit-karton",
+            "enerji_ortalama": -2.6517
+          }
+        }
+      },
+      "trashnet_ood": {
+        "ornek_sayisi": 137,
+        "red_sayisi": 33,
+        "kabul_sayisi": 104,
+        "red_orani": 0.2409,
+        "yanlis_doa_kabul_orani": 0.2701,
+        "yanlis_mavi_kabul_orani": 0.4891,
+        "auroc_id_vs_ood": 0.8182,
+        "enerji_ozeti": {
+          "ortalama": -3.3434,
+          "medyan": -3.2285,
+          "p90": -2.281
+        },
+        "kabul_edilen_sinif_dagilimi": {
+          "cam": 6,
+          "kagit-karton": 67,
+          "metal": 25,
+          "pet": 6
+        }
+      }
+    }
+  }
+}

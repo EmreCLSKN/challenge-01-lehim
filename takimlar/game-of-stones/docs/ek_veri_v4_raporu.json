@@ -1,0 +1,80 @@
+{
+  "paket_adi": "game-of-stones-ek-veri-v4.zip",
+  "repoda": false,
+  "gorev": "G-34",
+  "boyut_bayt": 14024212,
+  "boyut_mb": 13.37,
+  "sha256": "507b8b3e91bd6bdf7ab220e36dfee014ed4445a0375f97bd964dc80f8485dc90",
+  "dogrulama_betigi": "training/ek_veri_v4_dogrula.py",
+  "toplam_gorsel": 221,
+  "karsilastirilan_mevcut_gorsel": 2974,
+  "hamming_esigi": 6,
+  "klasor_dagilimi": {
+    "saha_ek_v4/cam": {
+      "gorsel": 54,
+      "benzersiz_nesne": 51,
+      "kaynaklar": {
+        "kendi_cekim": 4,
+        "wikimedia_commons": 37,
+        "trashnet_plus_plus": 13
+      }
+    },
+    "saha_ek_v4/pet": {
+      "gorsel": 13,
+      "benzersiz_nesne": 13,
+      "kaynaklar": {
+        "taco_ek_v4": 4,
+        "wikimedia_commons": 7,
+        "trashnet_plus_plus": 2
+      }
+    },
+    "saha_ek_v4_ood/ood": {
+      "gorsel": 146,
+      "benzersiz_nesne": 146,
+      "kaynaklar": {
+        "wikimedia_commons": 28,
+        "trashnet_plus_plus": 14,
+        "taco_ek_v4": 104
+      },
+      "not": "Atik piller (28) Faz 1 icin OOD icinde tutulur; Faz 2'de ayri politika duzenlenecektir."
+    },
+    "kirik_cam_ayri/kirik_cam": {
+      "gorsel": 8,
+      "benzersiz_nesne": 8,
+      "kaynaklar": {
+        "wikimedia_commons": 5,
+        "trashnet_plus_plus": 3
+      },
+      "not": "Ayri bekletme alt klasoru; Faz 1 egitim/OOD havuzuna otomatik eklenmez, Faz 2'de degerlendirilecektir."
+    }
+  },
+  "lisans_dagilimi": {
+    "TACO (CC BY 4.0 / arXiv:2003.06975)": 80,
+    "CC BY 4.0 (Mendeley DOI: 10.17632/mr67c82zw7.2)": 32,
+    "CC (TACO)": 28,
+    "CC BY 2.0": 21,
+    "Public domain": 18,
+    "CC0": 17,
+    "CC BY 4.0": 13,
+    "CC BY 3.0": 7,
+    "MIT (Game of Stones)": 4,
+    "CC BY 2.5": 1
+  },
+  "kaynak_baglantilari": [
+    "https://doi.org/10.17632/mr67c82zw7.2",
+    "https://commons.wikimedia.org",
+    "https://arxiv.org/abs/2003.06975"
+  ],
+  "dogrulama": {
+    "exif_hatasi": 0,
+    "ad_kurali_hatasi": 0,
+    "klasor_ayrimi_hatasi": 0,
+    "yasak_lisans_hatasi": 0,
+    "izin_disi_url_hatasi": 0,
+    "kimlik_cakismasi": 0,
+    "bozuk_gorsel": 0,
+    "dis_dhash_yakin_kopya": 0,
+    "ic_dhash_yakin_kopya": 0,
+    "manifest_disk_uyumsuzlugu": 0
+  }
+}

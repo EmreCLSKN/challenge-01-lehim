@@ -1,0 +1,98 @@
+{
+  "soc": "am67a",
+  "model": "model/model.onnx",
+  "artifacts": "model/artifacts",
+  "tensor_bits": 16,
+  "accuracy_level": 1,
+  "kalibrasyon_karesi": 40,
+  "kalibrasyon_iterasyonu": 15,
+  "hassas_katmanlar": "",
+  "derleme_suresi_sn": 479.5,
+  "subgraph_sayisi": 1,
+  "io_dosya_sayisi": 1,
+  "dosya_sayisi": 4,
+  "toplam_bayt": 6140983,
+  "temp_dir_temiz": true,
+  "elli_mb_ustunde": [],
+  "net_dosyalari": [
+    "subgraph_0_tidl_net.bin"
+  ],
+  "test_seti_host_emulasyon": {
+    "ornek_sayisi": 120,
+    "saglayici": "TIDLExecutionProvider",
+    "tidl_kullanildi": 1.0,
+    "dogruluk": 0.7583,
+    "makro_f1": 0.7557,
+    "c7x_dugum_sayisi": 100,
+    "cpu_dugum_sayisi": 0,
+    "top1_uyum_orani": 1.0,
+    "maks_logit_farki": 0.0771
+  },
+  "k11_ablasyon_ozeti": [
+    {
+      "yontem": "Saf INT8 (tensor_bits=8, 40 kare, 50 iter)",
+      "val_dogruluk": 0.8778625954198473,
+      "dogruluk_farki": 0.05597964376590325,
+      "toplam_bayt": 3979999,
+      "k11_uygun": false
+    },
+    {
+      "yontem": "Karma INT8 + 11 hassas katman 16-bit (40 kare, 15 iter)",
+      "val_dogruluk": 0.9185750636132316,
+      "dogruluk_farki": 0.015267175572518998,
+      "toplam_bayt": 5175099,
+      "k11_uygun": false
+    },
+    {
+      "yontem": "Tam 16-bit TI yedek modu (tensor_bits=16, 40 kare, 15 iter)",
+      "val_dogruluk": 0.9338422391857506,
+      "dogruluk_farki": 0.0,
+      "toplam_bayt": 6174839,
+      "k11_uygun": true
+    }
+  ],
+  "model_sha256": "5f63656810da2b68715d4ab8d9f9b00fb3d60aee35cb1790d60d96ffb39d91c3",
+  "tidl_tools_surumu": "11_00_06_00",
+  "c7x_firmware_surumu": "11_00_00_00",
+  "o1_gercek_kart": {
+    "kart": "o1-01",
+    "kosu": "20261219-223409",
+    "tidl_saglayici": "TIDLExecutionProvider",
+    "subgraph_sayisi": 1,
+    "offload_dugum": "100/100",
+    "val": {
+      "ornek_sayisi": 393,
+      "dogruluk": 0.9237,
+      "makro_f1": 0.9105,
+      "cpu_ort_ms": 194.72,
+      "tidl_ort_ms": 7.69,
+      "top1_uyum_orani": 1.0,
+      "hizlanma_kati": 25.33
+    },
+    "test": {
+      "ornek_sayisi": 120,
+      "dogruluk": 0.7583,
+      "makro_f1": 0.7557,
+      "cpu_ort_ms": 193.27,
+      "tidl_ort_ms": 7.68,
+      "tidl_p95_ms": 7.92,
+      "fps": 130.14,
+      "top1_uyum_orani": 1.0,
+      "hizlanma_kati": 25.15
+    },
+    "resmi_calistir": {
+      "durum": "basarili",
+      "metrik_degeri": 0.7583,
+      "fps": 130.14,
+      "gecikme_ort_ms": 7.68,
+      "gecikme_p95_ms": 8.0,
+      "fps_uctan_uca": 32.93,
+      "emin_degilim_orani": 0.35,
+      "kabul_edilenlerde_dogruluk": 0.8205,
+      "commit": "7230ae1",
+      "commit_disi_degisiklik": false
+    }
+  },
+  "model_surumu": "Model B v3 (G-34)",
+  "k11_ablasyon_ozeti_not": "K-11 ablasyonu Model B (v2) uzerinde yapildi; v3 ayni 16-bit TI yedek moduyla derlendi."
+}
