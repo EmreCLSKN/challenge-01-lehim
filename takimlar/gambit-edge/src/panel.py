@@ -180,6 +180,8 @@ def model_dongusu(model: KareSiniflandirici):
         except Exception as e:
             print(f"otomatik başlatma: {e}", flush=True)
         if O.aktif:
+            with D.kilit:
+                D.beklenen = O.board.board_fen()  # ana paneldeki karşılaştırma oyunun pozisyonuyla
             try:
                 oyun_adim(p)
             except Exception as e:  # oyun hatası paneli düşürmesin
