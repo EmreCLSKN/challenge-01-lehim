@@ -1,0 +1,2 @@
+# Çevrimdışı değerlendirme (src/degerlendir.py) yalnızca referans ortamda hazır gelen
+# numpy, opencv-python ve onnxruntime paketlerini kullanır; ek pip paketi gerekmez.

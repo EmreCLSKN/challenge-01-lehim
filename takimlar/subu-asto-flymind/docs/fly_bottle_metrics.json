@@ -1,0 +1,25 @@
+{
+  "train_time_sec": 36.72,
+  "input_hw": [
+    72,
+    128
+  ],
+  "edge_params": 79803,
+  "onnx_size_kb": 316.2,
+  "cpu_1thread_latency_ms": 1.037,
+  "cpu_1thread_fps": 964.2,
+  "folded_max_diff": 0.0,
+  "connectome_zero_leak_max": 0.0,
+  "dale_law_violation_ratio": 0.0,
+  "validation": {
+    "f1": 0.6957,
+    "thr": 0.375,
+    "real_holdout_recall": 0.571,
+    "real_holdout_iou": 0.704,
+    "real_holdout_pos_mean_score": 0.419,
+    "face_hard_neg_fpr": 0.0,
+    "room_neg_fpr": 0.02,
+    "face_hard_neg_max_score": 0.166,
+    "room_neg_max_score": 0.595
+  }
+}
