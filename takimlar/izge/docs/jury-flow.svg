@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 508" role="img" aria-labelledby="title desc">
+  <title id="title">Conv4 · From public crops to the jury score</title>
+  <desc id="desc">Training selects epoch four by validation. On O1 the fixed network scores 500 grayscale inputs. The confusion matrix has reference classes on rows and predictions on columns.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#526e7a"/></marker>
+  </defs>
+  <rect width="760" height="508" rx="16" fill="#f7f9fb"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#142f40">
+    <text x="22" y="33" font-size="14" font-weight="700" fill="#2458a6" text-anchor="start">01   /   TRAINING AND SELECTION</text>
+    <rect x="22" y="51" width="210" height="72" rx="10" fill="#fff" stroke="#c8d6df"/>
+    <text x="36" y="79" font-size="18" font-weight="700" fill="#2458a6" text-anchor="start">Session split</text>
+    <text x="36" y="104" font-size="15" font-weight="400" fill="#476073" text-anchor="start">Filter near duplicates</text>
+    <rect x="274" y="51" width="210" height="72" rx="10" fill="#fff" stroke="#c8d6df"/>
+    <text x="288" y="79" font-size="18" font-weight="700" fill="#2458a6" text-anchor="start">Conv4 · AdamW</text>
+    <text x="288" y="104" font-size="15" font-weight="400" fill="#476073" text-anchor="start">8 epochs, batch 64</text>
+    <rect x="526" y="51" width="212" height="72" rx="10" fill="#fff" stroke="#c8d6df"/>
+    <text x="540" y="79" font-size="18" font-weight="700" fill="#2458a6" text-anchor="start">Validation</text>
+    <text x="540" y="104" font-size="15" font-weight="400" fill="#476073" text-anchor="start">Select epoch 4</text>
+    <path d="M232 87H271" fill="none" stroke="#526e7a" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M484 87H523" fill="none" stroke="#526e7a" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M632 123V148H379V194" fill="none" stroke="#526e7a" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="648" y="153" font-size="13" font-weight="700" fill="#2458a6" text-anchor="start">ONNX</text>
+    <text x="22" y="181" font-size="14" font-weight="700" fill="#00685c" text-anchor="start">02   /   O1 CPU EVALUATION</text>
+    <rect x="22" y="198" width="210" height="72" rx="10" fill="#fff" stroke="#c8d6df"/>
+    <text x="36" y="226" font-size="18" font-weight="700" fill="#00685c" text-anchor="start">500 public crops</text>
+    <text x="36" y="251" font-size="15" font-weight="400" fill="#476073" text-anchor="start">80 × 80 grayscale</text>
+    <rect x="274" y="198" width="210" height="72" rx="10" fill="#fff" stroke="#c8d6df"/>
+    <text x="288" y="226" font-size="18" font-weight="700" fill="#00685c" text-anchor="start">Conv4 · frozen</text>
+    <text x="288" y="251" font-size="15" font-weight="400" fill="#476073" text-anchor="start">1 × 1 × 80 × 80 input</text>
+    <rect x="526" y="198" width="212" height="72" rx="10" fill="#fff" stroke="#c8d6df"/>
+    <text x="540" y="226" font-size="18" font-weight="700" fill="#00685c" text-anchor="start">Two logits</text>
+    <text x="540" y="251" font-size="15" font-weight="400" fill="#476073" text-anchor="start">Softmax → argmax</text>
+    <path d="M232 234H271" fill="none" stroke="#526e7a" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M484 234H523" fill="none" stroke="#526e7a" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M632 270V302" fill="none" stroke="#526e7a" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="22" y="304" width="716" height="181" rx="10" fill="#fff" stroke="#c8d6df"/>
+    <text x="40" y="331" font-size="14" font-weight="700" fill="#476073" text-anchor="start">03   /   REFERENCE ↓</text>
+    <text x="239" y="331" font-size="14" font-weight="700" fill="#476073" text-anchor="start">PREDICTION →</text>
+    <text x="236" y="358" font-size="15" font-weight="700" fill="#142f40" text-anchor="middle">Standing</text>
+    <text x="40" y="395" font-size="16" font-weight="700" fill="#142f40" text-anchor="start">Standing</text>
+    <text x="339" y="358" font-size="15" font-weight="700" fill="#142f40" text-anchor="middle">Lying</text>
+    <text x="40" y="447" font-size="16" font-weight="700" fill="#142f40" text-anchor="start">Lying</text>
+    <rect x="188" y="366" width="96" height="45" rx="6" fill="#00685c" stroke="#00685c"/>
+    <text x="236" y="396" font-size="21" font-weight="700" fill="white" text-anchor="middle">273</text>
+    <rect x="291" y="366" width="96" height="45" rx="6" fill="#f8eee5" stroke="#f8eee5"/>
+    <text x="339" y="396" font-size="21" font-weight="700" fill="#994417" text-anchor="middle">5</text>
+    <rect x="188" y="418" width="96" height="45" rx="6" fill="#fed9bf" stroke="#fed9bf"/>
+    <text x="236" y="448" font-size="21" font-weight="700" fill="#994417" text-anchor="middle">77</text>
+    <rect x="291" y="418" width="96" height="45" rx="6" fill="#c6e8df" stroke="#c6e8df"/>
+    <text x="339" y="448" font-size="21" font-weight="700" fill="#00685c" text-anchor="middle">145</text>
+    <text x="420" y="339" font-size="17" font-weight="700" fill="#142f40" text-anchor="start">Mean of the two recalls</text>
+    <text x="420" y="375" font-size="32" font-weight="700" fill="#00685c" text-anchor="start">81.758%</text>
+    <text x="420" y="403" font-size="17" font-weight="400" fill="#142f40" text-anchor="start">(273 / 278 + 145 / 222) ÷ 2</text>
+    <text x="420" y="433" font-size="16" font-weight="700" fill="#994417" text-anchor="start">77 of the 82 errors are lying</text>
+    <text x="420" y="456" font-size="16" font-weight="700" fill="#994417" text-anchor="start">animals classified as standing.</text>
+  </g>
+</svg>
