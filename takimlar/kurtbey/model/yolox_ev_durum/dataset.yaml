@@ -1,0 +1,46 @@
+info:
+  description: KurtBey ev durum algilama - Gazebo simulasyon verisi
+categories:
+- id: 1
+  name: vana_acik
+  supercategory: ev
+- id: 2
+  name: vana_kapali
+  supercategory: ev
+- id: 3
+  name: isik_acik
+  supercategory: ev
+- id: 4
+  name: isik_kapali
+  supercategory: ev
+- id: 5
+  name: perde_acik
+  supercategory: ev
+- id: 6
+  name: perde_kapali
+  supercategory: ev
+color_map:
+- - 0
+  - 0
+  - 0
+- - 0
+  - 0
+  - 255
+- - 0
+  - 255
+  - 0
+- - 0
+  - 255
+  - 255
+- - 255
+  - 0
+  - 0
+- - 255
+  - 0
+  - 255
+- - 255
+  - 255
+  - 0
+- - 255
+  - 255
+  - 255

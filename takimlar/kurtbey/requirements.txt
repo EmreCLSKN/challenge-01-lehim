@@ -1,0 +1,3 @@
+# Ek Python paketleri, sürümleriyle (paket==sürüm). Referans ortamda hazır gelen paketleri yazmanıza gerek yoktur.
+# Jüri Heyeti projeyi kurarken bu dosyayı `pip install -r requirements.txt` ile kurar; komutu README'deki kurulum adımlarına da yazın.
+pillow==11.0.0

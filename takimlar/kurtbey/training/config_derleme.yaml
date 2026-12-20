@@ -1,0 +1,30 @@
+# T3 edgeai-tensorlab / edgeai-modelmaker yapilandirmasi
+# Calistirma (Ubuntu 22.04, venv etkin, edgeai-modelmaker klasorunden):
+#   TIDL_TOOLS_VERSION=11.0 ./run_modelmaker.sh AM67A <bu-dosyanin-yolu>
+common:
+    target_module: 'vision'
+    task_type: 'detection'
+    target_device: 'AM67A'
+    run_name: 'ev_durum/{model_name}'
+
+dataset:
+    enable: True
+    dataset_name: ev_durum
+    # images/ ve annotations/instances.json iceren klasor (training/yolo_to_coco.py ile uretilir)
+    input_data_path: '/root/t3/veri/ev_durum_coco'
+
+training:
+    enable: False   # egitim ayrica yapildi; yalnizca derleme
+    model_name: 'yolox_nano_lite'
+    training_epochs: 40
+    batch_size: 16
+    learning_rate: 0.002
+    num_gpus: 0
+
+compilation:
+    enable: True
+    tensor_bits: 8
+    runtime_options:
+        # Kartin C7x yazilimi (t3-edgeai-firmware 11.0.1) 11_00_00_00 surumunde; TIDL araclari 11_00_08_00.
+        # Bu secenek olmadan derlenen model kartta "TIDL_CMD_NODE_CREATE failed" hatasi verir.
+        'advanced_options:c7x_firmware_version': '11_00_00_00'
