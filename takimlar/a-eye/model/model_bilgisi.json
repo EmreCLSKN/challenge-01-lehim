@@ -1,0 +1,26 @@
+{
+ "onnx": "wasteye_seg.onnx",
+ "girdi": {
+  "ad": "girdi",
+  "genislik": 512,
+  "yukseklik": 288,
+  "renk": "RGB",
+  "aralik": "0-255",
+  "yerlesim": "NCHW",
+  "on_isleme": "degerlendirmede oran korunarak letterbox (114 gri dolgu); canli 16:9 kamerada dogrudan 512x288"
+ },
+ "cikti": {
+  "ad": "logit",
+  "boyut": [
+   1,
+   3,
+   72,
+   128
+  ]
+ },
+ "siniflar": [
+  "arka_plan",
+  "tepsi",
+  "yemek"
+ ]
+}

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wasteye · Yemekhane israf ölçümü</title>
+<style>
+:root{
+  --bg:#0f1214;--panel:#171b1e;--panel2:#1d2226;--line:#2a3035;--text:#e9ecee;--muted:#8d979e;
+  --accent:#f2a33a;--ok:#62c98a;--g1:#50c8ff;--g2:#78dc78;--g3:#ffaa5a;--g4:#e678e6;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:14px 24px;border-bottom:1px solid var(--line)}
+.logo{font-weight:700;font-size:20px;letter-spacing:.2px}
+.logo span{color:var(--accent)}
+.alt{color:var(--muted);font-size:13px}
+.pills{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.pill{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pill b{color:var(--text);font-weight:600}
+.pill.canli b{color:var(--ok)}
+main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:18px;padding:18px 24px}
+.kart{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.video{position:relative;overflow:hidden}
+.video img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#000}
+.rozet{position:absolute;top:12px;left:12px;padding:5px 11px;border-radius:999px;font-size:13px;font-weight:600;background:rgba(0,0,0,.55);backdrop-filter:blur(4px)}
+.rozet.var{color:var(--ok)} .rozet.yok{color:var(--muted)}
+.toplam{position:absolute;right:12px;bottom:12px;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);border-radius:12px;padding:10px 14px;text-align:right}
+.toplam .b{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.toplam .k{font-size:12px;color:var(--muted)}
+.gozler{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media (max-width:1300px){.gozler{grid-template-columns:1fr 1fr}}
+.goz{padding:14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}
+.goz .ust{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.nokta{width:10px;height:10px;border-radius:50%}
+.goz select{width:100%;margin:8px 0 2px;background:transparent;color:var(--text);border:0;border-bottom:1px dashed var(--line);font:600 15px system-ui;padding:2px 0;appearance:none;cursor:pointer}
+.goz select option{background:var(--panel2)}
+.yuzde{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:6px}
+.yuzde small{font-size:14px;color:var(--muted);font-weight:500;margin-left:4px}
+.bar{height:6px;border-radius:3px;background:#2b3237;margin:8px 0;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;transition:width .35s ease}
+.satir{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.satir b{color:var(--text);font-weight:600}
+.por{width:52px;background:transparent;border:0;border-bottom:1px dashed var(--line);color:var(--text);font:13px system-ui;text-align:right}
+aside{display:flex;flex-direction:column;gap:18px}
+h2{font-size:14px;margin:0 0 12px;color:var(--muted);font-weight:600;letter-spacing:.3px}
+.blok{padding:16px}
+.sayilar{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sayi{background:var(--panel2);border-radius:10px;padding:10px 12px}
+.sayi .b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.sayi .k{font-size:12px;color:var(--muted)}
+.liste{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.liste div{display:flex;justify-content:space-between;font-size:13px;font-variant-numeric:tabular-nums}
+.liste span{color:var(--muted)}
+.son{font-size:13px;color:var(--muted)}
+footer{padding:4px 24px 18px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+a{color:var(--accent)}
+.btn{background:var(--accent);color:#1a1205;border:0;border-radius:9px;padding:9px 14px;font:600 14px system-ui;cursor:pointer}
+.btn.ikincil{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div><div class="logo">Wast<span>eye</span></div><div class="alt">Yemekhane israf ölçümü · T3 Gemstone O1</div></div>
+  <div class="pills">
+    <div class="pill canli"><b id="fps">–</b> kare/sn</div>
+    <div class="pill">model <b id="ms">–</b> ms · C7x</div>
+    <div class="pill">internetsiz · kartta</div>
+  </div>
+</header>
+<main>
+  <section style="display:flex;flex-direction:column;gap:18px">
+    <div class="kart video">
+      <img src="/akis.mjpg" alt="Canlı kamera ve bölütleme">
+      <div id="rozet" class="rozet yok">Tepsi bekleniyor</div>
+      <div class="toplam"><div class="b" id="tco2">–</div><div class="k">bu tepsideki artığın CO₂e'si</div></div>
+    </div>
+    <div class="gozler" id="gozler"></div>
+  </section>
+  <aside>
+    <div class="kart blok">
+      <h2>BUGÜN</h2>
+      <div class="sayilar">
+        <div class="sayi"><div class="b" id="btepsi">0</div><div class="k">tepsi</div></div>
+        <div class="sayi"><div class="b" id="bkg">0</div><div class="k">kg artık</div></div>
+        <div class="sayi"><div class="b" id="bco2">0</div><div class="k">kg CO₂e</div></div>
+      </div>
+      <div class="liste" id="bliste"></div>
+    </div>
+    <div class="kart blok">
+      <h2>BOŞ ZEMİN</h2>
+      <div class="son" id="zeminyazi">Kameranın altını boşaltıp "Boş zemini tara"ya basın. Zeminden farklı olmayan yer (masa, gölge) tepsi sayılmaz.</div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn" id="zemintara">Boş zemini tara</button>
+        <button class="btn ikincil" id="zeminsil">Sıfırla</button>
+      </div>
+    </div>
+    <div class="kart blok">
+      <h2>BOŞ TEPSİ</h2>
+      <div class="son" id="bosyazi">Boş tepsiyi kameranın altına koyup "Boş tepsiyi tara"ya basın. Boş gözlerdeki iz ve lekeler ölçümden düşülür.</div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn" id="bostara">Boş tepsiyi tara</button>
+        <button class="btn ikincil" id="bossil">Sıfırla</button>
+      </div>
+    </div>
+    <div class="kart blok">
+      <h2>SON TEPSİ</h2>
+      <div class="son" id="son">Henüz kayıt yok. Tepsi kameranın altından çekilince kaydedilir.</div>
+    </div>
+    <div class="kart blok son">
+      Kalan oran, gözde görünen yemek alanının tam porsiyon alanına oranıdır. CO₂e katsayıları
+      Poore &amp; Nemecek (2018) verisinden tarif oranlarıyla hesaplanır. Fotoğraf saklanmaz;
+      tepsi başına yalnızca sayısal sonuç kaydedilir. <a href="/rapor.csv">Bugünün raporu (CSV)</a>
+    </div>
+  </aside>
+</main>
+<footer><span>Model kartın C7x hızlandırıcısında çalışır; internet bağlantısı gerekmez.</span><span id="saat"></span></footer>
+<script>
+const RENK=['var(--g1)','var(--g2)','var(--g3)','var(--g4)'];
+let menu=null, cizildi=false;
+const f1=x=>(+x).toLocaleString('tr-TR',{maximumFractionDigits:1});
+const gk=x=>x>=1000?f2(x/1000)+' kg':Math.round(x)+' g';
+const f2=x=>(+x).toLocaleString('tr-TR',{maximumFractionDigits:2});
+async function menuAl(){menu=await (await fetch('/menu')).json();ciz();}
+function ciz(){
+  const k=document.getElementById('gozler');k.innerHTML='';
+  Object.keys(menu.etiket).forEach((ad,i)=>{
+    const m=menu.menu[ad];
+    const sec=Object.keys(menu.yemekler).map(y=>`<option ${y===m.yemek?'selected':''}>${y}</option>`).join('');
+    k.insertAdjacentHTML('beforeend',`<div class="goz" id="g_${ad}">
+      <div class="ust"><span class="nokta" style="background:${RENK[i]}"></span>${i+1} · ${menu.etiket[ad]}</div>
+      <select data-ad="${ad}">${sec}</select>
+      <div class="yuzde"><span class="y">–</span><small>kaldı</small></div>
+      <div class="bar"><i style="width:0;background:${RENK[i]}"></i></div>
+      <div class="satir"><span>porsiyon <input class="por" data-ad="${ad}" value="${m.porsiyon_g}"> g</span><span><b class="gr">–</b> g</span></div>
+      <div class="satir"><span>artığın CO₂e'si</span><span><b class="co">–</b></span></div>
+      <div class="satir"><span class="kt">${menu.yemekler[m.yemek]} kg CO₂e/kg</span></div></div>`);
+  });
+  k.querySelectorAll('select,.por').forEach(e=>e.addEventListener('change',kaydet));
+  cizildi=true;
+}
+async function kaydet(e){
+  const ad=e.target.dataset.ad,g=document.getElementById('g_'+ad);
+  const v={yemek:g.querySelector('select').value,porsiyon_g:+g.querySelector('.por').value||200};
+  menu.menu[ad]=v;g.querySelector('.kt').textContent=menu.yemekler[v.yemek]+' kg CO₂e/kg';
+  await fetch('/menu',{method:'POST',body:JSON.stringify({[ad]:v})});
+}
+async function guncelle(){
+  try{
+    const d=await (await fetch('/durum')).json();
+    document.getElementById('fps').textContent=f1(d.fps);
+    document.getElementById('ms').textContent=f1(d.model_ms);
+    const r=document.getElementById('rozet');
+    r.textContent=d.tepsi_var?'Tepsi algılandı':'Tepsi bekleniyor';r.className='rozet '+(d.tepsi_var?'var':'yok');
+    let t=0;
+    if(cizildi)(d.gozler||[]).forEach(g=>{
+      const e=document.getElementById('g_'+g.ad);if(!e)return;
+      e.querySelector('.y').textContent='%'+Math.round(g.kalan_yuzde);
+      e.querySelector('.bar i').style.width=Math.min(100,g.kalan_yuzde)+'%';
+      e.querySelector('.gr').textContent=f1(g.gram);e.querySelector('.co').textContent=gk(g.co2e_g);t+=g.co2e_g;
+    });
+    if(!d.tepsi_var&&cizildi)document.querySelectorAll('.goz .y').forEach(e=>e.textContent='–');
+    document.getElementById('tco2').textContent=d.tepsi_var?gk(t):'–';
+    bosGoster(d.bos_tepsi);zeminGoster(d.bos_zemin);
+    const b=d.bugun;
+    document.getElementById('btepsi').textContent=b.tepsi;
+    document.getElementById('bkg').textContent=f2(b.kg);
+    document.getElementById('bco2').textContent=f2(b.co2e_kg);
+    document.getElementById('bliste').innerHTML=b.yemekler.slice(0,5).map(y=>
+      `<div><span>${y[0]}</span><b>${f2(y[1])} kg · ort. %${Math.round(y[2])}</b></div>`).join('');
+    if(d.son_tepsi){const s=d.son_tepsi;
+      document.getElementById('son').innerHTML=`<b style="color:var(--text)">${s.zaman}</b> · ${f1(s.gram)} g artık · ${gk(s.co2e_g)} CO₂e<div class="liste">`+
+      s.gozler.map(g=>`<div><span>${g.yemek}</span><b>%${Math.round(g.kalan_yuzde)} · ${f1(g.gram)} g</b></div>`).join('')+'</div>';}
+  }catch(e){}
+  document.getElementById('saat').textContent=new Date().toLocaleTimeString('tr-TR');
+}
+function bosGoster(b){
+  if(!b)return;
+  const e=document.getElementById('bosyazi'),t=b.taban||{};
+  document.getElementById('bostara').disabled=b.durum==='taraniyor';
+  let y=b.mesaj||(b.durum==='hazir'?'Boş tepsi kayıtlı':'Henüz boş tepsi taranmadı');
+  if(b.durum==='hazir'&&menu)y+=' · düşülen: '+Object.keys(t).map(k=>`${menu.etiket[k]} %${t[k]}`).join(', ');
+  e.textContent=y;
+}
+document.getElementById('bostara').onclick=async()=>bosGoster(await (await fetch('/bos-tepsi',{method:'POST'})).json());
+document.getElementById('bossil').onclick=async()=>bosGoster(await (await fetch('/bos-tepsi/sil',{method:'POST'})).json());
+function zeminGoster(z){
+  if(!z)return;
+  document.getElementById('zemintara').disabled=z.durum==='taraniyor';
+  document.getElementById('zeminyazi').textContent=z.mesaj||(z.durum==='hazir'?'Boş zemin kayıtlı':'Henüz boş zemin taranmadı');
+}
+document.getElementById('zemintara').onclick=async()=>zeminGoster(await (await fetch('/bos-zemin',{method:'POST'})).json());
+document.getElementById('zeminsil').onclick=async()=>zeminGoster(await (await fetch('/bos-zemin/sil',{method:'POST'})).json());
+menuAl();setInterval(guncelle,400);guncelle();
+</script>
+</body>
+</html>
