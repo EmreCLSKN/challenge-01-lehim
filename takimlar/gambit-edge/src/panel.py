@@ -239,13 +239,26 @@ def canli_jpg(genislik=1024) -> bytes:
     return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
 
 
-def duz_jpg() -> bytes:
+def duz_jpg(toplama_kipi: bool = False) -> bytes:
     with D.kilit:
         duz, tah, beklenen = D.duz, D.tahminler, D.beklenen
     if duz is None:
         duz = np.zeros((512, 512, 3), np.uint8)
     img = duz.copy()
-    if tah is not None:
+    if tah is not None and toplama_kipi:
+        n = img.shape[0]
+        k = tahta.KENAR * tahta.KARE_PX
+        kare = (n - 2 * k) / 8
+        try:
+            dd, tt = renk_deseni(tahta.fen_etiketleri(beklenen)), renk_deseni(tah)
+        except Exception:
+            dd = tt = []
+        for i in range(len(dd)):
+            if dd[i] != tt[i]:
+                r, c = divmod(i, 8)
+                x0, y0 = int(k + c * kare), int(k + r * kare)
+                cv2.rectangle(img, (x0 + 2, y0 + 2), (int(x0 + kare) - 2, int(y0 + kare) - 2), (0, 0, 255), 4)
+    elif tah is not None:
         n = img.shape[0]
         k = tahta.KENAR * tahta.KARE_PX
         kare = (n - 2 * k) / 8
@@ -338,7 +351,7 @@ button{background:#2f6fde;color:#fff;border:0;border-radius:6px;padding:8px 12px
 button.gri{background:#444}input{width:100%;padding:6px;background:#111;color:#eee;border:1px solid #444;border-radius:4px}
 .buyuk{font-size:28px;font-weight:600}.iyi{color:#5fd068}.kotu{color:#ff6b6b}small{color:#999}
 </style></head><body>
-<h1>gambit-edge · kamera ve model paneli</h1>
+<h1>gambit-edge · kamera ve model paneli <a href="/toplama" style="font-size:15px;color:#7fb0ff;margin-left:12px">→ Veri toplama sayfası</a></h1>
 <div class=satir>
  <div class=kutu><img id=canli src="/canli.jpg"><br>
   <small id=ipucu></small><br>
@@ -406,6 +419,64 @@ setInterval(()=>{const t=Date.now();document.getElementById('canli').src='/canli
  })},500);
 </script></body></html>"""
 
+TOPLAMA_SAYFA = """<!doctype html><html lang=tr><head><meta charset=utf-8><title>gambit-edge · veri toplama</title>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<style>
+body{background:#14161a;color:#e8e8e8;font-family:system-ui,sans-serif;margin:0;padding:16px;display:flex;gap:20px;
+ align-items:flex-start;flex-wrap:wrap}
+#duz{width:min(62vw,92vh);border-radius:8px}
+.yan{flex:1;min-width:300px;max-width:520px;display:flex;flex-direction:column;gap:14px}
+#adim{font-size:20px;color:#aaa}#cubuk{height:8px;background:#2a2d33;border-radius:4px;overflow:hidden}
+#dolu{height:100%;width:0;background:#2f6fde;transition:width .3s}
+#talimat{font-size:30px;line-height:1.35;font-weight:600}
+#durum{font-size:24px;padding:14px;border-radius:8px;background:#1e2127;text-align:center}
+.iyi{color:#5fd068}.kotu{color:#ff8a6b}.gri{color:#999}
+button{font-size:17px;background:#2f6fde;color:#fff;border:0;border-radius:8px;padding:12px 16px;cursor:pointer}
+button.ikincil{background:#3a3d44}.tuslar{display:flex;gap:8px;flex-wrap:wrap}
+#canli{width:100%;border-radius:6px;opacity:.85}small{color:#888}a{color:#7fb0ff}
+</style></head><body>
+<img id=duz src="/duz.jpg?mod=toplama">
+<div class=yan>
+ <div id=adim>Hazır</div>
+ <div id=cubuk><div id=dolu></div></div>
+ <div id=talimat>Başlangıç dizilişini kur, sonra Başlat'a bas.</div>
+ <div id=durum class=gri>–</div>
+ <div class=tuslar>
+  <button id=basla onclick="basla()">Başlat (30 adım)</button>
+  <button class=ikincil onclick="komut('/toplama/duraklat')">Duraklat / devam</button>
+  <button class=ikincil onclick="komut('/toplama/atla')">Elle çek</button>
+ </div>
+ <small id=mesaj></small>
+ <img id=canli src="/canli.jpg">
+ <small>Oklar: turuncu halkadaki taşı oktaki kareye koy. Kırmızı çerçeve: henüz hedefe uymayan kare.
+ <a href="/">Ana panel</a></small>
+</div>
+<script>
+function bip(){try{const c=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.frequency.value=880;
+ g.gain.value=0.2;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+0.15)}catch(e){}}
+function komut(u){fetch(u).then(r=>r.text()).then(t=>document.getElementById('mesaj').textContent=t)}
+function basla(){if(!confirm('Yeni toplama başlasın mı? (30 adım, başlangıç dizilişinden)'))return;bip();komut('/toplama/basla?n=30')}
+let sonKayit=null,say=0;
+setInterval(()=>{const z=Date.now();document.getElementById('duz').src='/duz.jpg?mod=toplama&'+z;
+ if(++say%4==0)document.getElementById('canli').src='/canli.jpg?genislik=480&'+z;
+ fetch('/bilgi').then(r=>r.json()).then(d=>{
+  const t=d.toplama,du=document.getElementById('durum');
+  document.getElementById('basla').style.display=(t&&t.aktif)?'none':'';
+  if(d.kamera_yasi>2){du.className='kotu';du.textContent='Kamera görüntüsü gelmiyor';return}
+  if(!t){du.className='gri';du.textContent='Toplama başlamadı';return}
+  document.getElementById('adim').textContent=t.aktif?('Adım '+(t.adim+1)+' / '+t.toplam+(t.duraklat?' · duraklatıldı':''))
+   :('Bitti: '+t.adim+' / '+t.toplam+' fotoğraf');
+  document.getElementById('dolu').style.width=(100*t.adim/t.toplam)+'%';
+  document.getElementById('talimat').textContent=t.talimat;
+  const fark=d.desen_farki||[];
+  if(!t.aktif){du.className='iyi';du.textContent='Toplama tamamlandı'}
+  else if(t.duraklat){du.className='gri';du.textContent='Duraklatıldı'}
+  else if(fark.length){du.className='kotu';du.textContent='Uymayan kareler: '+fark.join(', ')}
+  else{du.className='iyi';du.textContent='Uyuyor, elini çek… '+(t.kalan??'')+' sn'}
+  if(sonKayit!==null&&t.kayit_no!==sonKayit)bip();sonKayit=t.kayit_no;
+ })},500);
+</script></body></html>"""
+
 
 class Isleyici(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -422,9 +493,11 @@ class Isleyici(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         q = parse_qs(u.query)
         if u.path == "/canli.jpg":
-            return self.gonder(canli_jpg(), "image/jpeg")
+            return self.gonder(canli_jpg(int(q.get("genislik", ["1024"])[0])), "image/jpeg")
         if u.path == "/duz.jpg":
-            return self.gonder(duz_jpg(), "image/jpeg")
+            return self.gonder(duz_jpg(q.get("mod", [""])[0] == "toplama"), "image/jpeg")
+        if u.path == "/toplama":
+            return self.gonder(TOPLAMA_SAYFA.encode(), "text/html; charset=utf-8")
         if u.path == "/bilgi":
             return self.gonder(json.dumps(bilgi(), ensure_ascii=False).encode(), "application/json")
         if u.path == "/koseler":
