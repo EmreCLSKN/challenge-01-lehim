@@ -191,7 +191,7 @@ Bu yarışma için geliştirilmiştir. Geliştirme sırasında kart yazılımın
 
 ## Kullanılan Yapay Zekâ Araçları
 
-Kodlama, kernel ve sürücü sorunlarının ayıklanması, TIDL derleme sorunlarının teşhisi ve dokümantasyon yazımında yapay zekâ destekli kodlama araçlarından yararlanıldı.
+Kodlama, kernel ve sürücü sorunlarının ayıklanması, TIDL derleme sorunlarının teşhisi ve dokümantasyon yazımında Claude Code (Anthropic) kullanıldı.
 
 ## Takım ve Lisans
 
