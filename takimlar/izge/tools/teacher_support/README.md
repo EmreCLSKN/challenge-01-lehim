@@ -1,15 +1,15 @@
-# Bound teacher weights within camera and class groups
+# Kamera ve sınıf gruplarında öğretmen ağırlıklarını sınırlama
 
-Use weights(rows) with (camera group, training label, out-of-fold probability of that label) tuples. Fit the teacher without the target dependency group. The caller must verify fold isolation. The multiplier is one plus half the deviation from the cell mean.
+`weights(rows)` işlevine sırasıyla kamera grubu, eğitim etiketi ve o etiketin katlama dışı olasılığını içeren üçlüler verin. Bu olasılık hesaplanırken öğretmen modelin eğitiminde hedef örneğin bağımlılık grubu yer almamalıdır. İşlevi çağıran taraf veri katlarının birbirinden ayrıldığını doğrulamalıdır. Ağırlık çarpanı, örneğin olasılığı ile ilgili kamera ve etiket grubunun ortalaması arasındaki farkın yarısına bir eklenerek bulunur.
 
-MN3S-GW-E4-01 used 24 camera and label cells. Preserving total coefficient mass cannot guarantee equal gradient contributions. Hard but correct samples may lose influence. Teacher support is not a human reference.
+MN3S-GW-E4-01 deneyinde 24 kamera ve etiket grubu kullanıldı. Katsayıların toplamını korumak, grupların gradyana eşit katkıda bulunacağını garanti etmez. Zor ama doğru etiketlenmiş örneklerin etkisi azalabilir. Öğretmenin verdiği olasılık insan değerlendirmesinin yerini tutmaz.
 
-## Reproduce the method checks
+## Yöntemi doğrulama
 
-Run from the repository root with Python 3.10 or newer. Only the standard library is required. Tests use synthetic inputs. Historical measurements are provided separately from the test fixtures.
+Komutu deponun kök dizininde Python 3.10 veya daha yeni bir sürümle çalıştırın. Standart kütüphane yeterlidir. Testler sentetik girdiler kullanır. Yukarıdaki deney ölçümleri test girdilerinden ayrı kaydedilmiştir.
 
 ```sh
 python3 -B -m unittest discover -s takimlar/izge/tools/teacher_support -v
 ```
 
-MIT. No data or model files are included.
+Araç MIT lisanslıdır. Veri veya model dosyası içermez.

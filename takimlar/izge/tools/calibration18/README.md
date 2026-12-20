@@ -1,16 +1,16 @@
-# Barn-v1 blind calibration
+# Barn-v1 için kör kalibrasyon
 
-Keep unmatched and disputed boxes out of training. Retain both revisions. An omitted box must not become a background target.
+Eşleşmeyen veya üzerinde uzlaşılamayan kutuları eğitim dışında tutun. Her iki etiketleme sürümünü de saklayın. Atlanan bir kutuyu arka plan örneği olarak kullanmayın.
 
-| Calibration | Primary | Blind | Matched | All flags agree | Primary only | Blind only |
+| Kalibrasyon | İlk etiketleme | Kör etiketleme | Eşleşme | Tüm işaretler aynı | Yalnız ilk | Yalnız kör |
 |---|---:|---:|---:|---:|---:|---:|
 | 1 | 16 | 19 | 16 | 14 | 0 | 3 |
 | 2 | 8 | 11 | 8 | 7 | 0 | 3 |
 | 3 | 27 | 26 | 24 | 23 | 3 | 2 |
 | 4 | 12 | 14 | 11 | 11 | 1 | 3 |
 
-In the fourth check, all 11 matched pairs agreed on all three flags. One of the 12 primary boxes lacked a match at IoU 0.50, so the full-frame gate stayed closed. Excluding that box from training does not change the original denominator.
+Dördüncü kontrolde eşleşen 11 çiftin tamamında üç işaret de aynıydı. İlk etiketlemedeki 12 kutudan biri, kesişimin birleşime oranı (IoU) için belirlenen 0,50 eşiğinde eşleşmedi. Bu yüzden karenin tamamı eğitime alınmadı. O kutuyu eğitim dışında bırakmak, ilk hesabın paydasını değiştirmez.
 
-Across the four checks, 55 of 59 matched pairs agreed. The 4 primary-only and 11 blind-only boxes need separate review. Neither pass is human ground truth. Accuracy and recall were not measured. Calibration contributed zero production frames.
+Dört kontrolde eşleşen 59 çiftin 55’inde tüm işaretler aynıydı. Yalnız ilk etiketlemede bulunan 4 kutu ile yalnız kör etiketlemede bulunan 11 kutu ayrıca incelenmeli. İki etiketleme de insan tarafından doğrulanmış referans olarak kullanılamaz. Doğruluk ve duyarlılık ölçülmedi. Kalibrasyondan üretim kümesine hiçbir kare eklenmedi.
 
-Run `python3 takimlar/izge/tools/calibration18/verify.py` from the repository root. Rows store the check number, primary count, blind count, matched count, agreement count and production credit. Totals report matches, agreements, disagreements, primary-only and blind-only counts. The tests check arithmetic and duplicate IDs, without recomputing geometry.
+Deponun kök dizininde `python3 takimlar/izge/tools/calibration18/verify.py` komutunu çalıştırın. Satırlarda sırasıyla kontrol numarası, ilk ve kör etiketlemedeki kutu sayıları, eşleşme sayısı, tam uzlaşma sayısı ve üretim kümesine eklenen kare sayısı tutulur. Özet, toplam eşleşmeyi, uzlaşılan ve ayrışan çiftleri ve her iki etiketlemede yalnız o sürümde görülen kutuları sayar. Testler hesapları ve yinelenen kimlikleri denetler. Kutuların geometrik eşleşmesini yeniden hesaplamaz.

@@ -1,14 +1,20 @@
-# O1 CPU performance
+# O1 işlemcisinde uçtan uca performans
 
-G5 replay, 42 scheduled targets with 12 distinct inputs. Acquisition through event logic, including inference. Measurements are from the existing pipeline.
+<a id="o1-cpu-performance"></a>
 
-| Detector / decoder threads | P50 ms | P95 ms | P99 ms | FPS | Within 500 ms |
+G5 kaydını yeniden oynatırken 12 farklı girdiyle 42 işlem adımı planladık. Ölçüm, görüntünün alınmasından olay kararına kadar mevcut işlem hattının tamamını ve model çıkarımlarını kapsıyor.
+
+| İş parçacığı sayısı (dedektör / video çözücü) | P50 (ms) | P95 (ms) | P99 (ms) | Kare/sn (FPS) | 500 ms içinde tamamlanan |
 |---|---:|---:|---:|---:|---:|
 | 3 / 2 | 3601.29 | 3644.07 | 3858.37 | 0.277 | 0/42 |
 | 4 / 4 | 2821.02 | 2860.87 | 3230.85 | 0.352 | 0/42 |
 
-At 4 / 4, median YOLOX-S inference took 2398.12 ms out of 2516.10 ms across all three models. During a separate 900 s stream, 306 of 1,800 targets ran and 1,494 were skipped. The 2 Hz target remains unmet.
+**4 / 4 ayarında sürenin en büyük bölümünü YOLOX-S aldı.** Üç modelin toplam çıkarım süresinin ortancası 2516,10 ms, YOLOX-S çıkarımının ortancası 2398,12 ms idi. Ayrı bir 900 saniyelik akışta planlanan 1.800 adımdan 306’sı çalıştı, 1.494’ü atlandı. Bu deneyde 2 Hz hedefine ulaşılamadı.
 
-On a separate board, YOLOX-M INT8 assigned 340 nodes to one subgraph. IPC failed before inference. No measured TIDL speedup. Wave5 decode alone improved from 40 to 42 of 42 deadlines after warmup at an added startup cost of 435.66 ms.
+Başka bir kartta YOLOX-M INT8 modelinin 340 düğümü tek bir alt çizgeye atandı. Süreçler arası iletişim (IPC) çıkarımdan önce kesildiği için TIDL ile hız kazanımı ölçülemedi.
 
-![A0 CPU latency percentiles for G5 replay](cpu_latency.svg)
+Yalnızca Wave5 ile video çözme aşamasını ölçtüğümüzde ön ısıtma sayesinde zamanında tamamlanan adım sayısı 42 adımda 40’tan 42’ye çıktı. Ön ısıtma, başlangıç süresine 435,66 ms ekledi.
+
+![G5 kaydında A0 işlem hattının O1 işlemcisinde ölçülen gecikme yüzdelikleri](cpu_latency.svg)
+
+*Şekil, dedektöre üç ve video çözücüye iki iş parçacığı ayrıldığında uçtan uca gecikmenin nasıl dağıldığını gösteriyor. Bu ayarda ortanca gecikme bile deneyin süre hedefini aşıyor.*

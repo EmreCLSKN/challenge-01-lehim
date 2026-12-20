@@ -1,15 +1,15 @@
-# Report O1 latency alongside paired output agreement
+# O1 gecikmesi ve aynı örneklerde çıktı uyumu
 
-Use summarize(reference, candidate) with sample ID mappings. The reference stores output signatures. Each candidate value is (elapsed milliseconds, output signature). Use the same decoding, matching and timing boundaries for both arms. P95 uses linear interpolation.
+`summarize(reference, candidate)` işlevine örnek kimliklerini anahtar olarak kullanan iki sözlük verin. Referans sözlüğünde her kimliğin karşısında çıktı imzası bulunur. Aday sözlüğünde ise her değer, geçen süreyi milisaniye cinsinden ve ardından çıktı imzasını içerir. İki koşuda da aynı çözümleme ve eşleştirme yöntemlerini kullanın. Zaman ölçümünü aynı işlem adımlarında başlatıp bitirin. P95 doğrusal ara değerleme ile hesaplanır.
 
-O1-96 measured 42 paired G5 samples on O1-07 CPU. A0 and BLOK4 each met 500 ms on 0 samples. BLOK4 matched 42 outputs. Center-only M0 met the deadline on 41 samples but matched only 18 outputs. Total boxes fell from 62 to 36. The short run provides no independent accuracy or DSP evidence. Keep A0 as the reference.
+O1-96 deneyinde O1-07 kartının işlemcisinde G5 kümesinden 42 örnek eşleştirildi. A0 ve BLOK4 için 500 ms içinde tamamlanan örnek sayısı ayrı ayrı 0 oldu. BLOK4 çıktılarının 42’si referansla eşleşti. Yalnız merkeze bakan M0, süre hedefini 41 örnekte karşıladı ancak yalnızca 18 çıktıda referansla eşleşti. Toplam kutu sayısı 62’den 36’ya düştü. Bu kısa deney bağımsız doğruluk ölçümü veya DSP üzerinde çalışma kanıtı sağlamıyor. A0 referans olarak korunmalı.
 
-## Reproduce the method checks
+## Yöntemi doğrulama
 
-Run from the repository root with Python 3.10 or newer. Only the standard library is required. Tests use synthetic inputs. Historical measurements are provided separately from the test fixtures.
+Komutu deponun kök dizininde Python 3.10 veya daha yeni bir sürümle çalıştırın. Standart kütüphane yeterlidir. Testler sentetik girdiler kullanır. Yukarıdaki deney ölçümleri test girdilerinden ayrı kaydedilmiştir.
 
 ```sh
 python3 -B -m unittest discover -s takimlar/izge/tools/edge_budget -v
 ```
 
-MIT. No data or model files are included.
+Araç MIT lisanslıdır. Veri veya model dosyası içermez.

@@ -1,15 +1,15 @@
-# Guard experimental motion history against gaps and overlaps
+# Çağrı kesintileri ve örtüşmeler hareket geçmişini nasıl etkiler?
 
-Use spans(rows) on one session and one ROI. Supply (call sequence, timestamp in milliseconds, number of boxes covering the center) in arrival order. A missing call, clock rollback or ambiguous occupancy breaks the history. Start a new invocation on reconnect. This offline diagnostic cannot detect a silent identity swap.
+`spans(rows)` işlevini her oturum ve ilgi bölgesi (ROI) için ayrı çağırın. Satırları geliş sırasıyla verin. Her satırda sırasıyla çağrı numarası, milisaniye cinsinden zaman damgası ve bölgenin merkezini kaplayan kutu sayısı bulunur. Bir çağrı eksikse, saat geriye giderse veya merkezin hangi hayvana ait olduğu belirsizleşirse hareket geçmişi kesilir. Bağlantı yeniden kurulduğunda işlevi baştan çağırın. Bu çevrimdışı kontrol, görünür bir kesinti olmadan iki hayvanın kimliğinin yer değiştirdiğini saptayamaz.
 
-DEMO-CUESEQ-18 reduced a misleading 1.2 second span to two 0.3 second spans after a missing call. In DEMO-CUESWAP-18, resetting on visible overlap reduced mixed calls from six to zero but all six persisted when the second detection was missing. These are synthetic checks. Do not infer animal distress or trigger an alert from duration alone.
+DEMO-CUESEQ-18 deneyinde atlanan bir çağrı yüzünden 1,2 saniye gibi görünen hareket, kontrol sonrasında 0,3 saniyelik iki ayrı parçaya ayrıldı. DEMO-CUESWAP-18 deneyinde görünür örtüşme anında geçmişi sıfırlamak, iki kimliği birbirine karıştıran çağrı sayısını altıdan sıfıra indirdi. İkinci hayvan algılanmadığında aynı altı çağrıda karışıklık sürdü. Bu kontroller sentetik girdilerle yapıldı. Yalnızca süreye bakarak hayvanın sıkıntı yaşadığı sonucuna varmayın veya alarm üretmeyin.
 
-## Reproduce the method checks
+## Yöntemi doğrulama
 
-Run from the repository root with Python 3.10 or newer. Only the standard library is required. Tests use synthetic inputs. Historical measurements are provided separately from the test fixtures.
+Komutu deponun kök dizininde Python 3.10 veya daha yeni bir sürümle çalıştırın. Standart kütüphane yeterlidir. Testler sentetik girdiler kullanır. Yukarıdaki deney ölçümleri test girdilerinden ayrı kaydedilmiştir.
 
 ```sh
 python3 -B -m unittest discover -s takimlar/izge/tools/cue_continuity -v
 ```
 
-MIT. No data or model files are included.
+Araç MIT lisanslıdır. Veri veya model dosyası içermez.

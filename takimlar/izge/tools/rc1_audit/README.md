@@ -1,12 +1,12 @@
-# RC1 evidence audit
+# RC1 deney kayıtlarını doğrulama
 
-**Keep D3 for recorded playback.** On a partial teacher reference, WS10 recovered four more small boxes than WS9 at a shared precision proxy floor, but lost 89 matches overall and 11 lying matches. Neither result establishes field accuracy. This tool checks those trade-offs without changing the detector, tracker, mask policy or official scoring entry point.
+**Kayıtlı görüntüleri oynatırken D3 kullanılsın.** Öğretmen modelin kısmi referansında iki dedektöre aynı asgari kesinlik koşulu uygulandı. Bu karşılaştırmada WS10, WS9’a göre dört küçük kutu daha buldu. Toplam eşleşme sayısı ise 89, yatan hayvanlardaki eşleşme sayısı 11 azaldı. Bu iki sonuç saha doğruluğunu belirlemeye yetmez. Araç, dedektörü, takip kodunu, maske seçimini veya resmî puanlama girişini değiştirmeden bu farkları denetler.
 
-The [20 December snapshot](evidence.json) contains aggregate counts, model shapes and measurement summaries. The [auditor](audit.py) recomputes derived ratios and validates the accounting. It does not need model files, annotated boxes, images, raw logs, network access or a board.
+[20 Aralık kayıt özeti](evidence.json) toplu sayımları, model boyutlarını ve ölçüm özetlerini içerir. [Denetleyici](audit.py) bu sayımlardan türetilen oranları yeniden hesaplar ve toplamların tutarlılığını kontrol eder. Model dosyası, etiketli kutu, görüntü, ham günlük, ağ bağlantısı veya kart gerektirmez.
 
-## Reproduce from the repository root
+## Depo kökünden doğrulama
 
-Use Python 3.10 or later. All dependencies are in the standard library. The figure command expects a new output directory and refuses to overwrite an existing one.
+Python 3.10 veya daha yeni bir sürüm kullanın. Standart kütüphane yeterlidir. Görselleri üreten komut yeni bir çıktı dizini oluşturur. Aynı adlı dizin zaten varsa üzerine yazmadan durur.
 
 ```sh
 python3 -B takimlar/izge/tools/rc1_audit/test_audit.py
@@ -15,58 +15,58 @@ python3 -B takimlar/izge/tools/rc1_audit/audit.py --json
 python3 -B takimlar/izge/tools/rc1_audit/audit.py --figures rc1-figures
 ```
 
-[Five Turkish figures](figures.py) reproduce the architecture, board timings, detector comparison, training history and mask scheduling plot. The audit reports stored quantiles and AP. Recalculating them from individual outputs requires the original local records.
+[Beş Türkçe görseli üreten kod](figures.py) mimariyi, kart sürelerini, dedektör karşılaştırmasını, eğitim geçmişini ve maskelerin zamanlamasını gösterir. Denetim, kayıtlardaki yüzdelik değerleri ve ortalama kesinliği (AP) raporlar. Bunları tekil model çıktılarından yeniden hesaplamak için özgün yerel kayıtlar gerekir.
 
-## Which measurements belong together?
+## Hangi ölçümler birlikte yorumlanabilir?
 
-| Input and protocol | Question | Result |
+| Girdi ve yöntem | Soru | Sonuç |
 |---|---|---|
-| 76 recorded frames across seven clips, same order in each CPU run | How long did the two full pipelines take? | P95 was 597.632 ms for D3 and 963.362 ms for WS5. |
-| 482 validation frames with 2,685 partial teacher boxes | How often did the detector recover a reference? | At the common floor, WS9 recovered 2,177 and WS10 recovered 2,088. |
-| Stored mask candidates for the same 76 input positions, fixed tracks | What changes when six region slots are redistributed? | The 4+2 split preserved every eligible two-second window in both replays. |
-| 67 frames in the local playback subset | Does every observed track have a contour after filling the cache? | 981/981 D3 and 652/652 WS5 observations, with 287 extra local computations. |
+| 76 kayıtlı kare, yedi klip, her CPU koşusunda aynı sıra | İki sistemin tüm işlem adımları ne kadar sürdü? | P95, D3 için 597,632 ms ve WS5 için 963,362 ms oldu. |
+| 482 doğrulama karesi ve öğretmen modelin kısmi referansındaki 2.685 kutu | Dedektör kaç referans kutusunu buldu? | Ortak alt sınırda WS9 için 2.177, WS10 için 2.088 eşleşme elde edildi. |
+| Aynı 76 giriş konumundaki kayıtlı maske adayları, sabit izler | Altı bölgeye ayrılan işlem hakkı yeniden dağıtıldığında ne değişti? | 4+2 dağılımı, iki oynatmada da koşulları sağlayan iki saniyelik pencerelerin tümünü korudu. |
+| 67 kare (yerel oynatma alt kümesi) | Önbellek tamamlandığında gözlenen her izin dış sınırı var mı? | Yerelde 287 ek hesaplama yapıldı. D3 için 981/981, WS5 için 652/652 gözlemde dış sınır elde edildi. |
 
-A track can contribute many observations. A missed animal may never produce a track. Full contour coverage cannot measure detection recall, identity accuracy or boundary IoU. No full-coverage board time was measured.
+Tek iz birçok gözleme katkı verebilir. Kaçırılan bir hayvanın ise hiç izi oluşmayabilir. Tüm gözlemlere dış sınır çizilmesi tespit duyarlılığını, kimlik doğruluğunu veya sınırların IoU değerini ölçmez. Tüm gözlemleri kapsayan bu işlem için kart üzerinde süre ölçülmedi.
 
-## Board timing
+## Kartta işlem süreleri
 
-D3 used E22 at 0.30. The comparison used the WS5 detector at 0.25. Both ran ONNX Runtime on the O1 CPU with four detector threads. Each frame includes PNG reading and verification, detection, tracking, C5W posture and up to six SEG18 masks. Each track was scored for posture at that step. The interval excludes session startup, transport and display. Do not pool this sample with older runs that cached posture or skipped frames.
+D3, E22 dedektörünü 0,30 eşiğinde kullandı. Karşılaştırmada WS5 dedektörü 0,25 eşiğinde çalıştı. İki koşuda da ONNX Runtime, O1 işlemcisinde dedektör için dört iş parçacığı kullandı. Kare süresine PNG okuma ve doğrulama, tespit, takip, C5W ile duruş sınıflandırması ve en fazla altı SEG18 maskesinin üretimi dahildir. Her izin duruşu o adımda yeniden puanlandı. Oturum açılışı, veri aktarımı ve gösterim bu sürenin dışında tutuldu. Bu ölçümleri, duruşu önbelleğe alan veya kare atlayan eski koşularla birleştirmeyin.
 
-| Observed quantity | D3 | WS5 |
+| Ölçüm | D3 | WS5 |
 |---|---:|---:|
-| Total P50 / P95 / maximum, ms | 541.003 / 597.632 / 609.716 | 923.379 / 963.362 / 983.006 |
-| Frames over 500 / 1,000 ms | 62 / 0 | 76 / 0 |
-| Detector P95, ms | 118.340 | 590.546 |
-| Posture P95, ms | 305.305 | 209.723 |
-| Confirmed track observations | 1,111 | 750 |
-| Posture unknown below 0.85 | 488 | 366 |
-| Mask calls / accepted contours | 414 / 414 | 414 / 414 |
-| Peak worker RSS, MiB | 84.94 | 140.28 |
+| Toplam P50 / P95 / en yüksek süre, ms | 541,003 / 597,632 / 609,716 | 923,379 / 963,362 / 983,006 |
+| İşlem süresi 500 / 1.000 ms’yi aşan kare sayısı | 62 / 0 | 76 / 0 |
+| Dedektör P95, ms | 118,340 | 590,546 |
+| Duruş P95, ms | 305,305 | 209,723 |
+| Doğrulanmış izlere ait gözlemler | 1.111 | 750 |
+| Güven puanı 0,85’in altında kaldığı için duruşu bilinmeyenler | 488 | 366 |
+| Maske çağrısı / kabul edilen dış sınır | 414 / 414 | 414 / 414 |
+| Çalışan sürecin en yüksek fiziksel bellek kullanımı (RSS), MiB | 84,94 | 140,28 |
 
-The first frame after each reset had no eligible track. The other 69 frames each used all six slots. Per-stage percentiles cannot be added. Total P95 was interpolated at zero-based rank `0.95 × (76 − 1)` in sorted per-frame totals. These are two individual runs on recorded input. The 500 and 1,000 ms marks are reference periods, not pass criteria or evidence of sustained camera operation.
+Her sıfırlamadan sonraki ilk karede işleme uygun iz yoktu. Kalan 69 karenin her birinde altı hakkın tamamı kullanıldı. Aşama yüzdelikleri toplanamaz. Toplam P95 için karelerin toplam süreleri sıralandı. Sıra numarası sıfırdan başlatılarak `0.95 × (76 − 1)` konumunda ara değerleme yapıldı. Sonuçlar kayıtlı girdiyle yapılan iki ayrı koşuya aittir. 500 ve 1.000 ms karşılaştırma için kullanılan dönemlerdir. Başarı koşulu sayılmazlar ve kameranın kesintisiz çalıştığını göstermezler.
 
-## Validation and failure attribution
+## Doğrulama ve hataların nedenleri
 
-S1 fold 2 uses score-ordered one-to-one matching at IoU ≥ 0.50. Unmatched predictions overlapping an ignore region by IoU > 0.30 are excluded. Other unmatched predictions are unjudged. Define `proxy = matched / (matched + unjudged)`. This conservative proxy treats every unjudged prediction as a cost. The reference is incomplete and may itself be wrong.
+S1’in 2. katında tahminler puana göre sıralanır ve IoU ≥ 0,50 koşuluyla bire bir eşleştirilir. Eşleşmeyen bir tahmin, değerlendirme dışı bir bölgeyle IoU > 0,30 düzeyinde örtüşüyorsa çıkarılır. Geriye kalan eşleşmemiş tahminler karara bağlanmamış sayılır. Kesinlik için kullanılan yaklaşık ölçüt `proxy = matched / (matched + unjudged)` biçiminde hesaplanır. Burada `matched` eşleşen, `unjudged` ise karara bağlanmamış tahminlerin sayısıdır. Bu temkinli hesap her kararsız tahmini maliyet olarak sayar. Referans eksiktir ve hata da içerebilir.
 
-The fixed 0.25 comparison differs from the common-floor sweep. The latter chooses the most matches with `3644 × matched ≥ 2024 × (matched + unjudged)`, grouping equal scores. Selection and reporting use the same fold. These operating points are diagnostic, with no independent generalization claim.
+Sabit 0,25 eşiğindeki karşılaştırma ile ortak alt sınır taraması ayrı sonuçlar verir. Taramada eşit puanlar birlikte işlenir. `3644 × matched ≥ 2024 × (matched + unjudged)` koşulunu sağlayan en fazla eşleşme seçilir. Seçim ve raporlama aynı veri katında yapıldığı için bu noktalar hata incelemesinde kullanılır. Bağımsız bir kümedeki başarıyı göstermezler.
 
-| Model | Matches at 0.25 | Floor threshold | Matches at floor | Small / 135 | Lying / 346 | AP50 |
+| Model | 0,25’te eşleşme | Ortak alt sınırda seçilen eşik | Bu eşikte eşleşme | Küçük / 135 | Yatan / 346 | AP50 |
 |---|---:|---:|---:|---:|---:|---:|
-| WS5 | 2,024 | 0.249963 | 2,025 | 19 | 251 | 0.62837 |
-| WS7 | 2,176 | 0.327787 | 1,994 | 28 | 249 | 0.61531 |
-| WS8 | 1,887 | 0.167282 | 2,112 | 42 | 263 | 0.63105 |
-| WS9 | 1,904 | 0.147183 | 2,177 | 45 | 253 | 0.65980 |
-| WS10 | 1,844 | 0.167120 | 2,088 | 49 | 242 | 0.63917 |
+| WS5 | 2.024 | 0,249963 | 2.025 | 19 | 251 | 0,62837 |
+| WS7 | 2.176 | 0,327787 | 1.994 | 28 | 249 | 0,61531 |
+| WS8 | 1.887 | 0,167282 | 2.112 | 42 | 263 | 0,63105 |
+| WS9 | 1.904 | 0,147183 | 2.177 | 45 | 253 | 0,65980 |
+| WS10 | 1.844 | 0,167120 | 2.088 | 49 | 242 | 0,63917 |
 
-Small boxes occupy less than 1% of the image. Small and lying subsets can overlap. In WS10 at 0.25, the 135 small boxes split into 35 matches, 97 low scores, two localization failures and one assignment conflict. This attribution was unavailable for E22. A missing measurement stays null.
+Görüntünün %1’inden azını kaplayan kutular küçük sayılır. Küçük kutular ile yatan hayvanlara ait kutular kesişebilir. WS10, 0,25 eşiğinde 135 küçük kutunun 35’ini eşleştirdi. Kalanlarda 97 düşük puan, iki konum hatası ve bir atama çakışması görüldü. E22 için bu neden ayrımı yoktu. Ölçülmemiş alanlar `null` olarak bırakılır.
 
-The detector plot uses 41 sampled pairs of reference recall and precision proxy per displayed curve. Its squares come from the full sweep. Do not recompute AP from the sampled points. The training table stores epoch, training box loss, validation box loss and trainer mAP50 for the first ten archived epochs. The trainer score and the independent reference evaluation have different protocols.
+Dedektör grafiğindeki her eğri, referansa göre duyarlılık ile yaklaşık kesinliğin birlikte örneklendiği 41 noktadan oluşur. Kare işaretler tam taramadan gelir. Örneklenmiş noktalardan AP’yi yeniden hesaplamayın. Eğitim tablosunda arşivlenen ilk on dönemin her biri için dönem numarası, eğitim ve doğrulama kutu kayıpları ile eğitim yazılımının mAP50 değeri tutulur. Eğitim yazılımı ve bağımsız referans değerlendirmesi farklı ölçüm yöntemleri kullanır.
 
-## Selection and coverage
+## Maske seçimi ve kapsama
 
-A quota `4+2` means up to four slots prioritizing continuity, then the remaining slots by overlap. The high-overlap counter uses intersection divided by the smaller box area ≥ 0.40. An eligible observation has confidence ≥ 0.40 and overlap below that cutoff. A link also requires uninterrupted timing, the same track, IoU ≥ 0.30 and a margin ≥ 0.10 over the strongest alternative. A full window has five accepted observations separated by four 0.5 s steps. Adjacent windows may share observations.
+`4+2` dağılımında önce süreklilik için en çok dört hak ayrılır. Kalan haklar örtüşmeye göre dağıtılır. Kesişim alanının küçük kutunun alanına oranı ≥ 0,40 ise örtüşme yüksek sayılır. Bir gözlemin uygun sayılması için güven puanı ≥ 0,40 olmalı ve örtüşme bu sınırın altında kalmalıdır. İki gözlemi bağlamak için zaman akışı kesintisiz olmalı, iz kimliği aynı kalmalı, IoU ≥ 0,30 olmalı ve en güçlü alternatifle fark ≥ 0,10 olmalıdır. Tam bir pencere, aralarında 0,5 saniyelik dört adım bulunan beş kabul edilmiş gözlem içerir. Komşu pencereler aynı gözlemleri paylaşabilir.
 
-Under 6+0, D3 retained 72/72 eligible adjacent pairs and WS5 retained 138/139. Under 4+2 those counts fell to 71 and 134, while all 18 and 65 eligible windows remained full. The overlap-only 0+6 policy had zero full eligible windows. This result depends on the quality filter. It does not establish that masks in crowded regions failed.
+6+0 dağılımında D3 uygun ardışık çiftlerin 72/72’sini, WS5 ise 138/139’unu korudu. 4+2 dağılımında bu sayılar sırasıyla 71 ve 134’e düştü. Buna rağmen D3’teki 18 ve WS5’teki 65 uygun pencerenin tamamı eksiksiz kaldı. Yalnız örtüşmeye öncelik veren 0+6 dağılımında koşulları eksiksiz karşılayan pencere kalmadı. Sonuç seçilen kalite süzgecine bağlıdır. Kalabalık bölgelerde maskelerin başarısız olduğunu göstermez.
 
-The tool compares the recorded alternatives and does not apply them. The local all-track view fills previously missing cache entries on the Mac. It is not a measurement of an all-track pipeline on O1. A separate held-out comparison with human-reviewed misses, identities and contours is needed before advancing a model.
+Araç kayıtlı seçenekleri karşılaştırır ve çalışan sistemin ayarlarını değiştirmez. Tüm izleri gösteren yerel görünüm, eksik önbellek kayıtlarını Mac üzerinde tamamlar. Tüm izlerin O1 üzerinde işlendiği bir koşunun süresi bu yolla ölçülemez. Bir modeli sonraki aşamaya geçirmeden önce ayrı tutulan bir kümede kaçırılan hayvanların, kimliklerin ve dış sınırların insanlarca incelendiği bir karşılaştırma gerekir.

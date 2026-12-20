@@ -1,30 +1,38 @@
-# Fusion4 LR48 training duration
+# Fusion4 LR48 için eğitim süresi
 
-**Use 48 epochs for the next training comparison.** The longer schedule gained 326 matches, including ten more small matches in aggregate. The secondary goal of reducing unmatched predictions remains open.
+<a id="fusion4-lr48-training-duration"></a>
 
-## Controlled change
+**Bir sonraki eğitim karşılaştırmasında 48 dönem kullanacağız.** Daha uzun eğitimle eşleşme sayısı toplamda 326 arttı. Küçük kutularda net kazanım on eşleşmeydi. Eşleşmeyen tahminleri azaltma hedefi açık kaldı.
 
-LR48 refers to the inherited feature layers' initial learning rate of 0.00048. Both runs started from the same Merkez512 checkpoint. We extended the training duration and cosine learning rate horizon together from 32 to 48 epochs. The final checkpoint was chosen in advance. Both runs kept seed 1813, batch size 16, the 0.0018 prediction head rate, augmentation, loss and model architecture fixed.
+<a id="controlled-change"></a>
 
-We used the same 939 training frames with 5,198 automatic references. Of these, 189 cover less than 1% of a frame. Predictions at score 0.35 or higher match an unused reference greedily at IoU ≥ 0.50. Remaining predictions overlapping an uncertain region at IoU ≥ 0.50 are excluded. The precision denominator includes matches and unmatched predictions. Recall uses the corresponding reference count.
+## Hangi ayarları değiştirdik?
 
-## Results
+LR48 adı, önceki modelden devralınan özellik katmanlarının 0,00048 olan başlangıç öğrenme oranını ifade eder. İki eğitimi de aynı Merkez512 kaydından başlattık. Eğitim süresini ve öğrenme oranının kosinüs eğrisini izlediği süreyi birlikte 32 dönemden 48 döneme çıkardık. Her iki eğitimde son dönem kaydını kullanacağımızı baştan belirledik. Rastgelelik tohumunu 1813, yığın boyutunu 16, tahmin başlığının öğrenme oranını 0,0018 olarak sabitledik. Veri artırma, kayıp fonksiyonu ve model mimarisi aynı kaldı.
 
-| Epochs | Matches | Unmatched | Excluded | Precision | Recall | Small matches | Small recall |
+Her iki eğitimde de 939 kare ve otomatik üretilmiş 5.198 referans kutu kullandık. Kutuların 189’u kare alanının %1’inden azını kaplıyordu. Skoru en az 0,35 olan tahminleri sırayla ele aldık. Her tahmini daha önce kullanılmamış bir referansla IoU ≥ 0,50 koşulunda eşleştirdik. Kalan tahminlerden belirsiz bölgelerle IoU ≥ 0,50 düzeyinde örtüşenleri dışarıda bıraktık. Kesinliği hesaplarken eşleşme sayısını eşleşen ve eşleşmeyen tahminlerin toplamına, duyarlılığı hesaplarken de ilgili referans sayısına böldük.
+
+<a id="results"></a>
+
+## Sonuçlar
+
+| Dönem | Eşleşen | Eşleşmeyen | Dışarıda bırakılan | Kesinlik | Duyarlılık | Küçük kutu eşleşmeleri | Küçük kutularda duyarlılık |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 32 | 3,025 | 1,624 | 1,755 | 65.07% | 58.20% | 113 | 59.79% |
 | 48 | 3,351 | 1,745 | 1,979 | 65.76% | 64.47% | 123 | 65.08% |
 
-The 48-epoch run exceeded 3,025 / 4,649 precision and retained at least 3,025 overall and 113 small matches. Of the references matched by the 32-epoch run, 2,881 remained matched and 144 were lost. The longer run gained 470 new matches. Among the small references it kept 104, lost nine and gained 19.
+48 dönemlik eğitimde kesinlik 3.025 / 4.649 eşiğini aştı. Toplamda en az 3.025, küçük kutularda en az 113 eşleşme koşulu da sağlandı. 32 dönemlik eğitimde eşleşen referansların 2.881’i yeniden eşleşti, 144’ü kaybedildi. Daha uzun eğitim 470 yeni eşleşme getirdi. Küçük kutularda 104 eşleşme korundu, dokuzu kaybedildi ve 19 yeni eşleşme sağlandı.
 
-All ten training camera groups gained matches. Precision rose in seven and fell in three. Seven groups had small references. Small recall rose in four, fell in one and tied in two. When the initial feature learning rate rose from 0.00012 (E32) to 0.00048 (LR48), four groups had lost precision. Two of those four improved with longer training, and one reached or exceeded its E32 precision.
+Eğitimdeki on kamera grubunun tümünde eşleşme sayısı arttı. Kesinlik yedi grupta yükseldi, üçünde düştü. Küçük kutu bulunan yedi grubun dördünde bu kutulara ilişkin duyarlılık arttı, birinde düştü ve ikisinde değişmedi. Özellik katmanlarının başlangıç öğrenme oranını 0,00012’den (E32) 0,00048’e (LR48) yükselttiğimiz önceki deneyde dört grubun kesinliği düşmüştü. Daha uzun eğitimle bu dört grubun ikisinde kesinlik yükseldi. Bir grup E32 düzeyine ulaştı veya bu düzeyi aştı.
 
-Unmatched predictions increased by 121. Predictions with best reference IoU below 0.25 increased by 125. Those from 0.25 up to but excluding 0.50 increased by seven. Duplicates overlapping an already assigned reference at 0.50 or higher decreased by 11.
+Eşleşmeyen tahminlerin sayısı 121 arttı. Herhangi bir referansla en yüksek IoU değeri 0,25’in altında kalan tahminler 125 arttı. En yüksek IoU değeri 0,25 ve üzerinde, 0,50’nin altında kalan tahminlerin sayısı yedi arttı. Önceden eşleşmiş bir kutuyla en az 0,50 düzeyinde örtüşen yinelenen tahminler 11 azaldı.
 
-## Limits and next test
+<a id="limits-and-next-test"></a>
 
-These results describe one seed and agreement with automatic training labels. Repeated views, incomplete labels and overfitting limit interpretation. An unmatched prediction cannot establish a false alarm. No independent accuracy, emergency detection or O1 performance claim follows from this comparison.
+## Sınırlar ve sonraki deney
 
-Repeat the paired schedules with a second seed. Investigate low-overlap predictions and check the camera groups that still trail their earlier precision. Independent accuracy tests and an integrated O1 benchmark remain prerequisites for deployment.
+Bu karşılaştırma, tek bir rastgelelik tohumuyla otomatik eğitim etiketlerine uyumu ölçüyor. Aynı sahnelerin tekrarı, eksik etiketler ve aşırı öğrenme sonuçların yorumunu sınırlıyor. Eşleşmeyen bir tahmin tek başına yanlış alarm kanıtı sayılmaz. Bu deney bağımsız doğruluğu, acil durum tespit başarısını veya O1 performansını ölçmüyor.
 
-Run `python3 -B takimlar/izge/docs/fusion4-duration/verify.py` to reproduce the table and selection decision from the [aggregate evidence](fusion4-duration/evidence.json). Camera directions and paired matches are recorded aggregates. Global totals alone cannot reproduce them.
+İki eğitim süresini ikinci bir rastgelelik tohumuyla yeniden karşılaştıracağız. Düşük örtüşmeli tahminleri ve kesinliği hâlâ önceki düzeyin altında kalan kamera gruplarını inceleyeceğiz. Sahada kullanımdan önce bağımsız doğruluk testleri ve O1 üzerinde uçtan uca hız ölçümü gerekiyor.
+
+Tabloyu ve seçim kararını [toplu deney kayıtlarından](fusion4-duration/evidence.json) yeniden üretmek için depo kökünde `python3 -B takimlar/izge/docs/fusion4-duration/verify.py` komutunu çalıştırın. Kamera gruplarındaki değişim yönleri ve aynı referans üzerinden karşılaştırılan eşleşmeler ayrı ayrı kaydedildi. Bunlar yalnızca genel toplamlardan hesaplanamaz.
