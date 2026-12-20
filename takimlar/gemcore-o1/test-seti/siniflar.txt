@@ -1,0 +1,7 @@
+arka_plan
+yol
+duz_cizgi
+kesikli_cizgi
+yaya_gecidi
+hemzemin_gecit
+tumsek

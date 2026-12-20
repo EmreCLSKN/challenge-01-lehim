@@ -1,0 +1,291 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Şerit Sürüş</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--siyah:#000;--panel:#161616;--cizgi:#2a2a2a;--beyaz:#fff;--gri:#8c8c8c;--tur:#ff7a1a;--kirmizi:#ff3b30;
+ --dar:"Barlow Condensed","Arial Narrow",sans-serif;--govde:"Barlow",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--siyah);color:var(--beyaz);font:15px/1.45 var(--govde)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--tur);outline-offset:2px}
+.ust{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--cizgi)}
+.ust h1{font:700 22px/1 var(--dar);margin:0;letter-spacing:.01em}
+#mod{font:700 30px/1 var(--dar);padding:6px 16px 4px;border-radius:999px;border:2px solid currentColor;min-width:132px;text-align:center}
+#mod.DUR{color:var(--kirmizi)}#mod.ELLE{color:var(--beyaz)}#mod.OTONOM{color:var(--siyah);background:var(--tur);border-color:var(--tur)}
+.sec{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.sec button{background:var(--panel);border:1px solid var(--cizgi);border-radius:8px;padding:6px 12px;text-align:left;line-height:1.1}
+.sec button small{display:block;color:var(--gri);font-size:12px}
+.sec button b{font:600 18px var(--dar)}
+.sec button:hover{border-color:var(--tur)}
+#fpsk{color:var(--gri);font-size:14px;white-space:nowrap}
+#sayk{color:var(--gri);font-size:14px;white-space:nowrap;display:flex;align-items:center;gap:6px}
+#sayac{display:inline-block;min-width:78px;text-align:right;font:700 30px/1 var(--dar);color:var(--beyaz);font-variant-numeric:tabular-nums}
+#sayr{font:600 13px var(--govde);padding:2px 8px;cursor:pointer}
+#vidb{font:700 15px var(--dar);letter-spacing:.04em;padding:6px 12px;border-radius:8px;cursor:pointer;background:var(--panel);color:var(--beyaz);border:1px solid var(--cizgi);display:flex;align-items:center;gap:7px;white-space:nowrap}
+#vidb i{width:10px;height:10px;border-radius:50%;background:var(--kirmizi)}
+#vidb:hover{border-color:var(--kirmizi)}
+#vidb.acik{background:var(--kirmizi);border-color:var(--kirmizi)}
+#vidb.acik i{background:var(--beyaz);border-radius:2px;animation:nabiz 1.2s infinite}
+@media (prefers-reduced-motion:reduce){#vidb.acik i{animation:none}}
+#fps{display:inline-block;min-width:54px;text-align:right;font:700 30px/1 var(--dar);color:var(--beyaz);font-variant-numeric:tabular-nums}
+#kayit{display:flex;align-items:center;gap:8px;color:var(--gri);font-size:14px}
+#kayit i{width:10px;height:10px;border-radius:50%;background:#444}
+#kayit.acik i{background:var(--kirmizi);animation:nabiz 1.2s infinite}
+@media (prefers-reduced-motion:reduce){#kayit.acik i{animation:none}}
+@keyframes nabiz{50%{opacity:.35}}
+#uy{color:var(--tur);font-weight:600;padding:0 16px;min-height:0}
+#uy:not(:empty){padding:10px 16px}
+.izgara{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;padding:16px;align-items:start}
+@media (max-width:960px){.izgara{grid-template-columns:1fr}}
+.video{background:var(--panel);border-radius:10px;overflow:hidden}
+.video img{width:100%;display:block;aspect-ratio:640/360;max-height:62vh;object-fit:contain;background:#050505}
+/* serit gostergesi: imza oge */
+.serit{position:relative;height:74px;margin:0 16px 4px}
+.serit .asfalt{position:absolute;inset:14px 0 14px;background:#1d1d1d;border-radius:6px}
+.serit .hat{position:absolute;top:8px;bottom:8px;width:6px;background:var(--beyaz);border-radius:2px}
+.serit .hat.sol{left:8%}.serit .hat.sag{right:8%}
+.serit .orta{position:absolute;top:20px;bottom:20px;left:50%;width:0;border-left:2px dashed #555}
+#arac{position:absolute;top:22px;width:22px;height:30px;margin-left:-11px;left:50%;background:var(--tur);border-radius:6px 6px 4px 4px;transition:left .25s ease-out}
+#arac::after{content:"";position:absolute;left:5px;right:5px;top:5px;height:7px;background:var(--siyah);border-radius:2px;opacity:.55}
+#arac.yok{background:#444}
+.serit-alt{display:flex;justify-content:space-between;align-items:baseline;padding:0 16px 14px;color:var(--gri);font-size:13px}
+#sapma{font:700 34px/1 var(--dar);color:var(--beyaz)}
+.olcu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--cizgi)}
+@media (max-width:560px){.olcu{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.olcu div{padding:10px 16px;border-right:1px solid var(--cizgi)}
+.olcu div:last-child{border-right:0}
+.olcu small,.kart small{color:var(--gri);font-size:13px;display:block}
+.olcu b{font:600 24px/1.1 var(--dar)}
+.hizlar{display:grid;grid-template-columns:1fr 1fr;gap:16px 24px;padding:14px 16px 16px;border-top:1px solid var(--cizgi)}
+@media (max-width:560px){.hizlar{grid-template-columns:1fr}}
+.hizlar label{display:grid;grid-template-columns:auto 1fr 40px;align-items:center;gap:10px;color:var(--gri);font-size:14px}
+.hizlar b{font:600 22px var(--dar);color:var(--beyaz);text-align:right}
+input[type=range]{accent-color:var(--tur);width:100%}
+.yan{display:flex;flex-direction:column;gap:16px}
+.kart{background:var(--panel);border-radius:10px;padding:14px 16px}
+.kart h2{font:600 17px var(--dar);margin:0 0 10px;color:var(--gri);letter-spacing:.02em}
+.cpu{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+#cpu,#iko{font:700 56px/0.9 var(--dar)}
+#cpu sup,#iko sup{font-size:22px;vertical-align:top;margin-left:2px}
+#cpu.sicak,#iko.sicak{color:var(--tur)}#cpu.kritik,#iko.kritik{color:var(--kirmizi)}
+#iz{width:150px;height:48px}
+.sinir{color:var(--gri);font-size:12px;margin:6px 0 12px}
+.satir{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--cizgi)}
+.satir span{color:var(--gri)}.satir b{font:600 19px var(--dar)}
+.satir b.sicak{color:var(--tur)}.satir b.kritik{color:var(--kirmizi)}
+#kisma{margin-top:10px;font-size:13px;color:var(--gri)}
+#kisma.uyari{color:var(--kirmizi);font-weight:600}
+#hzd{font:600 22px var(--dar)}#hzd.bekle{color:var(--tur)}
+.arac{display:grid;grid-template-columns:1fr 46px 1fr;max-width:520px;grid-template-rows:auto auto;gap:8px 10px;align-items:center;margin-bottom:6px}
+.arac .govde{grid-column:2;grid-row:1/3;align-self:stretch;border:2px solid #444;border-radius:8px 8px 6px 6px;position:relative}
+.arac .govde::before{content:"";position:absolute;left:8px;right:8px;top:6px;height:8px;background:var(--tur);border-radius:2px;opacity:.8}
+.teker{background:#1f1f1f;border-radius:8px;padding:8px 10px}
+.teker small{color:var(--gri);font-size:12px;display:block}
+.teker b{font:600 24px/1.1 var(--dar)}
+.teker b em{font:500 13px var(--govde);font-style:normal;color:var(--gri);margin-left:3px}
+.teker.donuyor{box-shadow:inset 3px 0 0 var(--tur)}
+.tuslar{padding:4px 16px 24px;color:var(--gri);font-size:14px;max-width:80ch}
+kbd{font:600 13px var(--govde);background:var(--panel);border:1px solid #444;border-bottom-width:2px;border-radius:5px;padding:1px 7px;color:var(--beyaz)}
+.tuslar p{margin:6px 0}
+/* 2026-12-17 demo videosu: F = yalniz panel, tam ekran (tarayicida F11 ile birlikte). Tuslar calismaya devam eder. */
+body.tam{overflow:hidden;background:#000}
+body.tam .video img{position:fixed;inset:0;width:100vw;height:100vh;max-height:none;aspect-ratio:auto;object-fit:contain;z-index:9999;background:#000;cursor:none}
+</style></head><body>
+<header class="ust">
+ <h1>Şerit sürüş</h1>
+ <div id="mod" class="DUR">DUR</div>
+ <div id="fpsk" title="Sürüş döngüsünün saniyede işlediği kare"><b id="fps">–</b> fps</div>
+ <div id="sayk" title="Otonomda geçen süre: O ile sayar (sollama ve park dahil), DUR/ELLE'de durur"><b id="sayac">0:00,0</b> otonom <button id="sayr" onclick="post({sayac_sifirla:1})" title="Sayacı sıfırla">↺</button></div>
+ <button id="vidb" onclick="post({video_degis:1});this.blur()" title="Video kaydı: basınca başlar (kamera + panel), tekrar basınca biter"><i></i><span>KAYIT</span></button>
+ <div id="kayit"><i></i><span>kayıt bekliyor</span></div>
+ <div class="sec">
+  <button id="mb" onclick="modelDegis()" title="M"><small>Model · M</small><b>…</b></button>
+  <button id="tb" onclick="tabloDegis()" title="T"><small>Genişlik tablosu · T</small><b>…</b></button>
+  <button id="gb" onclick="gorunumDegis()" title="G"><small>Görüntü · G</small><b>…</b></button>
+  <button id="pb" onclick="surusDegis()" title="P: MiniUNet şerit + panel sürüşü ↔ MiniUNet şerit + Mecanum (Pi mecanum_buildhat) sürüşü"><small>Sürüş · P</small><b>…</b></button>
+ </div>
+</header>
+<div id="uy" role="status"></div>
+<main class="izgara">
+ <div class="yan">
+ <section class="video">
+  <img src="/akis" alt="Canlı kamera ve şerit maskesi">
+  <div class="serit" aria-hidden="true"><div class="asfalt"></div><div class="hat sol"></div><div class="orta"></div><div class="hat sag"></div><div id="arac" class="yok"></div></div>
+  <div class="serit-alt"><span>sola</span><span><span id="sapma">–</span> <span id="sapmab">px sapma</span></span><span>sağa</span></div>
+  <div class="olcu">
+   <div><small>Dönüş</small><b id="donus">–</b></div>
+   <div><small>Viraj</small><b id="viraj">–</b></div>
+   <div><small>Rota</small><b id="rota">–</b></div>
+   <div><small>Model süresi</small><b id="ms">–</b></div>
+  </div>
+  <div class="hizlar">
+   <label>Otonom hız <input type="range" id="so" min="5" max="100" step="5" oninput="hizGonder('hiz_otonom',this.value)"><b id="ho">–</b></label>
+   <label>Elle hız <input type="range" id="se" min="5" max="100" step="5" oninput="hizGonder('hiz_elle',this.value)"><b id="he">–</b></label>
+   <label>Sarıda turuncu ağırlığı <input type="range" id="sta" min="0" max="1" step="0.1" oninput="surukle=Date.now();$('stb').textContent=this.value;post({sari_tur_ag:+this.value})"><b id="stb">–</b></label>
+   <label>Gelip giden pikselleri at <input type="checkbox" id="kar" onchange="surukle=Date.now();post({kararli:this.checked?1:0})"></label>
+   <label>Baktığı satır (büyük = yakın) <input type="range" id="bak" min="160" max="260" step="10" oninput="surukle=Date.now();$('bakb').textContent=this.value;post({bakis_satir:+this.value})"><b id="bakb">–</b></label>
+   <label>Gecikme düzeltmesi (J) <b id="gdz">–</b></label>
+   <label>Motor doğrusallaştırma <input type="checkbox" id="dog" onchange="surukle=Date.now();post({dogrusal:this.checked?1:0})"></label>
+  </div>
+ </section>
+  <div class="kart">
+   <h2>Motorlar · ileri yön +</h2>
+   <div class="arac" aria-label="Tekerlek devirleri, araç yukarı bakıyor">
+    <div class="teker" id="w_sol_on"><small>Sol ön · D</small><b>–</b></div>
+    <div class="govde"></div>
+    <div class="teker" id="w_sag_on"><small>Sağ ön · C</small><b>–</b></div>
+    <div class="teker" id="w_sol_arka"><small>Sol arka · B</small><b>–</b></div>
+    <div class="teker" id="w_sag_arka"><small>Sağ arka · A</small><b>–</b></div>
+   </div>
+   <div class="satir"><span>Build HAT girişi (8 V hattı)</span><b id="vin">–</b></div>
+   <div class="satir"><span>Durum</span><b id="mot">–</b></div>
+  </div>
+ </div>
+ <aside class="yan">
+  <div class="kart">
+   <h2>Gemstone O1</h2>
+   <div class="cpu"><div id="cpu">–</div><svg id="iz" viewBox="0 0 150 48" preserveAspectRatio="none" aria-label="Son 4 dakika CPU sıcaklığı"></svg></div>
+   <div class="sinir">İşlemci · 80 °C'de yavaşlatır, 85 °C'de sert kısar</div>
+   <div class="satir"><span>RP1 giriş/çıkış çipi</span><b id="rp1">–</b></div>
+   <div class="satir"><span>SSD</span><b id="ssd">–</b></div>
+   <div class="satir"><span>Fan</span><b id="fan">–</b></div>
+   <div class="satir"><span>5 V girişi</span><b id="v5">–</b></div>
+   <div class="satir"><span>Açık kalma (LiPo sınırı 2 sa)</span><b id="acik">–</b></div>
+   <div id="kisma">–</div>
+  </div>
+  <div class="kart">
+   <h2>İki çizgi görünüyor</h2>
+   <div class="cpu"><div id="iko">–</div></div>
+   <div class="sinir">Satırların yüzde kaçında şeridin iki yanında da çizgi var (kamera ayarı için; yüksek = iyi)</div>
+   <div class="satir"><span>2. çeyrek (uzak)</span><b id="ik2">–</b></div>
+   <div class="satir"><span>3. çeyrek</span><b id="ik3">–</b></div>
+   <div class="satir"><span>Alt çeyrek (yakın)</span><b id="ika">–</b></div>
+  </div>
+  <div class="kart">
+   <h2>Sollama · L</h2>
+   <div id="sld">kapalı</div>
+   <div class="satir"><span>Kutu alt kenarı</span><b id="slk">–</b></div>
+   <div class="satir"><span>Bu oturumda sollama</span><b id="sls">0</b></div>
+  </div>
+  <div class="kart">
+   <h2>Park (mavi) · B</h2>
+   <div id="pkd">kapalı</div>
+   <div class="satir"><span>Mavinin ortası</span><b id="pkm">–</b></div>
+   <div class="satir"><span>Son sonuç</span><b id="pks">–</b></div>
+  </div>
+  <div class="kart">
+   <h2>Hemzemin</h2>
+   <div id="hzd">yok</div>
+   <div class="satir"><span>Görünen oran</span><b id="hzo">–</b></div>
+   <div class="satir"><span>Bu oturumda duruş</span><b id="hzs">0</b></div>
+  </div>
+  <div class="kart">
+   <h2>Kayıt</h2>
+   <div class="satir"><span>Kaydedilen kare</span><b id="kk">0</b></div>
+   <div class="satir"><span>K işareti</span><b id="ik">0</b></div>
+  </div>
+ </aside>
+</main>
+<div class="tuslar">
+ <p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> basılı tut: elle sür, bırakınca durur. <kbd>Q</kbd> sola, <kbd>E</kbd> sağa yana git. Tuşlar birlikte basılabilir (W+A, W+E). A/D basılı değilken jiro yönü tutar. <kbd>O</kbd> otonom: yeşil ışığı görünce başlar. <kbd>Esc</kbd> dur · <kbd>Boşluk</kbd> KILL (motor sinyali kesilir).</p>
+ <p><kbd>+</kbd> <kbd>−</kbd> otonom hız ±5. <kbd>M</kbd> model, <kbd>T</kbd> tablo değiştir. <kbd>K</kbd> o anı işaretle. <kbd>L</kbd> sollama aç/kapa. <kbd>J</kbd> gecikme düzeltmesi aç/kapa. <kbd>B</kbd> park aç/kapa (sollama da açıksa sollamadan sonra).</p>
+ <p>Sekme odaktan çıkarsa robot 0,5 sn içinde durur. Sağ görüntüde turuncu nokta iki çizgi arası şerit ortası, sarı tek çizgiden tahmin.</p>
+</div>
+<script>
+let mod="DUR",tus="";
+const basili=new Set();  // 2026-12-07 takim: ayni anda birden cok tus (W+A, W+E ...)
+function tusYaz(){tus=['w','s','q','e','a','d'].filter(x=>basili.has(x)).join('')}
+const $=id=>document.getElementById(id);
+function post(o){return fetch('/komut',{method:'POST',body:JSON.stringify(o)}).catch(()=>{})}
+function tabloDegis(){post({tablo_degis:1})}
+function modelDegis(){post({model_degis:1})}
+function gorunumDegis(){post({gorunum_degis:1})}
+function surusDegis(){post({surus_degis:1})}  // 2026-12-10
+let hizO=null,hizE=null,surukle=0;
+function hizGonder(a,v){surukle=Date.now();const o={};o[a]=+v;if(a==='hiz_otonom'){hizO=+v;$('ho').textContent=v}else{hizE=+v;$('he').textContent=v}post(o)}
+// 2026-12-02: tek komut yolda; beklerken yalniz en son komut saklanir (tunelde kuyruk = saniyelerce gecikme)
+let yolda=false,bekleyen=false;
+function gonder(){if(yolda){bekleyen=true;return}yolda=true;bekleyen=false;
+ post({mod,tus}).finally(()=>{yolda=false;if(bekleyen)gonder()})}
+// 2026-12-15: kaydirici/onay kutusu odaktayken Bosluk yutuluyordu (KILL gitmedi); odakli dugmede Bosluk dugmeye de basiyordu.
+// Yalniz yazi kutularinda tuslar sayfaya gelmez; Bosluk her yerde KILL ve varsayilan isi (tikla/isaretle) engellenir.
+document.addEventListener('keydown',e=>{const yazi=e.target.tagName==='INPUT'&&!['range','checkbox','radio','button'].includes(e.target.type);
+ if((yazi||e.target.tagName==='TEXTAREA')&&e.key!=='Escape')return;const k=e.key.toLowerCase();
+ if(k===' '){e.preventDefault();mod="DUR";basili.clear();tus="";if(!e.repeat)fetch('/komut',{method:'POST',body:JSON.stringify({kill:1})}).catch(()=>{});}  // 2026-12-03: Bosluk = KILL, kuyruga girmez
+ else if(k==='escape'){mod="DUR";basili.clear();tus="";}
+ else if(k==='o'){mod="OTONOM";basili.clear();tus="";}
+ else if(k==='+'||k==='='||k==='-'){if(hizO!==null)hizGonder('hiz_otonom',Math.max(5,Math.min(100,hizO+(k==='-'?-5:5))));e.preventDefault();return;}
+ else if(k==='m'){modelDegis();e.preventDefault();return;}
+ else if(k==='t'){tabloDegis();e.preventDefault();return;}
+ else if(k==='g'){gorunumDegis();e.preventDefault();return;}
+ else if(k==='p'){if(!e.repeat)surusDegis();e.preventDefault();return;}  // 2026-12-10
+ else if(k==='k'){if(!e.repeat)post({isaret:1});e.preventDefault();return;}
+ else if(k==='b'){if(!e.repeat)post({park_degis:1});e.preventDefault();return;}  // 2026-12-13
+ else if(k==='j'){if(!e.repeat)post({duzelt_degis:1});e.preventDefault();return;}  // 2026-12-14 gecikme duzeltmesi
+ else if(k==='f'){if(!e.repeat)document.body.classList.toggle('tam');e.preventDefault();return;}  // 2026-12-17 tam ekran panel
+ else if(k==='l'){if(!e.repeat)post({sollama_degis:1});e.preventDefault();return;}  // 2026-12-07
+ else if(k.length===1&&'wasdqe'.includes(k)){if(e.repeat){e.preventDefault();return;}mod="ELLE";basili.add(k);tusYaz();}  // 2026-12-07 Q/E yana  // 2026-12-02: tus tekrari istek uretmesin
+ else return; e.preventDefault(); gonder();});
+document.addEventListener('keyup',e=>{const k=e.key.toLowerCase(); if(basili.delete(k)&&mod==="ELLE"){tusYaz();gonder();}});
+window.addEventListener('blur',()=>{mod="DUR";basili.clear();tus="";gonder();});
+setInterval(()=>{if(document.hasFocus())gonder();},150);
+function seviye(c,s,k){return c==null?'':c>=k?'kritik':c>=s?'sicak':''}
+function derece(c){return c==null?'–':c.toFixed(1).replace('.',',')+' °C'}
+function iz(g){const s=$('iz');if(!g||g.length<2){s.innerHTML='';return}
+ const lo=Math.min(40,...g),hi=Math.max(85,...g),x=i=>i/(g.length-1)*150,y=v=>48-(v-lo)/(hi-lo)*46-1;
+ const y80=y(80).toFixed(1);
+ s.innerHTML=`<line x1="0" x2="150" y1="${y80}" y2="${y80}" stroke="#ff3b30" stroke-width="1" stroke-dasharray="3 3" opacity=".6"/>`+
+ `<polyline fill="none" stroke="#ff7a1a" stroke-width="2" points="${g.map((v,i)=>x(i).toFixed(1)+','+y(v).toFixed(1)).join(' ')}"/>`}
+async function g(){try{const d=await (await fetch('/durum')).json();
+ const m=$('mod');m.textContent=d.mod==='ELLE'&&d.tus?'ELLE '+d.tus.toUpperCase():d.mod;m.className=d.mod;
+ $('uy').textContent=d.uyari||'';
+ if(d.otonom_kilit&&mod==='OTONOM'){mod='DUR';tus='';gonder();}  // 2026-12-13: park bitti / sollama iptal
+ if(Date.now()-surukle>1000&&d.hiz_otonom!==undefined){hizO=d.hiz_otonom;hizE=d.hiz_elle;
+  $('so').value=hizO;$('ho').textContent=hizO;$('se').value=hizE;$('he').textContent=hizE;}
+ $('mb').querySelector('b').textContent=(d.model||'?')+((d.modeller||[]).length>1?' ⇄':'');
+ $('tb').querySelector('b').textContent=(d.tablo||'?')+' ⇄';
+ $('gb').querySelector('b').textContent=(d.gorunum==='MASKE'?'Maske':'Kamera+maske')+' ⇄';
+ $('pb').querySelector('b').textContent=(d.surus==='MECANUM'?'Mecanum (Pi)':'MiniUNet (panel)')+' ⇄';
+ const s=d.sapma_px,a=$('arac');
+ if(s==null){a.className='yok';a.style.left='50%';$('sapma').textContent='şerit yok';$('sapmab').textContent=''}
+ else{a.className='';a.style.left=(50+Math.max(-46,Math.min(46,s/320*46)))+'%';
+  $('sapma').textContent=(s>0?'+':'')+String(s).replace('.',',');$('sapmab').textContent='px sapma'}
+ $('donus').textContent=d.donus??'–';$('gdz').textContent=d.gecikme_duzelt===false?'kapalı':'açık'+(d.duzelt_px!=null&&d.mod==='OTONOM'?' '+Math.round(d.duzelt_px)+' px':'');$('viraj').textContent=d.viraj||'düz';$('rota').textContent=d.rota||'–';
+ $('fps').textContent=d.fps!=null?d.fps.toFixed(1).replace('.',','):'–';
+ {const sn=d.otonom_sn||0,dk=Math.floor(sn/60);$('sayac').textContent=dk+':'+(sn-dk*60).toFixed(1).padStart(4,'0').replace('.',',');$('sayac').style.color=d.mod==='OTONOM'?'var(--beyaz)':'var(--gri)';}
+ {const v=d.video||{},b=$('vidb');b.className=v.acik?'acik':'';
+  if(v.acik){const sn=v.sn||0,dk=Math.floor(sn/60);b.querySelector('span').textContent='KAYIT '+dk+':'+String(Math.floor(sn-dk*60)).padStart(2,'0')}
+  else b.querySelector('span').textContent='KAYIT';
+  b.title=v.acik?'Kaydediliyor ('+(v.kare||0)+' kare) · bitirmek için bas':(v.ad?'Son kayıt: '+v.ad+' ('+(v.kare||0)+' kare) · yeni kayıt için bas':'Video kaydı: basınca başlar (kamera + panel), tekrar basınca biter')}
+ $('ms').textContent=d.model_ms!=null?String(d.model_ms).replace('.',',')+' ms':'–';
+ const k=$('kayit');k.className=d.mod==='ELLE'?'acik':'';k.querySelector('span').textContent=d.mod==='ELLE'?'kaydediyor':(d.mod==='OTONOM'?'otonomda kayıt yok':'kayıt bekliyor');
+ const p=d.pi||{};const c=$('cpu');
+ c.innerHTML=p.cpu_c==null?'–':Math.round(p.cpu_c)+'<sup>°C</sup>';c.className=seviye(p.cpu_c,70,80);iz(d.pi_gecmis);
+ for(const [id,v,s1,s2] of [['rp1',p.rp1_c,70,80],['ssd',p.ssd_c,60,70]]){$(id).textContent=derece(v);$(id).className=seviye(v,s1,s2)}
+ $('fan').textContent=p.fan_rpm==null?'–':p.fan_rpm+' dev/dk';
+ const v=p.ext5v;$('v5').textContent=v==null?'O1\'de sensör yok':v.toFixed(2).replace('.',',')+' V';$('v5').className=v!=null&&v<4.75?'kritik':'';
+ const ks=$('kisma');ks.textContent=p.kisma_metin||'–';ks.className=p.kisma_simdi?'uyari':'';
+ const hz=$('hzd');hz.textContent=d.hz_durum||'yok';hz.className=d.hz_durum&&d.hz_durum.includes('bekle')?'bekle':'';
+ $('hzo').textContent='%'+String(d.hz_oran??0).replace('.',',');$('hzs').textContent=d.hemzemin_dur_say||0;
+ if(Date.now()-surukle>1000&&d.kararli!=null)$('kar').checked=d.kararli;
+ if(Date.now()-surukle>1000&&d.dogrusal!=null)$('dog').checked=d.dogrusal;
+ if(Date.now()-surukle>1000&&d.bakis_satir!=null){$('bak').value=d.bakis_satir;$('bakb').textContent=d.bakis_satir}
+ if(Date.now()-surukle>1000&&d.sari_tur_ag!=null){$('sta').value=d.sari_tur_ag;$('stb').textContent=d.sari_tur_ag}
+ const ic=d.iki_cizgi||{};$('iko').innerHTML=ic.ort==null?'–':ic.ort+'<sup>%</sup>';$('iko').className=ic.ort==null?'':ic.ort<30?'kritik':ic.ort<60?'sicak':'';
+ $('ik2').textContent=ic.c2==null?'–':'%'+ic.c2;$('ik3').textContent=ic.c3==null?'–':'%'+ic.c3;$('ika').textContent=ic.alt==null?'–':'%'+ic.alt;
+ $('sld').textContent=d.sollama?(d.sollama_durum||'açık, kutu bekliyor'):(d.sollama_durum==='odometri yok'?'odometri yok':'kapalı');
+ $('pkd').textContent=d.park?(d.park_durum||'açık, O ile başlat'):'kapalı';
+ $('pkm').textContent=d.park_mavi?Math.round(d.park_mavi.x)+' cm ileri, '+Math.abs(d.park_mavi.y).toFixed(1).replace('.',',')+' cm '+(d.park_mavi.y>=0?'solda':'sağda'):'görünmüyor';$('pks').textContent=d.park_son||'–';
+ $('slk').textContent=d.kutu?d.kutu.alt+(d.kutu.seritte?' (şeritte)':' (dışarıda)'):'–';$('sls').textContent=d.sollama_say||0;
+ $('kk').textContent=d.kayit_kare||0;$('ik').textContent=d.isaret_say||0;const mo=d.motorlar||{},taze=mo.zaman&&Date.now()/1000-mo.zaman<5;
+ for(const ad of ['sol_on','sag_on','sol_arka','sag_arka']){const w=$('w_'+ad),h=taze&&mo.rpm?mo.rpm[ad]:null,r=h==null?null:(ad.startsWith('sol')?-h:h);
+  w.querySelector('b').innerHTML=r==null?'–':(r>0?'+':'')+r+'<em>dev/dk</em>';w.className='teker'+(r&&Math.abs(r)>3?' donuyor':'')}
+ const vi=taze?mo.vin:null;$('vin').textContent=vi==null?'–':vi.toFixed(2).replace('.',',')+' V'+(mo.vin_yas_s>3?' ('+Math.round(mo.vin_yas_s)+' sn önce)':'');$('vin').className=vi!=null&&(vi<7.2||vi>8.8)?'kritik':'';
+ const ak=d.motor_akis_kesik_s;  // 2026-12-15: enkoder paketleri kesikse "hazır" deme
+ $('mot').textContent=ak!=null?'AKIŞ KESİK '+Math.round(ak)+' sn':mo.hata?'okunamadı':(d.motor||'–');$('mot').className=ak!=null||mo.hata?'kritik':'';
+ const sn=p.acik_sn;$('acik').textContent=sn==null?'–':Math.floor(sn/3600)+' sa '+String(Math.floor(sn%3600/60)).padStart(2,'0')+' dk';
+ $('acik').className=sn==null?'':sn>=7200?'kritik':sn>=5400?'sicak':'';
+}catch(e){$('fps').textContent='–';$('uy').textContent='Robota ulaşılamıyor. Wi-Fi bağlantısını kontrol et.'}}
+setInterval(g,300);g();
+</script></body></html>
