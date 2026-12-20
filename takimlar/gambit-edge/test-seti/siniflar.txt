@@ -1,0 +1,13 @@
+bos
+beyaz_piyon
+beyaz_at
+beyaz_fil
+beyaz_kale
+beyaz_vezir
+beyaz_sah
+siyah_piyon
+siyah_at
+siyah_fil
+siyah_kale
+siyah_vezir
+siyah_sah

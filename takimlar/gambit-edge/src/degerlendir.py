@@ -88,9 +88,13 @@ def main():
     model = KareSiniflandirici(**kw)
     tahmin, sureler, toplam = olc(model, ornekler)
     m = metrikler(tahmin, gercek, ornekler)
-    ek = {k: v for k, v in m.items() if k != "kare_dogrulugu" and v is not None}
-    ek["calisma_birimi"] = model.saglayici
-    ek["kare_basina_gecikme_not"] = "gecikme tek kare (1 kesit) içindir; bir tahta 64 kesittir"
+    # ek_metrikler yalnızca "ad -> sayı" olabilir (olcum/calistir.py): iç içe sözlük ve metin yok.
+    ek = {k: v for k, v in m.items()
+          if k not in ("kare_dogrulugu", "sinif_dogrulugu") and v is not None}
+    for s, d in m["sinif_dogrulugu"].items():
+        ek[f"sinif_dogrulugu_{s}"] = d
+    ek["tidl_kullanildi"] = 1 if model.saglayici == "TIDL" else 0
+    # gecikme tek kare (1 kesit) içindir; bir tahta 64 kesittir
     ek["tahta_basina_gecikme_ms"] = round(float(sureler.mean()) * 64, 2)
 
     if model.saglayici == "TIDL" and a.cpu_karsilastir:

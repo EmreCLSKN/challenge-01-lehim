@@ -21,7 +21,7 @@ Satranç kulüplerinde ve okullarda oynanan oyunların kaydı çoğunlukla elle 
 ## Donanım düzeneği
 
 - **Kart:** T3 Gemstone O1 (TI AM67A)
-- **Kamera:** Tahtanın tam üstünde, yaklaşık 60 cm yükseklikte sabit bir kola bağlanır. Kamera modeli ve bağlantı türü (USB ya da MIPI CSI) kartla kurulum yapıldığında buraya yazılacak.
+- **Kamera:** Hikrobot MV-CU020-90UC (2048×1200, renkli, USB3 Vision), karta USB 3 ile bağlanır ve tahtanın tam üstüne sabitlenir. Kamera UVC değildir; görüntü açık kaynak Aravis kütüphanesi (`aravis-tools`, `gir1.2-aravis-0.8`) ile alınır. Ham Bayer görüntü OpenCV ile renkliye çevrilir.
 - **Tahta ve takım:** Açık mavi ve koyu yeşil kareli rulo turnuva tahtası, plastik Staunton takımı
 - **Ekran:** HDMI ekran ya da kartın yayınladığı web sayfası. Mod seçimi ve kalibrasyon için klavye kullanılır.
 
@@ -71,7 +71,7 @@ Canlı uygulamada `u` son hamleyi geri alır, `n` yeni oyun başlatır, `q` çı
 - **Eğitim verisi:** İki kaynaktan oluşur, ayrıntıları aşağıda verilmiştir.
   1. **chesscog sentetik veri seti** (Wölflein & Arandjelović, 2021; [DOI 10.17605/OSF.IO/XF3KA](https://doi.org/10.17605/OSF.IO/XF3KA), CC BY 4.0). Yaklaşık 4.900 adet 3B render içerir, her birinde FEN ve tahtanın 4 köşesi bulunur. Bu görüntülerden yaklaşık 141.000 eğitim karesi kendiliğinden kesildi (`training/chesscog_hazirla.py`).
   2. **Gerçek tahtada tek tek çekilen fotoğraflar.** 121 bilinen pozisyon sırayla tahtaya dizildi ve her biri ayrı ayrı fotoğraflandı. Böylece 7.744 kare, elle tek bir etiket girilmeden etiketlendi.
-- **Test verisi:** `test-seti/`. Tamamı O1 kamerasıyla, eğitim verisinden **ayrı bir oturumda** ve farklı ışıkta çekilir. Eğitimde kullanılan hiçbir fotoğraf test setine konmaz. Biçim sınıflandırmadır (`siniflar.txt` + `goruntuler/<sinif>/*.jpg`). `training/test_seti_hazirla.py` en fazla 500 kesit seçer: birkaç tahtanın 64 karesinin tamamı alınır, kalan kesitler sınıflar dengelenerek seçilir. Dosya adı `<oturum-no>_<kare>.jpg` biçimindedir. Test seti kart geldikten sonra çekilecek.
+- **Test verisi:** `test-seti/`. Biçim sınıflandırmadır (`siniflar.txt` + `goruntuler/<sinif>/*.jpg`). `training/test_seti_hazirla.py` en fazla 500 kesit seçer: birkaç tahtanın 64 karesinin tamamı alınır, kalan kesitler sınıflar dengelenerek seçilir. Dosya adı `<fotoğraf>_<kare>.jpg` biçimindedir. **Bu teslimdeki test seti geçicidir:** eğitimde hiç kullanılmayan 15 telefon fotoğrafından (her 8. adım: 8, 16, …, 120) seçilen 500 kesittir. Final teslimine kadar O1'e bağlı kamerayla, eğitim verisinden ayrı bir oturumda ve farklı ışıkta çekilen bir test setiyle değiştirilecektir.
 - **Eğitim süreci:** Ubuntu 22.04 bilgisayarda, TI Edge AI Model Maker (`edgeai-tensorlab`, PyTorch 2.4, yalnızca CPU) ile iki aşamada yapıldı. Önce sentetik karelerle eğitim yapıldı (12 epok, yaklaşık 2 saat). Ardından bu ağırlıklardan devam edilerek gerçek fotoğraflarla ince ayar yapıldı (8 epok, yaklaşık 30 dakika). Ayrıntılar aşağıdadır. Tüm akış `training/egit.sh` ile yeniden üretilebilir.
 - **Hızlandırıcıya derleme:** Model Maker'ın derleme aşaması kullanıldı (edgeai-benchmark + TIDL tools 11.0, AM67A, C7x firmware 11_00_00_00). INT8 nicemleme için kalibrasyon eğitim kesitleriyle yapıldı. Derlenen `subgraph_0_tidl_net.bin` dosyasının sürüm işareti `0x20250429` olarak doğrulandı; bu değer kartın firmware'iyle uyumludur.
 - **Hızlandırıcıda / CPU'da çalışan kısım:** ONNX grafiğindeki **103 düğümün 103'ü** tek bir TIDL alt grafiğinde, C7x/MMA üzerinde çalışır: 52 konvolüsyon, 35 ReLU, 11 toplama, ortalama havuzlama, tam bağlı katman ve giriş dönüşümü (`model/artifacts/allowedNode.txt`, `runtimes_visualization.svg`). CPU'da şunlar kalır: kamera okuma, perspektif düzeltme ve kare kesme (OpenCV), kesitlerin yeniden boyutlandırılması, softmax, hamle tespiti (`python-chess`) ve Stockfish.
@@ -136,19 +136,19 @@ Tek bir karenin yanlış okunmasının yanlış hamleye yol açmaması için ham
 
 ## Sonuçlar
 
-Resmî sonuçlar, kart geldikten sonra O1 kamerasıyla ayrı bir oturumda çekilecek `test-seti/` üzerinde `olcum/calistir.py` ile ölçülecek ve bu tabloya yazılacak. `degerlendir.sh` aynı modeli hem TIDL'de hem CPU'da çalıştırır ve karşılaştırmayı `ek_metrikler` içine yazar.
+Aşağıdaki O1 sonuçları referans ortamda (Minimal v2026.1 + `t3-gem-o1-edgeai` 11.0) `sudo python3 olcum/calistir.py --takim gambit-edge` ile, internetsiz ölçüldü. `degerlendir.sh` aynı modeli hem TIDL'de hem CPU'da çalıştırır ve karşılaştırmayı `ek_metrikler` içine yazar.
 
-| | O1, `test-seti/` | Ön ölçüm (bilgisayar, gerçek fotoğraflar) |
-|---|---|---|
-| kare_dogrulugu | | 0,998 |
-| makro F1 | | 0,999 |
-| tahta_tam_dogruluk | | 3/4 tahta |
-| FPS (kare kesiti) | | 787 (bilgisayar CPU'su, float) |
-| Gecikme ortalama / p95 (ms, kesit başına) | | 1,17 / 1,77 |
-| Tahta başına gecikme (64 kesit, ms) | | 75 |
-| TIDL / CPU hızlanması | | |
+| | O1, TIDL (C7x/MMA) | O1, yalnız CPU | Ön ölçüm (bilgisayar CPU'su) |
+|---|---|---|---|
+| kare_dogrulugu | **0,996** | 0,994 | 0,998 |
+| makro F1 | 0,968 | | 0,999 |
+| tahta_tam_dogruluk | 3/4 tahta | | 3/4 tahta |
+| FPS (kare kesiti) | **163,7** | 10,8 | 787 (float) |
+| Gecikme ortalama / p95 (ms, kesit başına) | 4,89 / 6,47 | 92,4 / – | 1,17 / 1,77 |
+| Tahta başına gecikme (64 kesit, ms) | 313 | ~5.900 | 75 |
+| TIDL / CPU hızlanması | **18,9×** | 1× | |
 
-Ön ölçüm `degerlendir.sh` ile bilgisayarda yapıldı. Ayrılmış 15 gerçek fotoğraftan `test_seti_hazirla.py` ile seçilen 500 kesit kullanıldı (4 tam tahta dahil). Bu kesitler eğitimde kullanılmadı. Ancak eğitim verisiyle aynı tahta, takım, ışık ve telefon kamerasından geldikleri için asıl test setinden daha kolay sayılmalıdır. Asıl sınav, O1 kamerasıyla farklı ışıkta çekilecek test setidir.
+Üç sütunda da aynı 500 kesit kullanıldı: ayrılmış 15 gerçek fotoğraftan `test_seti_hazirla.py` ile seçildi (4 tam tahta dahil). Bu kesitler eğitimde kullanılmadı. Ancak eğitim verisiyle aynı tahta, takım, ışık ve telefon kamerasından geldikleri için asıl test setinden daha kolay sayılmalıdır. O1'de INT8 TIDL ile doğruluk kaybı yok denecek kadar azdır (0,996 ve CPU'da 0,994). Makro F1'deki düşüş, test setinde yalnız 2 örneği bulunan beyaz vezir sınıfındaki tek hatadan gelir. Kesitler şimdilik tek tek işlenmektedir; tahta başına süre toplu işlemeyle kısaltılabilir. Final teslimine kadar asıl sınav, O1'e bağlı kamerayla farklı ışıkta çekilecek test seti olacaktır.
 
 ## Demo videosu
 
