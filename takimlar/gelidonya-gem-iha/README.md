@@ -75,7 +75,7 @@ Yarışma ölçümü:
 
 ## Demo videosu
 
-Henüz eklenmedi. Video 30–90 saniye, kesintisiz canlı çalışma çekimi olmalıdır. Görüntüdeki kişilerin rızası ve mahremiyeti doğrulanmalıdır.
+[Canlı çalışma demo videosu (YouTube)](https://youtube.com/shorts/WX7gMDFA-uk)
 
 ## Bu yarışmadaki katkı
 
