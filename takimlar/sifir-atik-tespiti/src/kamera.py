@@ -45,6 +45,18 @@ def usb_ac(a):
     return cv2.VideoCapture()
 
 
+class Klasor:
+    """Goruntu klasorunu video gibi okur (kayitli demo icin; video cozucu gerektirmez). Kareler 1280x720'ye getirilir."""
+    def __init__(self, yol):
+        import glob
+        self.d = sorted(glob.glob(yol + '/*.jpg') + glob.glob(yol + '/*.png')); self.i = 0
+    def isOpened(self): return bool(self.d)
+    def read(self):
+        if self.i >= len(self.d): return False, None
+        g = cv2.resize(cv2.imread(self.d[self.i]), (1280, 720)); self.i += 1; return True, g
+    def release(self): pass
+
+
 def boru(a):      # T3 robot-kol ornegiyle denenmis ISP hatti (tiovxisp -> tiovxmultiscaler)
     if a.kaynak == 'usb':
         if a.aygit == 'auto': a.aygit = _usb_bul() or '/dev/video2'
@@ -62,7 +74,7 @@ def boru(a):      # T3 robot-kol ornegiyle denenmis ISP hatti (tiovxisp -> tiovx
 def main():
     p = argparse.ArgumentParser(); p.add_argument('--model', required=True); p.add_argument('--kaynak', default='imx219'); p.add_argument('--aygit', default='auto'); p.add_argument('--subdev', default='auto')
     p.add_argument('--esik', type=float, default=.35); p.add_argument('--kaydet'); p.add_argument('--sure', type=float); p.add_argument('--cihaz', default='c7x'); a = p.parse_args()
-    t = Tespit(a.model, a.cihaz); k = usb_ac(a) if a.kaynak == 'usb' else (cv2.VideoCapture(boru(a), cv2.CAP_GSTREAMER) if a.kaynak == 'imx219' else cv2.VideoCapture(a.kaynak))
+    t = Tespit(a.model, a.cihaz); k = usb_ac(a) if a.kaynak == 'usb' else (cv2.VideoCapture(boru(a), cv2.CAP_GSTREAMER) if a.kaynak == 'imx219' else (Klasor(a.kaynak) if os.path.isdir(a.kaynak) else cv2.VideoCapture(a.kaynak, cv2.CAP_FFMPEG)))
     if not k.isOpened(): sys.exit('Kamera/video acilamadi: ' + a.kaynak)
     y, b, n, fps = None, time.time(), 0, 0.
     try:
