@@ -4,6 +4,21 @@
 
 Tepsiye yukarıdan bakan kamera görüntüsünü **T3 Gemstone O1**'in **C7x/MMA hızlandırıcısında** çalışan bir anlamsal bölütleme modeliyle işler. Her yemek gözünde kalan yüzdeyi, tahmini artık gramını ve CO₂e karbon ayak izini **tamamen kart üzerinde, görüntü kaydetmeden ve internetsiz** hesaplar.
 
+> ### Jüri Hızlı Vitrin · Video, 2D/3D Tasarımlar ve Kanıtlar
+> - **Jüri Vitrin Klasörü (Tek Sayfa Özet & Galeri):** [`00-juri-vitrin-ve-video/`](00-juri-vitrin-ve-video/README.md)
+> - **Demo Videosu:** [`#demo-videosu`](#demo-videosu) *(30–90 sn, kesintisiz canlı çalışma çekimi)*
+> - **2D Teknik Çizim & 5-Göz Şablonu:** [`2d_teknik_cizim.png`](00-juri-vitrin-ve-video/2d_teknik_cizim.png)
+> - **Etkileşimli 360° 3D Kasa & Kamera Kolu (`.stl`):** [`Tam Düzenek`](donanim/Wasteye_tam_duzenek.stl) · [`Taban`](donanim/Wasteye_kutu_taban.stl) · [`Göz Izgaralı Kapak`](donanim/Wasteye_kutu_kapak.stl) · [`Kamera Kolu + Buzzer`](donanim/Wasteye_kamera_kolu_ve_buzzer.stl)
+> - **Doğrulanmış C7x Sonuçları:** [`sonuc_kart_v3.json`](docs/sonuc_kart_v3.json) · [`derleme.json`](model/derleme.json) *(mIoU **0,7987**, MAE **%6,0**, **118/118** düğüm C7x, **12,75 ms**)*
+
+| Gerçek Düzenek (`docs/duzenek.jpg`) | 3D CAD Montaj & Patlatılmış Görünüm (`docs/3d_montaj.png`) |
+|---|---|
+| ![Düzenek](docs/duzenek.jpg) | ![3D Montaj](docs/3d_montaj.png) |
+
+| 2D Teknik Çizim & Sistem Mimarisi (`00-juri-vitrin-ve-video/`) | C7x TIDL INT8 Ölçüm Grafikleri (`docs/sonuc_grafikleri.png`) |
+|---|---|
+| ![2D Teknik Çizim](00-juri-vitrin-ve-video/2d_teknik_cizim.png) | ![Ölçüm Grafikleri](docs/sonuc_grafikleri.png) |
+
 ---
 
 ## Problem ve kullanım senaryosu
@@ -88,6 +103,7 @@ Açılışta otomatik başlatmak isteğe bağlıdır: [`sistem/wasteye.service`]
 
 | Yol | İçerik |
 |---|---|
+| [`00-juri-vitrin-ve-video/`](00-juri-vitrin-ve-video/README.md) | **Jüri vitrin klasörü:** demo videosu bağlantısı, 2D teknik çizim (`2d_teknik_cizim.png`), 3D tasarım galerisi ve hızlı kanıt haritası |
 | `degerlendir.sh` | Jüri betiğinin (`olcum/calistir.py`) internetsiz çağırdığı değerlendirme giriş noktası |
 | `src/` | Kart üzerinde çalışan çıkarım çekirdeği (`cikarim.py`), değerlendirme (`degerlendir.py`), 5-göz analizi (`bolmeler.py`), CO₂e hesabı (`emisyon.py`), 30 FPS canlı sistem (`canli.py`) ve internetsiz yerel arayüz (`arayuz.html`) |
 | `model/` | ONNX modeli (`wasteye_seg.onnx`, 7,6 MB) ve C7x TIDL 11.0 derleme çıktıları (`artifacts/`, `derleme.json`, `model_bilgisi.json`) |
