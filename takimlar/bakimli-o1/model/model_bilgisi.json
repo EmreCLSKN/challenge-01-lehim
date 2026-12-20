@@ -1,0 +1,28 @@
+{
+  "model_dosyasi": "vibranet2d.onnx",
+  "mimari": "VibraNet2D",
+  "parametre_sayisi": 190548,
+  "giris_sekli": [
+    1,
+    3,
+    64,
+    64
+  ],
+  "siniflar": [
+    "normal",
+    "ic_bilezik",
+    "dis_bilezik",
+    "bilya"
+  ],
+  "log_ort": 0.3499015271663666,
+  "log_std": 0.4667052924633026,
+  "pencere_uzunlugu": 2048,
+  "egitim_rpmleri": [
+    "1797",
+    "1772",
+    "1750"
+  ],
+  "test_rpm": "1730",
+  "dogrulama_macro_f1": 1.0,
+  "egitim_suresi_sn": 244.94
+}

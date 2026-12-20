@@ -1,0 +1,22 @@
+{
+  "hedef_soc": "AM67A (J722S)",
+  "edgeai_tidl_tools": "11_00_06_00",
+  "c7x_firmware_version": "11_00_00_00",
+  "tensor_bits": 8,
+  "c7x_dugum_sayisi": 13,
+  "cpu_dugum_sayisi": 0,
+  "alt_graf_sayisi": 1,
+  "kalibrasyon_ornek_sayisi": 48,
+  "test_3hp_ornek_sayisi": 400,
+  "test_3hp_macro_f1_cpu": 1.0,
+  "test_3hp_macro_f1_tidl_int8_sim": 1.0,
+  "test_3hp_acc_cpu": 1.0,
+  "test_3hp_acc_tidl_int8_sim": 1.0,
+  "tidl_cpu_uyum_orani": 1.0,
+  "artifact_dosyalari": [
+    "allowedNode.txt",
+    "onnxrtMetaData.txt",
+    "subgraph_0_tidl_io_1.bin",
+    "subgraph_0_tidl_net.bin"
+  ]
+}
