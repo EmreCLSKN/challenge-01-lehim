@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sınıf klasörlerindeki kare kesitlerini Edge AI Model Maker'ın sınıflandırma formatına çevirir.
 
-Girdi:  <kaynak>/<bolum>/<sinif>/*.jpg   (chesscog_hazirla.py ya da topla.py çıktısı)
+Girdi:  <kaynak>/<bolum>/<sinif>/*.jpg   (chesscog_hazirla.py, telefon_hazirla.py ya da kamera_hazirla.py çıktısı)
 Çıktı:  <cikti>/train/*.jpg, <cikti>/val/*.jpg,
         <cikti>/annotations/instances_train.json, instances_val.json  (COCO biçimi, category_id = sınıf sırası + 1)
 

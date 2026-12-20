@@ -1,14 +1,12 @@
 """OLED (128x64, üst 16 satır sarı / alt 48 satır mavi) için minimal taş ikonları ve ekran düzeni.
 
-Üç ikon seti (konsept): "piksel" (16x16 çizim, 2 kat), "siluet" (web panelindeki RhosGFX taşlarının
-30x30 siluetleri) ve "harf" (yuvarlak içinde Türkçe harf). Siyah taş dolu, beyaz taş yalnızca çerçeve.
+Taşlar 16x16 piksel çizimdir (bu proje için çizildi). Siyah taş dolu, beyaz taş yalnızca çerçeve.
 
-    python3 src/oled_taslar.py --onizleme cikti/   # üç konseptin ekran görüntülerini PNG olarak yazar
+    python3 src/oled_taslar.py --onizleme cikti/   # örnek ekranları renkli PNG olarak yazar
 """
 from __future__ import annotations
 
 import argparse
-import json
 import time
 from pathlib import Path
 
@@ -123,10 +121,6 @@ PIKSEL = {
 ................""",
 }
 
-# --------------------------------------------------------------- B: RhosGFX siluetleri (30x30, tarayıcıda rasterleştirildi)
-SILUET = json.loads((Path(__file__).resolve().parent / "oled_siluet.json").read_text())
-
-HARF = {"K": "Ş", "Q": "V", "R": "K", "B": "F", "N": "A", "P": "P"}
 
 _FT = {}
 
@@ -167,30 +161,10 @@ def _maske_metin(s: str, n: int) -> np.ndarray:
     return (np.array([c == "#" for c in s[:n * n]], bool)).reshape(n, n)
 
 
-def _cerceve(m: np.ndarray) -> np.ndarray:
-    ic = cv2.erode(m.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
-    return m & ~ic
-
-
-def ikon(tas: str, set_adi: str, boy: int = 32) -> np.ndarray:
+def ikon(tas: str, set_adi: str = "piksel", boy: int = 32) -> np.ndarray:
     """tas: python-chess sembolü (büyük harf beyaz). Dönüş: boy x boy bool maske."""
     beyaz, t = tas.isupper(), tas.upper()
-    if set_adi == "harf":
-        img = np.zeros((boy, boy, 3), np.uint8)
-        r = boy // 2 - 1
-        if beyaz:
-            cv2.circle(img, (boy // 2, boy // 2), r, (255, 255, 255), 2, cv2.LINE_AA)
-            yaz(img, HARF[t], boy // 2, int(boy * 0.74), int(boy * 0.62))
-        else:
-            cv2.circle(img, (boy // 2, boy // 2), r, (255, 255, 255), -1, cv2.LINE_AA)
-            yazi = np.zeros_like(img)
-            yaz(yazi, HARF[t], boy // 2, int(boy * 0.74), int(boy * 0.62))
-            img[yazi[:, :, 0] > 127] = 0
-        return img[:, :, 0] > 127
-    if set_adi == "piksel":
-        m = _maske_metin(PIKSEL[t], 16)
-    else:
-        m = _maske_metin(SILUET[t], 30)
+    m = _maske_metin(PIKSEL[t], 16)
     m = cv2.resize(m.astype(np.uint8), (boy, boy), interpolation=cv2.INTER_NEAREST).astype(bool)
     if beyaz:
         k = max(1, boy // 16)
@@ -269,7 +243,7 @@ def acilis_ekrani(yazi: str = "başlıyor…") -> np.ndarray:
 
 def taslar_ekrani(set_adi: str) -> np.ndarray:
     img = np.zeros((Y, G, 3), np.uint8)
-    yaz(img, f"SET: {set_adi.upper()}", 2, 13, 12, hiza="sol")
+    yaz(img, "TAŞLAR", 2, 13, 12, hiza="sol")
     g = img[:, :, 0]
     for i, t in enumerate("KQRBNP"):
         _koy(g, ikon(t, set_adi, 20), 1 + i * 21, SARI + 2)
@@ -290,17 +264,10 @@ def oled_renkli(g: np.ndarray, olcek: int = 4) -> np.ndarray:
 
 def onizleme(klasor: Path):
     klasor.mkdir(parents=True, exist_ok=True)
-    for s in ("piksel", "siluet", "harf"):
-        ekranlar = [taslar_ekrani(s), ekran("hamle", s, "n", "Nf6", "son: e4", 0.3),
-                    ekran("sira", s, "n", "Nf6"), ekran("hamle", s, "q", "Qxf2#", "son: Nc3", 0.7)]
-        satir = [oled_renkli(e, 3) for e in ekranlar]
-        ust = np.hstack(satir[:2])
-        alt = np.hstack(satir[2:])
-        tam = np.vstack([ust, alt])
-        baslik = np.full((44, tam.shape[1], 3), 20, np.uint8)
-        cv2.putText(baslik, {"piksel": "A - PIKSEL", "siluet": "B - SILUET (web taslari)", "harf": "C - HARF ROZETI"}[s],
-                    (14, 31), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2)
-        cv2.imwrite(str(klasor / f"konsept-{s}.png"), np.vstack([baslik, tam]))
+    ekranlar = [taslar_ekrani("piksel"), ekran("hamle", "piksel", "n", "Af6", "son: e4", 0.3),
+                ekran("sira", "piksel", "n", "Af6"), ekran("hamle", "piksel", "n", "Af3#", "son: Fe2", 0.7)]
+    satir = [oled_renkli(e, 3) for e in ekranlar]
+    cv2.imwrite(str(klasor / "oled-ekranlar.png"), np.vstack([np.hstack(satir[:2]), np.hstack(satir[2:])]))
 
 
 if __name__ == "__main__":

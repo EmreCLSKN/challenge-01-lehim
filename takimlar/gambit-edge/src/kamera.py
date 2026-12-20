@@ -110,7 +110,7 @@ def kare_al(cap: cv2.VideoCapture, atla: int = 2) -> np.ndarray:
 
 def kalibrasyon_oku(yol: Path = KALIBRASYON) -> np.ndarray:
     if not yol.exists():
-        raise SystemExit(f"Kalibrasyon yok: önce `python3 src/kalibre.py` çalıştırın ({yol})")
+        raise SystemExit(f"Kalibrasyon yok: panelde (http://<kart>:8080) dört köşeyi seçin ({yol})")
     return np.float32(json.loads(yol.read_text())["koseler"])
 
 

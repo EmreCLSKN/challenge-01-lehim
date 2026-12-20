@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""topla.py --bolum test çıktısından test-seti/ klasörünü oluşturur (en fazla 500 kesit).
+"""test oturumunun kare kesitlerinden test-seti/ klasörünü oluşturur (en fazla 500 kesit).
 
 Önce birkaç tahtanın 64 karesinin tamamı alınır (tahta_tam_dogruluk için), kalan yer
 taşlı kareler ağırlıklı ve sınıflar dengeli olacak şekilde doldurulur.

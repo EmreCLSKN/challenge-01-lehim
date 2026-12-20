@@ -1,16 +1,18 @@
 # training/
 
-Ubuntu 22.04 bilgisayarda (TI Edge AI Model Maker, `edgeai-tensorlab`) ve kartta (veri toplama) çalışan betikler.
+Eğitim bilgisayarda (Ubuntu 22.04, TI Edge AI Model Maker `edgeai-tensorlab`) yapılır. Eğitim verisi repoda yoktur.
 
-| Dosya | Nerede | Görev |
-|---|---|---|
-| `chesscog_hazirla.py` | bilgisayar | chesscog renderlarından 13 sınıflı kare kesitleri |
-| `topla.py` | kart | rehberli oyunla otomatik etiketli veri toplama (`--bolum train/test`) |
-| `cekim/` | bilgisayar + telefon | otomatik çekim sayfası: sıradaki pozisyonu gösterir, N sn'de bir fotoğraf çeker |
-| `telefon_hazirla.py` | bilgisayar | fotoğrafları hizalayıp 64 kareyi FEN'den etiketler |
-| `test_seti_hazirla.py` | bilgisayar | test oturumundan en fazla 500 kesitle `test-seti/` |
-| `modelmaker_veri.py` | bilgisayar | sınıf klasörleri → Model Maker COCO biçimi (train/val) |
-| `config.yaml` | bilgisayar | Model Maker ayarı: mobilenet_v2_lite, 128 px, AM67A, INT8 |
-| `egit.sh` | bilgisayar | veri çevirme + eğitim + TIDL derleme, paketi `model/`'e açar |
+| Dosya | Görev |
+|---|---|
+| `chesscog_hazirla.py` | chesscog renderlarından 13 sınıflı kare kesitleri |
+| `cekim/`, `telefon_dizisi.json` | telefonla otomatik çekim sayfası ve 121 adımlık pozisyon dizisi |
+| `telefon_hazirla.py` | telefon fotoğraflarını hizalayıp 64 kareyi FEN'den etiketler |
+| `kamera_hazirla.py` | O1 kamerasıyla paneldeki rehberli toplamanın fotoğraflarını karelere keser |
+| `test_seti_hazirla.py` | ayrılmış karelerden en fazla 500 kesitle `test-seti/` |
+| `modelmaker_veri.py` | sınıf klasörleri → Model Maker COCO biçimi |
+| `config.yaml`, `modelmaker.patch` | Model Maker ayarı (mobilenet_v2_lite, 128 px, AM67A, INT8) ve küçük düzeltme |
+| `egit.sh` | veri çevirme + eğitim + TIDL derleme; sonucu `model/`'e açar |
 
-Eğitim verisi repoda yoktur (`~/veri/` altında tutulur).
+```bash
+bash training/egit.sh ~/veri/kareler ~/veri/telefon_kareler ~/veri/kamera_kareler
+```
