@@ -494,7 +494,7 @@ def oyun_yeni(renk: str = "beyaz"):
     import chess
     from oyun import Motor
     if O.motor is None:
-        O.motor = Motor(sure=0.5)
+        O.motor = Motor(sure=2.0, seviye=20)  # en zor: tam güç, hamle başına 2 sn
     O.board, O.renk = chess.Board(), renk
     O.aday, O.beklenen, O.son_hamle, O.hazir, O.hazir_zaman = None, None, None, False, 0.0
     T.aktif = False  # toplama ile karışmasın
@@ -645,33 +645,43 @@ def otomatik_baslat(tahmin):
 
 def oled_dongusu():
     try:
+        import chess
         import oled
+        import oled_taslar as ot
         ekran = oled.Oled()
     except Exception as e:
         print(f"OLED yok ya da açılamadı: {e}", flush=True)
         return
-    print("OLED: açık", flush=True)
-    son_onay = 0.0
+    print("OLED: açık (piksel taş seti)", flush=True)
+    SET = "piksel"
+    ad = chess.square_name
     while True:
         try:
             d = O.durum if O.aktif else "kapali"
+            b = O.board
             if d in ("kapali", "tahta_bekleniyor"):
-                n = len(O.fark) if O.aktif else None
-                img = oled.ekran("bekle", "TAŞLARI DİZ", f"uymayan kare: {n}" if n else "başlangıç dizilişi")
+                n = len(O.fark) if O.aktif else 0
+                img = ot.ekran("bekle", SET, kucuk=f"uymayan kare: {n}" if n else "başlangıç dizilişi")
             elif d == "motor_hamlesi" and O.beklenen is not None:
-                import chess
-                b = O.board
-                img = oled.ekran("hamle", b.san(O.beklenen),
-                                 f"{chess.square_name(O.beklenen.from_square)} → {chess.square_name(O.beklenen.to_square)}")
+                m = O.beklenen
+                sonra = b.copy()
+                sonra.push(m)
+                ek = "  MAT" if sonra.is_checkmate() else "  +" if sonra.is_check() else ""
+                img = ot.ekran("hamle", SET, b.piece_at(m.from_square).symbol(), ad(m.to_square),
+                               f"{ad(m.from_square)} → {ad(m.to_square)}{ek}")
             elif d in ("dusunuyor", "okunuyor"):
-                img = oled.ekran("dusun", "", "düşünüyor" if d == "dusunuyor" else "okunuyor")
+                m = O.son_hamle if d == "dusunuyor" else None
+                tas = b.piece_at(m.to_square).symbol() if m and b.piece_at(m.to_square) else ""
+                img = ot.ekran("dusun" if d == "dusunuyor" else "okunuyor", SET, tas, ad(m.to_square) if m else "")
             elif d == "onay":
-                img = oled.ekran("tik", "", "tamam")
+                img = ot.ekran("tik", SET)
             elif d == "bitti":
-                b = O.board
-                img = oled.ekran("bitti", "MAT" if b.is_checkmate() else "BERABERE", b.result() + " · yeni oyun: diz")
+                img = ot.ekran("bitti", SET, hamle="MAT" if b.is_checkmate() else "BERABERE",
+                               kucuk=b.result() + " · yeniden diz")
             else:
-                img = oled.ekran("sira")
+                m = O.son_hamle
+                tas = b.piece_at(m.to_square).symbol() if m and b.piece_at(m.to_square) else ""
+                img = ot.ekran("sira", SET, tas, ad(m.to_square) if m else "")
             ekran.goster(img)
         except Exception as e:
             print(f"OLED hatası: {e}", flush=True)
