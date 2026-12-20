@@ -1,0 +1,18 @@
+{
+  "scope": "User-provided physical AM67A O1 run log; fixed demonstration clip, no independent ground truth",
+  "model": "VD02 E30 TIDL INT8",
+  "frames": 330,
+  "commanded_frames": 323,
+  "sample_rate_fps": 6,
+  "views_per_frame": 3,
+  "tidl_calls_per_run": 990,
+  "tidl_offload_nodes": [272, 272],
+  "command_samples_zero_based": [7, 120],
+  "overlay_encoded_during_benchmark": false,
+  "template_off": {"loop_fps": 11.997, "tracking_frames": 58},
+  "template_on": {"loop_fps": 11.897, "tracking_frames": 272, "template_mean_ms": 0.337, "template_p95_ms": 1.694},
+  "relinks": [
+    {"sample": 80, "seconds": 13.333333333333334, "stable_id": 2, "internal_ids": [2, 11]},
+    {"sample": 134, "seconds": 22.333333333333332, "stable_id": 10, "internal_ids": [10, 16]}
+  ]
+}
