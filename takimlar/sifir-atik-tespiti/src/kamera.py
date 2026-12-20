@@ -19,8 +19,20 @@ def _capture_bul():
     return None
 
 
+def _usb_bul():
+    import glob, subprocess
+    for d in sorted(glob.glob('/dev/video*')):
+        try: c = subprocess.run(['v4l2-ctl', '-d', d, '--all'], capture_output=True, text=True, timeout=5).stdout
+        except Exception: continue
+        if 'uvcvideo' in c and 'Video Capture' in c and 'Metadata' not in c.split('Device Caps')[1][:200]: return d
+    return None
+
+
 def boru(a):      # T3 robot-kol ornegiyle denenmis ISP hatti (tiovxisp -> tiovxmultiscaler)
-    if a.kaynak == 'usb': return f'v4l2src device={a.aygit} ! videoconvert ! video/x-raw,format=BGR ! appsink drop=true max-buffers=1 sync=false'
+    if a.kaynak == 'usb':
+        if a.aygit == 'auto': a.aygit = _usb_bul() or '/dev/video2'
+        print(f'[bilgi] USB kamera: {a.aygit}', file=sys.stderr)
+        return f'v4l2src device={a.aygit} ! videoconvert ! video/x-raw,format=BGR ! appsink drop=true max-buffers=1 sync=false'
     aygit = a.aygit if a.aygit != 'auto' else ('/dev/video-imx219-cam0' if os.path.exists('/dev/video-imx219-cam0') else (_capture_bul() or '/dev/video0'))
     subdev = a.subdev if a.subdev != 'auto' else _var('/dev/v4l-imx219-subdev0', '/dev/v4l-subdev2')
     print(f'[bilgi] kamera aygiti: {aygit}, alt aygit: {subdev}', file=sys.stderr)
