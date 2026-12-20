@@ -9,7 +9,7 @@ Robot kolun çöpü alabilmesi için nesnenin türünü ve görüntüdeki yerini
 ## Donanım düzeneği
 
 - T3 Gemstone O1 (TI AM67A)
-- IMX219 kamera, MIPI CSI (CAM0), 1920×1080 ham görüntü; donanım ISP ile işlenip 1280×720'ye küçültülür
+- Kamera: Logitech BRIO USB webcam (`--kaynak usb`). Uygulama IMX219 MIPI CSI kamerayı da destekler (`--kaynak imx219`, 1920×1080 ham görüntü, donanım ISP ile 1280×720); demo kartındaki IMX219 sensörü açılışta tanınmadığı için (I2C `-121`) USB kamera kullanıldı.
 
 ![Düzenek](docs/duzenek.jpg)
 
@@ -26,7 +26,7 @@ source /opt/t3-edgeai-env
 /usr/local/bin/gem-camera-setup
 
 # Canlı kamera (takım klasöründe)
-taskset -c 0,1 python3 src/kamera.py --model model --kaynak imx219 --kaydet cikti.mp4
+taskset -c 0,1 python3 src/kamera.py --model model --kaynak usb --kaydet cikti.mp4   # IMX219 için: --kaynak imx219
 
 # test-seti/ ile değerlendirme (repo kök dizininden)
 sudo python3 olcum/calistir.py --takim sifir-atik-tespiti
