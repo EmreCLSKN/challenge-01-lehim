@@ -26,7 +26,7 @@ Operatör, aynı ağdaki dizüstü ya da tabletin tarayıcısında canlı görü
   - ArduPilot CPU 3'e, İDRAK CPU 0–2'ye sabitlenmiştir; uçuş kontrolü görüntü işlemeden etkilenmez.
 - **Yer istasyonu:** Aynı Wi-Fi ağındaki herhangi bir tarayıcı.
 
-![Düzenek](docs/duzenek.jpg)
+Düzenek (drone gövdesi, 45° aşağı bakan iki kamera, T3-GEM-O1) demo videosunda açıkça görülmektedir: https://youtube.com/shorts/79EsaLnPbRw
 
 ### İşlem hattı ve kullanılan hızlandırıcılar
 
