@@ -197,7 +197,7 @@ Süre, PNG dosyasının okunmasından sınıf seçimine kadar ölçülür. Model
 
 ## Demo videosu
 
-Yarışma videosunun bağlantısı henüz yayımlanmadı.
+[İZGE yarışma demosunu YouTube’da izleyin](https://youtu.be/E7hfipG1nS8)
 
 ## Bu yarışmadaki katkı
 
