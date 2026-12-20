@@ -71,7 +71,7 @@ Sınıf başına AP50 (emülasyon): teneke 0,47, pet şişe 0,58, kağıt 0,35, 
 
 ## Demo videosu
 
-Demo, kartta C7x üzerinde `src/kamera.py` ile test-seti görüntülerinden (kayıtlı görüntü, canlı kamera değil) çekilmiştir. Bağlantı eklenecek.
+Demo, kartta C7x üzerinde `src/kamera.py` ile test-seti görüntülerinden (kayıtlı görüntü, canlı kamera değil) çekilmiştir. Video: https://youtu.be/HUxRaWlkAH8
 
 ## Bu yarışmadaki katkı
 
