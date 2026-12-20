@@ -1,0 +1,12 @@
+{
+    "onnx":  "takimlar/azizvision/model/simlpe_2d.onnx",
+    "artifacts_folder":  "takimlar/azizvision/model/simlpe_2d_tidl",
+    "tensor_bits":  16,
+    "kalibrasyon_kare":  64,
+    "kalibrasyon_kaynak":  "24 uc pencere (girdi+cikti tepe degerine gore) + 40 rastgele JAAD/CMU egitim penceresi",
+    "derleyici":  "edgeai-tidl-tools 11_00_06_00 (AM67A), WSL Ubuntu 22.04",
+    "c7x_dugum":  "43/43, 1 alt-graf",
+    "allowed_node_dosyalari":  [
+                                   "takimlar/azizvision/model/simlpe_2d_tidl/allowedNode.txt"
+                               ]
+}

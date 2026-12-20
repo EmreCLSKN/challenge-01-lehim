@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AzizVision — Proaktif Yaya–Araç Çarpışma Uyarısı | T3 Gemstone O1 Edge AI</title>
+  <style>
+    :root {
+      --bg: #070a0f;
+      --bg-grid: rgba(56, 189, 248, 0.032);
+      --surface: #0d121a;
+      --surface-2: #121925;
+      --surface-3: #182233;
+      --border: #1e2a3d;
+      --border-hi: #2f4260;
+      --text: #edf2f7;
+      --muted: #8a9bb5;
+      --dim: #55657d;
+      --green: #22e568;
+      --green-soft: rgba(34, 229, 104, 0.13);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.15);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.16);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.13);
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--sans);
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(var(--bg-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px),
+        radial-gradient(ellipse 75% 45% at 78% 0%, rgba(34, 229, 104, 0.08), transparent 60%),
+        radial-gradient(ellipse 60% 40% at 15% 12%, rgba(56, 189, 248, 0.06), transparent 55%);
+      background-size: 32px 32px, 32px 32px, 100% 100%, 100% 100%;
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: clip;
+    }
+    a { color: inherit; text-decoration: none; }
+    code {
+      font-family: var(--mono);
+      font-size: 0.88em;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      color: #bae6fd;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .container { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+
+    /* Ust Bar */
+    header {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(7, 10, 15, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-between;
+      min-height: 62px; gap: 16px; flex-wrap: wrap; padding: 8px 0;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 800; font-size: 17px; letter-spacing: 0.06em;
+    }
+    .brand-mark {
+      width: 28px; height: 28px; border-radius: 7px;
+      background: var(--green-soft); border: 1px solid rgba(34, 229, 104, 0.4);
+      display: grid; place-items: center; color: var(--green);
+    }
+    .brand span.accent { color: var(--green); }
+    .nav-chip {
+      font-family: var(--mono); font-size: 10px; font-weight: 700;
+      color: var(--cyan); background: var(--cyan-soft);
+      border: 1px solid rgba(56, 189, 248, 0.3); padding: 2px 7px; border-radius: 4px;
+    }
+    .nav-links {
+      display: flex; align-items: center; gap: 18px;
+      font-size: 13px; font-weight: 600; color: var(--muted); flex-wrap: wrap;
+    }
+    .nav-links a { transition: color 0.15s; }
+    .nav-links a:hover { color: var(--text); }
+    .nav-cta {
+      font-family: var(--mono); font-size: 12px; font-weight: 700;
+      padding: 6px 11px; border-radius: 6px;
+      border: 1px solid var(--border-hi); background: var(--surface-2); color: var(--text);
+    }
+    .nav-cta:hover { border-color: var(--green); color: var(--green); }
+
+    /* Hero */
+    .hero { padding: 48px 0 40px; }
+    .hero-grid { display: grid; grid-template-columns: 1fr 1.12fr; gap: 32px; align-items: start; }
+    .hero-grid > *, .grid-2 > *, .grid-3 > *, .grid-4 > *, .grid-5 > *, .demo-grid > * { min-width: 0; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: 100%;
+      padding: 5px 12px; border-radius: 6px;
+      background: var(--green-soft); border: 1px solid rgba(34, 229, 104, 0.35);
+      color: #86efac; font-family: var(--mono); font-size: 11px; font-weight: 700;
+      letter-spacing: 0.04em; margin-bottom: 16px;
+    }
+    .badge i {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+      box-shadow: 0 0 8px var(--green); display: inline-block;
+    }
+    h1 {
+      font-size: clamp(32px, 4.4vw, 48px); line-height: 1.09;
+      letter-spacing: -0.025em; margin-bottom: 16px; font-weight: 800;
+    }
+    h1 .hl { color: var(--green); }
+    .hero-lead { color: var(--muted); font-size: 15.5px; margin-bottom: 24px; max-width: 540px; }
+    .cta-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 26px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 9px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 700;
+      border: 1px solid var(--border-hi); background: var(--surface-2); color: var(--text);
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+      cursor: pointer; white-space: nowrap;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: #4f6991; background: var(--surface-3); }
+    .btn.primary {
+      background: var(--green); color: #051c0c; border-color: var(--green);
+      box-shadow: 0 0 24px rgba(34, 229, 104, 0.2);
+    }
+    .btn.primary:hover { background: #4ade80; border-color: #4ade80; }
+
+    /* KPI Seridi */
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 9px;
+      padding: 12px 14px; position: relative; overflow: hidden;
+    }
+    .kpi::before {
+      content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--green);
+    }
+    .kpi.cyan::before { background: var(--cyan); }
+    .kpi.amber::before { background: var(--amber); }
+    .kpi-val {
+      font-family: var(--mono); font-size: 22px; font-weight: 800;
+      font-variant-numeric: tabular-nums; line-height: 1.15; color: var(--text);
+    }
+    .kpi-lbl {
+      font-family: var(--mono); font-size: 11px; color: var(--muted);
+      margin-top: 3px; letter-spacing: 0.02em;
+    }
+
+    /* Interaktif Simulasyon Kokpit Karti */
+    .sim-card {
+      background: var(--surface); border: 1px solid var(--border-hi); border-radius: 12px;
+      overflow: hidden; box-shadow: 0 20px 56px rgba(0, 0, 0, 0.55);
+    }
+    .sim-bar {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface-2);
+      font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.04em;
+    }
+    .ttc-pill {
+      padding: 4px 10px; border-radius: 5px; font-weight: 800; font-size: 11px; letter-spacing: 0.06em;
+      background: var(--green-soft); color: #86efac; border: 1px solid rgba(34, 229, 104, 0.35);
+      font-variant-numeric: tabular-nums;
+    }
+    .ttc-pill.warn { background: var(--amber-soft); color: #fcd34d; border-color: rgba(245, 158, 11, 0.5); }
+    .ttc-pill.danger {
+      background: var(--red); color: #fff; border-color: #fca5a5;
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.55);
+    }
+    .sim-canvas-wrap { position: relative; background: #06090e; }
+    canvas#simCanvas { display: block; width: 100%; height: auto; aspect-ratio: 560 / 330; }
+    .sim-controls {
+      padding: 11px 14px; border-top: 1px solid var(--border); background: var(--surface-2);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .sim-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .seg-group { display: inline-flex; flex-wrap: wrap; gap: 5px; }
+    .seg-btn {
+      font-family: var(--mono); font-size: 11px; font-weight: 700;
+      padding: 5px 9px; border-radius: 6px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+      transition: all 0.14s;
+    }
+    .seg-btn:hover { color: var(--text); border-color: var(--border-hi); }
+    .seg-btn.active { background: var(--green-soft); color: var(--green); border-color: rgba(34, 229, 104, 0.45); }
+    .seg-btn.hz.active { background: var(--cyan-soft); color: var(--cyan); border-color: rgba(56, 189, 248, 0.45); }
+    .scrub-row { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+    .scrub-row input[type=range] {
+      flex: 1; accent-color: var(--green); cursor: pointer; height: 4px;
+    }
+    .sim-legend {
+      display: flex; gap: 14px; flex-wrap: wrap; padding: 9px 14px;
+      border-top: 1px solid var(--border); font-size: 11.5px; color: var(--muted);
+      background: var(--surface);
+    }
+    .sim-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Bolumler */
+    section { padding: 52px 0; border-top: 1px solid rgba(30, 42, 61, 0.8); }
+    .sec-tag {
+      font-family: var(--mono); font-size: 11px; text-transform: uppercase;
+      letter-spacing: 0.12em; color: var(--green); font-weight: 700; margin-bottom: 8px;
+    }
+    h2 { font-size: clamp(22px, 3vw, 31px); line-height: 1.2; letter-spacing: -0.015em; margin-bottom: 12px; }
+    .sec-lead { color: var(--muted); max-width: 780px; margin-bottom: 24px; font-size: 14.5px; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 18px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .card.highlight {
+      border-color: rgba(34, 229, 104, 0.45);
+      background: linear-gradient(180deg, rgba(34, 229, 104, 0.06), var(--surface) 60%);
+    }
+    .card.warn-card {
+      border-color: rgba(245, 158, 11, 0.4);
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.06), var(--surface) 60%);
+    }
+    .card h3 { font-size: 15.5px; font-weight: 700; }
+    .card p { font-size: 13.5px; color: var(--muted); }
+    .step-num {
+      font-family: var(--mono); font-size: 11px; font-weight: 700;
+      color: var(--cyan); letter-spacing: 0.08em;
+    }
+    .card-list { list-style: none; display: flex; flex-direction: column; gap: 7px; margin-top: 4px; }
+    .card-list li {
+      font-size: 13.5px; color: var(--muted); padding-left: 16px; position: relative;
+    }
+    .card-list li::before {
+      content: "▸"; position: absolute; left: 0; color: var(--green); font-size: 12px;
+    }
+    .card-list.bad li::before { content: "×"; color: var(--red); font-weight: 800; }
+
+    /* Mimari SVG Kutusu */
+    .arch-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; margin-bottom: 18px; overflow-x: auto; max-width: 100%;
+    }
+    .arch-box svg { display: block; width: 100%; min-width: 720px; height: auto; }
+
+    /* Sekmeler */
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .tab-btn {
+      font-family: var(--mono); font-size: 12px; font-weight: 700;
+      padding: 8px 14px; border-radius: 7px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+      transition: all 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); border-color: var(--border-hi); }
+    .tab-btn.active {
+      background: var(--green-soft); color: var(--green); border-color: rgba(34, 229, 104, 0.5);
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* Tablolar */
+    .table-wrap {
+      overflow-x: auto; max-width: 100%; border: 1px solid var(--border); border-radius: 10px;
+      background: var(--surface); margin-bottom: 16px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td {
+      padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+    th {
+      background: var(--surface-2); color: #f8fafc; font-family: var(--mono);
+      font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700;
+    }
+    td.num, th.num { text-align: right; font-family: var(--mono); white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(56, 189, 248, 0.03); }
+    .best { color: #86efac; font-weight: 700; }
+    .warn-txt { color: #fcd34d; font-weight: 600; }
+    .ci { color: var(--muted); font-size: 12px; font-weight: 400; }
+    .pill {
+      display: inline-block; font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+      padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border);
+    }
+    .pill.good { color: #86efac; background: var(--green-soft); border-color: rgba(34, 229, 104, 0.35); }
+    .pill.neutral { color: var(--muted); background: var(--surface-2); }
+    .pill.info { color: var(--cyan); background: var(--cyan-soft); border-color: rgba(56, 189, 248, 0.35); }
+
+    /* Hiz cubugu */
+    .bar-cell { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+    .bar-track { width: 72px; height: 6px; background: #0a0f17; border-radius: 3px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--green); border-radius: 3px; }
+
+    /* Kart Donanim Saglik Seridi */
+    .hw-panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; margin-bottom: 20px;
+    }
+    .hw-panel-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      margin-bottom: 12px; font-family: var(--mono); font-size: 11px; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+    }
+    .hw-stat {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 13px 14px; display: flex; flex-direction: column; gap: 5px;
+    }
+    .hw-stat-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .hw-stat-k { font-family: var(--mono); font-size: 10.5px; font-weight: 700; color: var(--muted); letter-spacing: 0.06em; }
+    .hw-stat-v { font-family: var(--mono); font-size: 19px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+    .hw-stat-bar { height: 4px; background: #070a0f; border-radius: 2px; overflow: hidden; }
+    .hw-stat-bar > i { display: block; height: 100%; border-radius: 2px; }
+    .hw-stat-sub { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+    /* Durustluk / Not Kutusu */
+    .callout {
+      background: var(--surface-2); border: 1px solid var(--border-hi);
+      border-left: 3px solid var(--cyan); border-radius: 8px;
+      padding: 15px 18px; font-size: 13.5px; color: var(--muted);
+    }
+    .callout strong { color: var(--text); }
+    .callout ul { margin: 8px 0 0 18px; display: flex; flex-direction: column; gap: 5px; }
+
+    /* Demo & Komut Kutusu */
+    .demo-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
+    .demo-box {
+      border: 1.5px dashed var(--border-hi); border-radius: 12px; padding: 34px 24px;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      text-align: center; background: var(--surface); gap: 10px;
+    }
+    .demo-icon {
+      width: 48px; height: 48px; border-radius: 50%;
+      background: var(--green-soft); border: 1px solid rgba(34, 229, 104, 0.4);
+      display: grid; place-items: center; color: var(--green);
+    }
+    .cmd-block {
+      background: #06090e; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px 14px; font-family: var(--mono); font-size: 12px; color: #bae6fd;
+      overflow-x: auto; line-height: 1.65; white-space: pre; margin: 0;
+    }
+    .cmd-block .cm { color: var(--dim); }
+
+    footer {
+      border-top: 1px solid var(--border); padding: 32px 0 44px;
+      color: var(--muted); font-size: 13px; background: rgba(7, 10, 15, 0.7);
+    }
+    .footer-grid { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 18px; }
+    .footer-links { display: flex; gap: 16px; flex-wrap: wrap; font-family: var(--mono); font-size: 12px; }
+    .footer-links a:hover { color: var(--green); }
+
+    @media (max-width: 960px) {
+      .hero-grid, .demo-grid, .grid-2, .grid-3, .grid-4, .grid-5 { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 540px) {
+      .kpi-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="9" opacity="0.45"/>
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+          </svg>
+        </span>
+        <span>AZIZ<span class="accent">VISION</span></span>
+        <span class="nav-chip">T3-GEM-O1</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#fark">Sorun</a>
+        <a href="#mimari">Mimari</a>
+        <a href="#donanim">Donanım &amp; Hız</a>
+        <a href="#olcumler">Dürüst Ölçümler</a>
+        <a href="#demo">Demo</a>
+        <a href="#gizlilik">Gizlilik</a>
+        <a class="nav-cta" href="https://github.com/I-Like-Neural-Nets/AzizVision" target="_blank" rel="noreferrer">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero" style="border-top:none;">
+      <div class="container hero-grid">
+        <div>
+          <div class="badge"><i></i>T3 GEMSTONE O1 · TI AM67A / J722S · %100 ÇEVRİMDIŞI EDGE AI</div>
+          <h1>Çarpışma olmadan <span class="hl">2 saniye önce</span> gör.</h1>
+          <p class="hero-lead">
+            AzizVision, sabit bir sokak veya yaya geçidi kamerasından yayanın 17 eklemli gelecek pozunu
+            (<strong>yeşil hayalet iskelet</strong>) ve yaklaşan aracın yörüngesini <strong>+0.5 / +1.0 / +2.0 sn</strong>
+            ileri tahmin ederek bulut bağlantısı olmadan yerel <strong>TTC çarpışma uyarısı</strong> üretir.
+          </p>
+          <div class="cta-row">
+            <a class="btn primary" href="#olcumler">Dürüst Metrikler</a>
+            <a class="btn" href="#donanim">C7x Donanım Hızı</a>
+            <a class="btn" href="https://github.com/I-Like-Neural-Nets/AzizVision/releases/tag/data-v1" target="_blank" rel="noreferrer">Veri Paketi (data-v1) ↗</a>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-val">600 / 600</div>
+              <div class="kpi-lbl">%100 C7x DSP Düğümü (3 Model)</div>
+            </div>
+            <div class="kpi cyan">
+              <div class="kpi-val">65.1×</div>
+              <div class="kpi-lbl">C7x DSP vs Cortex-A53 Hızlanma</div>
+            </div>
+            <div class="kpi amber">
+              <div class="kpi-val">13.38 FPS</div>
+              <div class="kpi-lbl">4 Yaya Uçtan Uca (2.000 Kare Stres)</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-val">0.00%</div>
+              <div class="kpi-lbl">Anatomik Kemik Uzunluğu Hatası</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interaktif Simulasyon Kokpiti -->
+        <div class="sim-card">
+          <div class="sim-bar">
+            <span>O1 C7x · 20 FPS · SOKAK GEÇİDİ SİMÜLASYONU</span>
+            <span id="ttcBadge" class="ttc-pill">GÜVENLİ</span>
+          </div>
+          <div class="sim-canvas-wrap">
+            <canvas id="simCanvas" width="560" height="330"></canvas>
+          </div>
+          <div class="sim-controls">
+            <div class="sim-row">
+              <div class="seg-group" role="group" aria-label="Senaryo seçimi">
+                <button class="seg-btn active" data-sc="cross" type="button">Geçiş Riski</button>
+                <button class="seg-btn" data-sc="curb" type="button">Kaldırımda Bekleyen</button>
+                <button class="seg-btn" data-sc="stop" type="button">Ani Durma</button>
+              </div>
+              <div class="seg-group" role="group" aria-label="Öngörü ufukları">
+                <button class="seg-btn hz active" data-hz="0.5" type="button">+0.5s</button>
+                <button class="seg-btn hz active" data-hz="1.0" type="button">+1.0s</button>
+                <button class="seg-btn hz" data-hz="2.0" type="button">+2.0s</button>
+              </div>
+            </div>
+            <div class="scrub-row">
+              <button id="playBtn" class="seg-btn active" type="button" style="min-width:74px;">Duraklat</button>
+              <input id="simScrub" type="range" min="0" max="420" value="0" aria-label="Simülasyon zamanı">
+              <span id="simTime" style="min-width:44px;text-align:right;font-variant-numeric:tabular-nums;">0.00s</span>
+            </div>
+          </div>
+          <div class="sim-legend">
+            <span><i class="dot" style="background:#38bdf8;"></i>Mevcut 17-Eklem Poz</span>
+            <span><i class="dot" style="background:#22e568;"></i>Yeşil Hayalet (+0.5/+1.0/+2.0s)</span>
+            <span><i class="dot" style="background:rgba(34,229,104,0.45);border:1px solid #22e568;"></i>Conformal q90 Alanı</span>
+            <span><i class="dot" style="background:#f59e0b;"></i>Araç Singer Rotası</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 01 · PROBLEM & FARK -->
+    <section id="fark">
+      <div class="container">
+        <div class="sec-tag">01 · Problem &amp; Mühendislik Farkı</div>
+        <h2>Klasik kamera yalnız “şimdi”yi görür; AzizVision yayanın adım niyetini okur.</h2>
+        <p class="sec-lead">
+          40–50 km/sa hızla ilerleyen bir araç saniyede 11–14 metre yol alır. Standart kutu tabanlı kameralar
+          yaya şeride indikten sonra tepki verirken, AzizVision omuz dönüşü, adım ivmesi ve kök hareketini
+          birleştirerek çarpışma olasılığını önceden hesaplar.
+        </p>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Klasik Tepkisel Tespit</h3>
+            <ul class="card-list bad">
+              <li>Yalnızca anlık sınırlayıcı kutu (bbox) üretir; yönelimi ve duruş fazını görmez.</li>
+              <li>Yaya araç şeridine girdikten sonra alarm verir — fren mesafesi kaybedilir.</li>
+              <li>Kaldırım kenarında bekleyen yayalarla şeride adım atanları ayırt edemediğinden yanlış alarm üretir.</li>
+              <li>Bulut sunucuya video akışı gerektirirse ağ gecikmesi ve gizlilik riski doğar.</li>
+            </ul>
+          </div>
+          <div class="card highlight">
+            <h3 style="color:#86efac;">AzizVision Proaktif Hibrit Öngörü</h3>
+            <ul class="card-list">
+              <li><code>YOLOX-s-pose</code> (17 eklem) + özel <code>SiMLPe2D</code> DCT-MLP ile 0.5–2.0 sn geleceği öngörür.</li>
+              <li><strong>Singer OU sönümlü ivme Kalman</strong> kök öngörüsü parabolik savrulmayı engeller.</li>
+              <li>Ağaç sıralı kinematik projeksiyonla <strong>%0.00008 (~%0.0)</strong> kemik uzunluğu hatası garanti edilir.</li>
+              <li>T3 Gemstone O1 üzerinde %100 yerel, internetsiz, KVKK/gizlilik dostu çalışır.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 · SISTEM MIMARISI -->
+    <section id="mimari">
+      <div class="container">
+        <div class="sec-tag">02 · Sistem Mimarisi (İki Aşamalı Paralel Boru Hattı)</div>
+        <h2>Tek T3-GEM-O1 kartında C7x DSP + Cortex-A53 eşzamanlı akışı</h2>
+        <p class="sec-lead">
+          Boru hattında C7x hızlandırıcısı bir sonraki karenin tespitlerini yaparken, Cortex-A53 CPU aynı anda
+          mevcut karenin kamera titreme telafisi, çoklu takip, toplu öngörü ve TTC kesişimini tamamlar.
+        </p>
+
+        <!-- Inline SVG Mimari Semasi -->
+        <div class="arch-box">
+          <svg viewBox="0 0 980 235" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AzizVision T3-GEM-O1 boru hattı mimarisi">
+            <defs>
+              <marker id="arrG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#22e568"/>
+              </marker>
+              <marker id="arrC" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+              </marker>
+              <marker id="arrA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/>
+              </marker>
+            </defs>
+
+            <!-- C7x DSP Seridi -->
+            <rect x="195" y="10" width="535" height="96" rx="10" fill="rgba(34,229,104,0.06)" stroke="#22e568" stroke-opacity="0.35" stroke-dasharray="5 4"/>
+            <text x="208" y="28" fill="#86efac" font-family="ui-monospace,monospace" font-size="11" font-weight="700">C7x DSP + MMA HIZLANDIRICI (TIDLExecutionProvider · 600/600 DÜĞÜM %100)</text>
+
+            <!-- Cortex-A53 Seridi -->
+            <rect x="195" y="124" width="535" height="98" rx="10" fill="rgba(56,189,248,0.05)" stroke="#38bdf8" stroke-opacity="0.32" stroke-dasharray="5 4"/>
+            <text x="208" y="142" fill="#7dd3fc" font-family="ui-monospace,monospace" font-size="11" font-weight="700">CORTEX-A53 CPU (PARALEL · VEKTÖRİZE TOPLU ÖNGÖRÜ)</text>
+
+            <!-- Kutu 1: Kamera -->
+            <rect x="14" y="68" width="142" height="94" rx="9" fill="#121925" stroke="#2f4260" stroke-width="1.5"/>
+            <text x="28" y="92" fill="#38bdf8" font-family="ui-monospace,monospace" font-size="10" font-weight="700">GİRDİ</text>
+            <text x="28" y="113" fill="#edf2f7" font-family="system-ui,sans-serif" font-size="14" font-weight="700">Sabit Kamera</text>
+            <text x="28" y="132" fill="#8a9bb5" font-family="ui-monospace,monospace" font-size="11">USB / MIPI CSI</text>
+            <text x="28" y="149" fill="#8a9bb5" font-family="ui-monospace,monospace" font-size="11">20 FPS · Çevrimdışı</text>
+
+            <!-- Kutu 2: YOLOX-s-pose -->
+            <rect x="210" y="38" width="160" height="58" rx="8" fill="#0d121a" stroke="#22e568" stroke-width="1.4"/>
+            <text x="222" y="57" fill="#edf2f7" font-family="system-ui,sans-serif" font-size="13" font-weight="700">YOLOX-s-pose</text>
+            <text x="222" y="74" fill="#86efac" font-family="ui-monospace,monospace" font-size="10.5">640×640 · 17 Eklem</text>
+            <text x="222" y="88" fill="#8a9bb5" font-family="ui-monospace,monospace" font-size="10">274/274 C7x · 43.1 ms</text>
+
+            <!-- Kutu 3: YOLOX-nano-veh -->
+            <rect x="386" y="38" width="155" height="58" rx="8" fill="#0d121a" stroke="#22e568" stroke-width="1.4"/>
+            <text x="398" y="57" fill="#edf2f7" font-family="system-ui,sans-serif" font-size="13" font-weight="700">YOLOX-nano-veh</text>
+            <text x="398" y="74" fill="#86efac" font-family="ui-monospace,monospace" font-size="10.5">416×416 · 2 karede 1</text>
+            <text x="398" y="88" fill="#8a9bb5" font-family="ui-monospace,monospace" font-size="10">283/283 C7x · 10.1 ms</text>
+
+            <!-- Kutu 4: SiMLPe2D -->
+            <rect x="557" y="38" width="158" height="58" rx="8" fill="#0d121a" stroke="#22e568" stroke-width="1.8"/>
+            <text x="569" y="57" fill="#edf2f7" font-family="system-ui,sans-serif" font-size="13" font-weight="700">SiMLPe2D (16-bit)</text>
+            <text x="569" y="74" fill="#86efac" font-family="ui-monospace,monospace" font-size="10.5">96 ch · 231K param</text>
+            <text x="569" y="88" fill="#8a9bb5" font-family="ui-monospace,monospace" font-size="10">43/43 C7x · (1,34,1,24)</text>
+
+            <!-- Kutu 5: Titreme + Takip -->
+            <rect x="210" y="152" width="160" height="58" rx="8" fill="#0d121a" stroke="#38bdf8" stroke-width="1.4"/>
+            <text x="222" y="171" fill="#edf2f7" font-family="system-ui,sans-serif" font-size="13" font-weight="700">Titreme + Takipçi</text>
+            <text x="222" y="188" fill="#7dd3fc" font-family="ui-monospace,monospace" font-size="10.5">LK Akış + RANSAC</text>
+            <text x="222" y="202" fill="#8a9bb5" font-family="ui-monospace,monospace" font-size="10">IoU + Kalman Eşleme</text>
+
+            <!-- Kutu 6: Singer Kalman -->
+            <rect x="386" y="152" width="155" height="58" rx="8" fill="#0d121a" stroke="#38bdf8" stroke-width="1.4"/>
+            <text x="398" y="171" fill="#edf2f7" font-family="system-ui,sans-serif" font-size="13" font-weight="700">Singer OU Kalman</text>
+            <text x="398" y="188" fill="#7dd3fc" font-family="ui-monospace,monospace" font-size="10.5">α=4.0 · Uyarlanır R</text>
+            <text x="398" y="202" fill="#8a9bb5" font-family="ui-monospace,monospace" font-size="10">Vektörize Kök + Araç</text>
+
+            <!-- Kutu 7: Kemik Projeksiyonu -->
+            <rect x="557" y="152" width="158" height="58" rx="8" fill="#0d121a" stroke="#38bdf8" stroke-width="1.4"/>
+            <text x="569" y="171" fill="#edf2f7" font-family="system-ui,sans-serif" font-size="13" font-weight="700">Kemik Projeksiyonu</text>
+            <text x="569" y="188" fill="#7dd3fc" font-family="ui-monospace,monospace" font-size="10.5">Ağaç Sıralı %0.0 Hata</text>
+            <text x="569" y="202" fill="#8a9bb5" font-family="ui-monospace,monospace" font-size="10">Hız Sınırı + q90</text>
+
+            <!-- Kutu 8: Cikti -->
+            <rect x="768" y="64" width="198" height="104" rx="9" fill="#121925" stroke="#f59e0b" stroke-width="1.8"/>
+            <text x="782" y="88" fill="#f59e0b" font-family="ui-monospace,monospace" font-size="10" font-weight="700">PROAKTİF ÇIKTI</text>
+            <text x="782" y="110" fill="#edf2f7" font-family="system-ui,sans-serif" font-size="14" font-weight="700">TTC Uyarı + HUD</text>
+            <text x="782" y="130" fill="#fcd34d" font-family="ui-monospace,monospace" font-size="11">Şerit Poligon Kesişimi</text>
+            <text x="782" y="148" fill="#86efac" font-family="ui-monospace,monospace" font-size="11">Yeşil Hayalet + MJPEG</text>
+
+            <!-- Oklar -->
+            <path d="M156 104 L182 104 L182 67 L207 67" fill="none" stroke="#22e568" stroke-width="1.8" marker-end="url(#arrG)"/>
+            <path d="M156 126 L182 126 L182 181 L207 181" fill="none" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrC)"/>
+            <path d="M370 67 L383 67" fill="none" stroke="#22e568" stroke-width="1.8" marker-end="url(#arrG)"/>
+            <path d="M370 181 L383 181" fill="none" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrC)"/>
+            <path d="M541 181 L554 181" fill="none" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrC)"/>
+            <path d="M636 96 L636 149" fill="none" stroke="#22e568" stroke-width="1.6" stroke-dasharray="3 3" marker-end="url(#arrG)"/>
+            <path d="M715 67 L742 67 L742 104 L765 104" fill="none" stroke="#f59e0b" stroke-width="1.8" marker-end="url(#arrA)"/>
+            <path d="M715 181 L742 181 L742 132 L765 132" fill="none" stroke="#f59e0b" stroke-width="1.8" marker-end="url(#arrA)"/>
+          </svg>
+        </div>
+
+        <div class="grid-5">
+          <div class="card">
+            <div class="step-num">ADIM 01</div>
+            <h3>Sabit Kamera</h3>
+            <p>20 FPS yerel okuma; uyarlamalı LK optik akış + RANSAC ile direk sallanması telafisi.</p>
+          </div>
+          <div class="card">
+            <div class="step-num">ADIM 02</div>
+            <h3>C7x Tespit</h3>
+            <p><code>YOLOX-s-pose</code> (17 eklem) + <code>YOLOX-nano</code> (2 karede 1, arada Kalman ilerletme).</p>
+          </div>
+          <div class="card">
+            <div class="step-num">ADIM 03</div>
+            <h3>SiMLPe2D (16-bit)</h3>
+            <p>96 kanal × 4 blok, 231.010 parametre, <code>(1,34,1,24)</code> NCHW; yalnız <code>Conv/Relu/Add</code>.</p>
+          </div>
+          <div class="card">
+            <div class="step-num">ADIM 04</div>
+            <h3>Fizik &amp; Kemik</h3>
+            <p>Singer OU Kalman (<code>α=4.0</code>) kök öngörüsü + ağaç sıralı %0.0 kemik projeksiyonu.</p>
+          </div>
+          <div class="card highlight">
+            <div class="step-num" style="color:var(--amber);">ADIM 05</div>
+            <h3>TTC &amp; Kokpit</h3>
+            <p>Şerit poligonu + split-conformal <code>q90</code> kesişimi → canlı HUD &amp; MJPEG web panel.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 · DONANIM HIZI, KALABALIK & TITREME -->
+    <section id="donanim">
+      <div class="container">
+        <div class="sec-tag">03 · T3 Gemstone O1 Donanım Ölçümleri</div>
+        <h2>%100 C7x hızlandırma, kalabalık ölçekleme ve 2.000 kare kararlılık</h2>
+        <p class="sec-lead">
+          Tüm süreler gerçek <strong>T3 Gemstone O1 (<code>o1-04</code>, TI AM67A / J722S, <code>t3-gem-o1-edgeai 11.0</code>)</strong>
+          kartında ölçülmüştür. Üç modelin <strong>600 / 600</strong> düğümü C7x/MMA üzerinde çalışır (0 CPU düğümü).
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Aşama / Model (T3-GEM-O1)</th>
+                <th>C7x Düğüm (Alt-graf)</th>
+                <th class="num">C7x Ort. / p95</th>
+                <th class="num">C7x FPS</th>
+                <th class="num">A53 CPU Ort.</th>
+                <th class="num">Hızlanma</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Stage 1A · <code>YOLOX-s-pose</code> (640×640)</td>
+                <td><span class="pill good">274 / 274 (%100)</span></td>
+                <td class="num best">43.14 / 43.29 ms</td>
+                <td class="num best">23.18</td>
+                <td class="num">3.178,96 ms</td>
+                <td class="num"><div class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="best">73.7×</span></div></td>
+              </tr>
+              <tr>
+                <td>Stage 1B · <code>YOLOX-nano-veh</code> (416×416)</td>
+                <td><span class="pill good">283 / 283 (%100)</span></td>
+                <td class="num best">10.14 / 10.43 ms</td>
+                <td class="num best">98.65</td>
+                <td class="num">386,86 ms</td>
+                <td class="num"><div class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:52%"></div></div><span class="best">38.2×</span></div></td>
+              </tr>
+              <tr>
+                <td>Stage 2B · <code>simlpe_2d</code> (1×34×1×24, özel)*</td>
+                <td><span class="pill good">43 / 43 (%100)</span></td>
+                <td class="num best">1.53 / 1.73 ms</td>
+                <td class="num best">653.19</td>
+                <td class="num">1,66 ms</td>
+                <td class="num"><span class="best">1.1×</span></td>
+              </tr>
+              <tr style="background:rgba(34,229,104,0.05);">
+                <td><strong>Toplam 3-Model Çıkarım (seri, tek C7x)</strong></td>
+                <td><span class="pill good">600 / 600 (%100)</span></td>
+                <td class="num best">54.81 ms</td>
+                <td class="num best">18.24</td>
+                <td class="num">3.567,48 ms</td>
+                <td class="num best">65.1×</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="font-size:12px;color:var(--dim);margin:-8px 0 20px;">
+          * <code>simlpe_2d</code> tekil çıkarım satırı 64-kanal INT8 ölçümüdür; teslim edilen 96-kanal 16-bit modelin resmî <code>olcum/calistir.py</code> öngörü aşaması hızı <strong>74.18 FPS (13.48 ms ort. / 14.59 ms p95)</strong>.
+        </p>
+
+        <!-- Kart Donanim & Saglik Telemetrisi (CPU, RAM, GPU/C7x, Sicaklik) -->
+        <div class="hw-panel">
+          <div class="hw-panel-head">
+            <span>T3-GEM-O1 Kart Donanım &amp; Sağlık Özeti (2.000 Kare Stres Testi)</span>
+            <span class="pill info">TI AM67A / J722S · Canlı Panelde Anlık İzlenir</span>
+          </div>
+          <div class="grid-4">
+            <div class="hw-stat">
+              <div class="hw-stat-top"><span class="hw-stat-k">CPU</span><span class="pill info">4× A53</span></div>
+              <div class="hw-stat-v">Cortex-A53</div>
+              <div class="hw-stat-bar"><i style="width:52%;background:var(--cyan);"></i></div>
+              <div class="hw-stat-sub">Paralel iş parçacığında takip, Singer Kalman, kemik &amp; titreme telafisi; <strong>ısıl kısma yok</strong> (150.0 → 149.4 ms).</div>
+            </div>
+            <div class="hw-stat">
+              <div class="hw-stat-top"><span class="hw-stat-k">RAM / RSS</span><span class="pill good">SIZINTI YOK</span></div>
+              <div class="hw-stat-v" style="color:var(--cyan);">563.6 MB</div>
+              <div class="hw-stat-bar"><i style="width:22%;background:var(--cyan);"></i></div>
+              <div class="hw-stat-sub">2.52 GB Linux RAM (4 GB LPDDR4). 2.000 karede süreç RSS <code>563.2 → 563.6 MB</code> (tam sistem +15 MB sonrası sabit).</div>
+            </div>
+            <div class="hw-stat">
+              <div class="hw-stat-top"><span class="hw-stat-k">GPU / C7x DSP</span><span class="pill good">2/2 AKTİF</span></div>
+              <div class="hw-stat-v" style="color:var(--green);">4 TOPS C7x</div>
+              <div class="hw-stat-bar"><i style="width:100%;background:var(--green);"></i></div>
+              <div class="hw-stat-sub">3 yapay zekâ modelinin <strong>600/600 (%100)</strong> düğümü C7x+MMA'da çalışır; PowerVR GPU (<code>pvrsrvkm</code>) ekran/boşta.</div>
+            </div>
+            <div class="hw-stat">
+              <div class="hw-stat-top"><span class="hw-stat-k">SoC SICAKLIK</span><span class="pill good">STABİL</span></div>
+              <div class="hw-stat-v" style="color:var(--amber);">60.8 → 68.5 °C</div>
+              <div class="hw-stat-bar"><i style="width:62%;background:var(--amber);"></i></div>
+              <div class="hw-stat-sub"><code>main0 / main1 / main2</code> termal bölgeleri sürekli 2.000 kare yük altında kararlı; frekans düşüşü gözlenmedi.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <!-- Kalabalik ve Boru Hatti Tablosu -->
+          <div>
+            <h3 style="font-size:15px;margin-bottom:10px;">Kalabalık &amp; Boru Hattı Optimizasyonu (4 Yaya, T3-GEM-O1)</h3>
+            <div class="table-wrap" style="margin-bottom:0;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Yapılandırma</th>
+                    <th class="num">FPS</th>
+                    <th class="num">Ort. / p99</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>Önceki hat (4 yaya, seri)</td><td class="num">7.73</td><td class="num">129.4 / 138.9 ms</td></tr>
+                  <tr><td>+ Toplu öngörü (<code>ongor_toplu</code>)</td><td class="num">10.01</td><td class="num">99.9 / 104.9 ms</td></tr>
+                  <tr><td>+ Araç 2 karede bir (<code>--arac-aralik 2</code>)</td><td class="num">11.05</td><td class="num">90.5 / 106.1 ms</td></tr>
+                  <tr><td>+ İki aşamalı boru hattı</td><td class="num">13.18</td><td class="num">151.6 / 193.5 ms</td></tr>
+                  <tr style="background:rgba(34,229,104,0.06);">
+                    <td class="best">Tam sistem + titreme telafisi (2.000 kare)</td>
+                    <td class="num best">13.38 (+%73)</td>
+                    <td class="num best">149.5 / 159.6 ms</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Kamera Titremesi Telafisi -->
+          <div>
+            <h3 style="font-size:15px;margin-bottom:10px;">Uyarlamalı Kamera Titremesi Telafisi (JAAD 109 Pencere)</h3>
+            <div class="table-wrap" style="margin-bottom:12px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Titreme Senaryosu (1920 px)</th>
+                    <th class="num">Telafisiz</th>
+                    <th class="num">Telafili</th>
+                    <th class="num">Değişim</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Titreme yok</td>
+                    <td class="num">0.4918</td>
+                    <td class="num">0.4888</td>
+                    <td class="num"><span class="pill neutral">maliyet yok</span></td>
+                  </tr>
+                  <tr>
+                    <td>Hafif (±4 px, 1 px, ±0.1°)</td>
+                    <td class="num">0.5462</td>
+                    <td class="num best">0.5079</td>
+                    <td class="num best">−%7.0</td>
+                  </tr>
+                  <tr>
+                    <td>Orta (±10 px, 2 px, ±0.3°)</td>
+                    <td class="num">0.7933</td>
+                    <td class="num best">0.5041</td>
+                    <td class="num best">−%36.5</td>
+                  </tr>
+                  <tr>
+                    <td>Şiddetli (±20 px, 4 px, ±0.6°)</td>
+                    <td class="num">0.7279</td>
+                    <td class="num best">0.5037</td>
+                    <td class="num best">−%30.8</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="card" style="padding:14px;">
+              <h3 style="font-size:14px;">Ek donanım gerektirmez</h3>
+              <p style="font-size:13px;">
+                Yaya ve araç kutuları maskelenip arka plan köşeleri Lucas–Kanade optik akışı + RANSAC ile izlenir.
+                Son 10 kare RMS hareketi görüntü genişliğinin %0.08'ini (~1.5 px) aşarsa tüm geçmiş ve Kalman durumları
+                şimdiki kareye taşınır (sabit kamerada yalnız %0.9 devreye girer).
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 · DURUST METRIK PAKETI & ABLASYON -->
+    <section id="olcumler">
+      <div class="container">
+        <div class="sec-tag">04 · Dürüst Metrik Paketi &amp; Ablasyon</div>
+        <h2>Resmî <code>olcum/calistir.py</code> ve %95 Güven Aralıklı Karşılaştırma</h2>
+        <p class="sec-lead">
+          T3-GEM-O1 C7x (16-bit) üzerinde 118 pencerede (5 sentetik + 24 gerçek sabit kamera JAAD dizisi, 30 yaya izi)
+          altı yöntem yaya izi bazlı küme bootstrap (<code>B = 2.000</code>) ile ölçülmüştür. Düşük <code>N-MPJPE</code> daha iyidir.
+        </p>
+
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="t-paket" type="button">6 Yöntem + %95 GA (C7x 16-bit)</button>
+          <button class="tab-btn" data-tab="t-kirilim" type="button">Kaynak &amp; Rejim Kırılımı</button>
+          <button class="tab-btn" data-tab="t-ablasyon" type="button">Veri, Model &amp; Nicemleme Ablasyonu</button>
+        </div>
+
+        <!-- Sekme 1 -->
+        <div id="t-paket" class="tab-pane active">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Yöntem (118 pencere / 30 yaya izi)</th>
+                  <th class="num">N-MPJPE @0.5s ↓</th>
+                  <th class="num">N-MPJPE @1.0s ↓</th>
+                  <th class="num">N-MPJPE @2.0s ↓</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Son kare tutma (Zero-Velocity)</td>
+                  <td class="num">0.799 <span class="ci">[0.623, 0.998]</span></td>
+                  <td class="num">1.579 <span class="ci">[1.208, 1.978]</span></td>
+                  <td class="num">3.271 <span class="ci">[2.519, 4.000]</span></td>
+                </tr>
+                <tr>
+                  <td>Sabit hız (CV)</td>
+                  <td class="num">0.322 <span class="ci">[0.286, 0.363]</span></td>
+                  <td class="num">0.564 <span class="ci">[0.441, 0.688]</span></td>
+                  <td class="num">1.374 <span class="ci">[0.972, 1.831]</span></td>
+                </tr>
+                <tr>
+                  <td>Sabit ivme (CA)</td>
+                  <td class="num">0.628 <span class="ci">[0.508, 0.745]</span></td>
+                  <td class="num">1.674 <span class="ci">[1.257, 2.072]</span></td>
+                  <td class="num">5.566 <span class="ci">[4.157, 6.900]</span></td>
+                </tr>
+                <tr>
+                  <td>Singer Kalman (yalnız kök)</td>
+                  <td class="num">0.300 <span class="ci">[0.267, 0.335]</span></td>
+                  <td class="num"><strong>0.523</strong> <span class="ci">[0.408, 0.636]</span></td>
+                  <td class="num">1.319 <span class="ci">[0.936, 1.743]</span></td>
+                </tr>
+                <tr>
+                  <td>Yalnız 2B DCT-MLP (<code>simlpe_2d</code>)</td>
+                  <td class="num">0.789 <span class="ci">[0.609, 0.997]</span></td>
+                  <td class="num">1.589 <span class="ci">[1.215, 1.993]</span></td>
+                  <td class="num">3.294 <span class="ci">[2.531, 4.032]</span></td>
+                </tr>
+                <tr style="background:rgba(34,229,104,0.06);">
+                  <td class="best">AzizVision Hibrit (Kalman + DCT-MLP + Kemik)</td>
+                  <td class="num best">0.268 <span class="ci">[0.234, 0.304]</span></td>
+                  <td class="num best">0.524 <span class="ci">[0.417, 0.630]</span></td>
+                  <td class="num best">1.312 <span class="ci">[0.938, 1.731]</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Hibrit − Kalman (eşleşmiş fark)</strong></td>
+                  <td class="num"><span class="pill good">−0.032 [−0.050, −0.013]</span></td>
+                  <td class="num"><span class="pill neutral">+0.001 ayırt edilemez</span></td>
+                  <td class="num"><span class="pill neutral">−0.007 ayırt edilemez</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Sekme 2 -->
+        <div id="t-kirilim" class="tab-pane">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kaynak (@1.0s)</th>
+                  <th class="num">Pencere / İz</th>
+                  <th class="num">Son Kare</th>
+                  <th class="num">Sabit Hız</th>
+                  <th class="num">Kalman</th>
+                  <th class="num">Hibrit</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>jaad_gercek</strong> (24 gerçek video dizisi)</td>
+                  <td class="num">88 / 24</td>
+                  <td class="num">1.776</td>
+                  <td class="num">0.657</td>
+                  <td class="num">0.597</td>
+                  <td class="num best">0.592</td>
+                </tr>
+                <tr>
+                  <td><strong>sentetik</strong> (5 kontrollü TTC senaryosu)</td>
+                  <td class="num">30 / 6</td>
+                  <td class="num">1.000</td>
+                  <td class="num">0.292</td>
+                  <td class="num">0.304</td>
+                  <td class="num">0.324</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Hareket Rejimi (@0.5s)</th>
+                  <th class="num">Pencere / İz</th>
+                  <th class="num">Son Kare</th>
+                  <th class="num">Kalman</th>
+                  <th class="num">Hibrit</th>
+                  <th class="num">Hibrit − Kalman</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Yürüyen (yön sabit)</td>
+                  <td class="num">89 / 24</td>
+                  <td class="num">0.962</td>
+                  <td class="num">0.292</td>
+                  <td class="num best">0.256</td>
+                  <td class="num"><span class="pill good">−0.036 anlamlı</span></td>
+                </tr>
+                <tr>
+                  <td>Dönen (&gt;30°, az örnek)</td>
+                  <td class="num">6 / 4</td>
+                  <td class="num">0.548</td>
+                  <td class="num">0.454</td>
+                  <td class="num best">0.394</td>
+                  <td class="num"><span class="pill good">−0.060</span></td>
+                </tr>
+                <tr>
+                  <td>Durma (yürüyordu, duruyor; az örnek)</td>
+                  <td class="num">5 / 3</td>
+                  <td class="num best">0.245</td>
+                  <td class="num">0.368</td>
+                  <td class="num">0.338</td>
+                  <td class="num"><span class="pill good">−0.029</span></td>
+                </tr>
+                <tr>
+                  <td>Duran (hareketsiz; az örnek)</td>
+                  <td class="num">13 / 3</td>
+                  <td class="num best">0.162</td>
+                  <td class="num">0.208</td>
+                  <td class="num">0.206</td>
+                  <td class="num"><span class="pill neutral">−0.002</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Sekme 3 -->
+        <div id="t-ablasyon" class="tab-pane">
+          <div class="grid-2">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Model / Eğitim Verisi (JAAD Test, 1.337 pencere)</th>
+                    <th class="num">N-MPJPE @1.0s ↓</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>64 kanal · CMU (Singer varsayılan)</td><td class="num">1.209</td></tr>
+                  <tr><td>64 kanal · CMU (Singer JAAD-val ayarlı)</td><td class="num">1.176</td></tr>
+                  <tr><td>96 kanal · CMU</td><td class="num">1.167</td></tr>
+                  <tr><td>64 kanal · CMU + JAAD gerçek poz</td><td class="num">1.141</td></tr>
+                  <tr style="background:rgba(34,229,104,0.06);">
+                    <td class="best">96 kanal · CMU + JAAD (Teslim)</td>
+                    <td class="num best">1.128 (−%6.7)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>C7x Nicemleme (JAAD 446 pencere, @1.0s)</th>
+                    <th class="num">Kalman'a Kazanç</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>FP32 CPU (referans)</td><td class="num">−%1.45</td></tr>
+                  <tr><td>TIDL INT8</td><td class="num warn-txt">−%0.42</td></tr>
+                  <tr><td>TIDL 16-bit (standart)</td><td class="num">−%0.79</td></tr>
+                  <tr style="background:rgba(34,229,104,0.06);">
+                    <td class="best">TIDL 16-bit + Uç-Pencere Kalibrasyonu (Teslim)</td>
+                    <td class="num best">−%0.91</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>Bilimsel Dürüstlük Notu:</strong>
+          <ul>
+            <li><strong>Anlamlı kazanç ufkumuz:</strong> Hibritin Singer Kalman'a üstünlüğü <strong>0.5 sn ufkunda istatistiksel olarak anlamlıdır</strong> (−0.032, %95 GA sıfırı içermez). 1.0 sn ve 2.0 sn ufuklarında hibrit ile Kalman ayırt edilemez — uzun ufuktaki başarının ana belirleyicisi kök (konum) öngörüsüdür.</li>
+            <li><strong>Sağlık kontrolü:</strong> <code>ttc_warning_f1 = 0.9164</code> (erken uyarı süresi <code>0.398 s</code>) yalnız 5 sentetik dizide hesaplandığından uçtan uca uyarı motorunun sağlık kontrolüdür, gerçek dünya kanıtı sayılmaz.</li>
+            <li><strong>Belirsizlik kalibrasyonu:</strong> Gerçek videoda split-conformal <code>q90</code> eşiği JAAD resmî test bölümünde <strong>%88.6</strong> kapsama verir (hedef %90).</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 · DEMO & CANLI WEB PANELI -->
+    <section id="demo">
+      <div class="container">
+        <div class="sec-tag">05 · Canlı Demo &amp; Yerel Web Kokpiti</div>
+        <h2>T3-GEM-O1 Üzerinde Çevrimdışı Çalıştırma</h2>
+        <div class="demo-grid">
+          <div class="demo-box">
+            <div class="demo-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="8,5 19,12 8,19"/></svg>
+            </div>
+            <strong style="font-size:16px;">Canlı Demo Videosu (YouTube) — Saha Çekimi Sonrası Eklenecek</strong>
+            <p style="color:var(--muted);font-size:13.5px;max-width:440px;">
+              Şartname md. 5 uyarınca T3-GEM-O1 kartı, kamera ve internet bağlantısız gerçek zamanlı
+              yeşil hayalet iskelet + TTC erken uyarısını tek kesintisiz 30–90 sn planda gösterecektir.
+            </p>
+          </div>
+          <div class="card">
+            <div class="step-num">YEREL ÇALIŞTIRMA KOMUTLARI</div>
+            <h3>Sıfır Harici Bağımlılıklı Canlı Panel</h3>
+            <p>Kart üzerindeki canlı MJPEG kokpit paneli, kamera titreme telemetrisi, FPS/gecikme grafiği ve sürükle-bırak video testini tek komutla açar:</p>
+            <pre class="cmd-block"><span class="cm"># Canlı kamera + C7x + yerel web panel (port 8080)</span>
+cd takimlar/azizvision
+sudo python3 src/canli.py --kaynak 0 --model-dir model --web-port 8080
+
+<span class="cm"># Resmî ağ-izole değerlendirme (repo kökünden)</span>
+sudo python3 olcum/calistir.py --takim azizvision</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06 · VERI, ETIK & GIZLILIK -->
+    <section id="gizlilik">
+      <div class="container">
+        <div class="sec-tag">06 · Veri Seti, Etik &amp; Gizlilik (Şartname md. 8)</div>
+        <h2>Sivil Güvenlik Odaklı, %100 Yerel ve Anonim</h2>
+        <div class="grid-3">
+          <div class="card">
+            <div class="step-num">EĞİTİM VERİSİ</div>
+            <h3>Açık &amp; Yalnız Sayısal İskeletler</h3>
+            <p>
+              <strong>CMU MoCap</strong> (2.548 BVH → 97.364 eğitim / 20.928 doğrulama penceresi) +
+              <strong>JAAD</strong> (346 klip, CC BY 4.0 → kendi <code>YOLOX-s-pose</code> modelimizle 7.882 eğitim / 297 val / 1.337 test penceresi).
+              Depoya yalnız sayısal eklem koordinatları girer; görüntü veya yüz girmez.
+            </p>
+          </div>
+          <div class="card">
+            <div class="step-num">BAĞIMSIZ TEST SETİ</div>
+            <h3>Sızıntısız Video-Ayrık Değerlendirme</h3>
+            <p>
+              5 kontrollü sentetik senaryo (400 kare, TTC &amp; araç) + 24 gerçek sabit kamera JAAD test dizisi
+              (14 video, 1.803 kare, yalnız sayısal etiket). Hiçbir test videosu eğitimde veya model seçiminde
+              kullanılmamıştır.
+            </p>
+          </div>
+          <div class="card">
+            <div class="step-num">GİZLİLİK &amp; ETİK</div>
+            <h3>Tam Çevrimdışı ve Anonim</h3>
+            <p>
+              Çıkarım ve değerlendirme sırasında internet bağlantısı tamamen kapalıdır; buluta görüntü aktarılmaz.
+              Saha çekimlerinde tüm yüzler ve plakalar <code>training/anonimlestir.py</code> ile bulanıklaştırılır.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-grid">
+      <div>
+        <strong style="color:var(--text);">AzizVision Takımı</strong> · T3 Gemstone Challenge — Edge AI (2026) · MIT Lisansı
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/I-Like-Neural-Nets/AzizVision" target="_blank" rel="noreferrer">GitHub</a>
+        <a href="https://github.com/I-Like-Neural-Nets/AzizVision/releases/tag/data-v1" target="_blank" rel="noreferrer">data-v1 Release</a>
+        <a href="METRIK_PAKETI.md">Metrik Paketi</a>
+        <a href="https://t3gemstone.org/tr/competitions" target="_blank" rel="noreferrer">T3 Gemstone</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Sekme gecisleri
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        const target = document.getElementById(btn.dataset.tab);
+        if (target) target.classList.add('active');
+      });
+    });
+
+    // Interaktif Sokak Gecidi Simulasyonu (HiDPI Canvas 2D)
+    (function () {
+      const c = document.getElementById('simCanvas');
+      const ctx = c.getContext('2d');
+      const badge = document.getElementById('ttcBadge');
+      const playBtn = document.getElementById('playBtn');
+      const scrub = document.getElementById('simScrub');
+      const timeLbl = document.getElementById('simTime');
+
+      const W = 560, H = 330;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      c.width = W * dpr;
+      c.height = H * dpr;
+      ctx.scale(dpr, dpr);
+
+      const BONES = [
+        [11,12],[5,6],[11,5],[12,6],[5,7],[7,9],[6,8],[8,10],[11,13],[13,15],[12,14],[14,16]
+      ];
+      const DUR = 4.2;
+      let scenario = 'cross';
+      let playing = true;
+      let horizons = { '0.5': true, '1.0': true, '2.0': false };
+      let t = 0;
+      let lastTs = null;
+
+      document.querySelectorAll('[data-sc]').forEach(b => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-sc]').forEach(x => x.classList.remove('active'));
+          b.classList.add('active');
+          scenario = b.dataset.sc;
+          t = 0;
+        });
+      });
+
+      document.querySelectorAll('[data-hz]').forEach(b => {
+        b.addEventListener('click', () => {
+          const k = b.dataset.hz;
+          horizons[k] = !horizons[k];
+          b.classList.toggle('active', horizons[k]);
+        });
+      });
+
+      playBtn.addEventListener('click', () => {
+        playing = !playing;
+        playBtn.textContent = playing ? 'Duraklat' : 'Oynat';
+        playBtn.classList.toggle('active', playing);
+      });
+
+      scrub.addEventListener('input', () => {
+        t = Number(scrub.value) / 100;
+        if (playing) {
+          playing = false;
+          playBtn.textContent = 'Oynat';
+          playBtn.classList.remove('active');
+        }
+        render();
+      });
+
+      function pedState(ts) {
+        const s = Math.max(0, Math.min(DUR, ts));
+        if (scenario === 'cross') {
+          // Kaldirimdan yaya gecidine kararli yuruyus
+          return { x: 274, y: 82 + s * 42, speed: 42, walkPhase: s * 6.4 };
+        }
+        if (scenario === 'curb') {
+          // Kaldirim kenarina yaklasip durur (y = 140 siniri, seride inmez)
+          const y = 82 + Math.min(s, 1.35) * 40 - Math.max(0, s - 1.0) * Math.min(s - 1.0, 0.35) * 20;
+          const clampedY = Math.min(134, y);
+          const spd = s < 1.25 ? 36 * (1 - s / 1.35) : 0;
+          return { x: 274, y: clampedY, speed: spd, walkPhase: Math.min(s, 1.3) * 5.8 };
+        }
+        // 'stop': adim atar, 1.3s'de frenleyip geri cekilir
+        if (s < 1.35) {
+          return { x: 274, y: 92 + s * 46, speed: 46, walkPhase: s * 6.5 };
+        }
+        const d = s - 1.35;
+        const yPeak = 92 + 1.35 * 46;
+        const yBack = Math.max(132, yPeak - d * 18);
+        return { x: 274, y: yBack, speed: d < 0.8 ? -16 : 0, walkPhase: 1.35 * 6.5 - Math.min(d, 0.8) * 2.5 };
+      }
+
+      function predictPed(now, dt) {
+        // Singer sönümlü ivme davranisini gorsel olarak yansit
+        const cur = pedState(now);
+        if (scenario === 'cross') {
+          return { x: cur.x, y: Math.min(285, cur.y + cur.speed * dt), phase: cur.walkPhase + dt * 6.4 };
+        }
+        if (scenario === 'curb') {
+          const damp = (1 - Math.exp(-2.8 * dt)) / 2.8;
+          return { x: cur.x, y: Math.min(144, cur.y + cur.speed * damp), phase: cur.walkPhase + (cur.speed > 4 ? dt * 2.5 : 0) };
+        }
+        const damp = (1 - Math.exp(-2.2 * dt)) / 2.2;
+        return { x: cur.x, y: Math.max(122, Math.min(245, cur.y + cur.speed * damp)), phase: cur.walkPhase + dt * (cur.speed > 0 ? 4.5 : -1.5) };
+      }
+
+      function pose(rx, ry, phase, moving) {
+        const sc = 24;
+        const p = Array.from({ length: 17 }, () => [rx, ry]);
+        p[11] = [rx - 5, ry]; p[12] = [rx + 5, ry];
+        p[5] = [rx - 7, ry - sc]; p[6] = [rx + 7, ry - sc];
+        p[0] = [rx, ry - sc * 1.36];
+        const amp = moving ? 1 : 0.12;
+        const sw = Math.sin(phase) * 0.44 * amp;
+        p[7] = [p[5][0] + Math.sin(sw) * 12, p[5][1] + Math.cos(sw) * 12];
+        p[9] = [p[7][0] + Math.sin(sw + 0.18) * 11, p[7][1] + Math.cos(sw + 0.18) * 11];
+        p[8] = [p[6][0] - Math.sin(sw) * 12, p[6][1] + Math.cos(sw) * 12];
+        p[10] = [p[8][0] - Math.sin(sw - 0.18) * 11, p[8][1] + Math.cos(sw - 0.18) * 11];
+        const lg = Math.sin(phase) * 0.5 * amp;
+        p[13] = [p[11][0] - Math.sin(lg) * 15, p[11][1] + Math.cos(lg) * 15];
+        p[15] = [p[13][0] - Math.sin(lg) * 14, p[13][1] + Math.cos(lg) * 14];
+        p[14] = [p[12][0] + Math.sin(lg) * 15, p[12][1] + Math.cos(lg) * 15];
+        p[16] = [p[14][0] + Math.sin(lg) * 14, p[14][1] + Math.cos(lg) * 14];
+        return p;
+      }
+
+      function drawSkel(pts, color, alpha, glow) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        if (glow) { ctx.shadowColor = color; ctx.shadowBlur = 10; }
+        ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+        for (const [a, b] of BONES) {
+          ctx.beginPath(); ctx.moveTo(pts[a][0], pts[a][1]); ctx.lineTo(pts[b][0], pts[b][1]); ctx.stroke();
+        }
+        for (let i = 5; i < 17; i++) {
+          ctx.beginPath(); ctx.arc(pts[i][0], pts[i][1], 2.1, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.beginPath(); ctx.arc(pts[0][0], pts[0][1], 5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function render() {
+        scrub.value = Math.round(t * 100);
+        timeLbl.textContent = t.toFixed(2) + 's';
+        ctx.clearRect(0, 0, W, H);
+
+        // Kaldirim ve yol
+        ctx.fillStyle = '#141b27'; ctx.fillRect(0, 0, W, 174);
+        ctx.fillStyle = '#090d14'; ctx.fillRect(0, 174, W, H - 174);
+
+        // Ince teknik izgara
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.05)'; ctx.lineWidth = 1;
+        for (let x = 0; x < W; x += 28) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y < H; y += 28) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+        // Serit poligonu (TTC bolgesi)
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.055)';
+        ctx.fillRect(0, 184, W, 118);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.24)';
+        ctx.setLineDash([8, 6]); ctx.lineWidth = 1.2;
+        ctx.strokeRect(2, 184, W - 4, 118);
+        ctx.setLineDash([]);
+
+        // Kaldirim siniri
+        ctx.strokeStyle = '#3b4c68'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(0, 174); ctx.lineTo(W, 174); ctx.stroke();
+
+        // Yaya gecidi cizgileri
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.16)';
+        for (let y = 188; y < 298; y += 20) ctx.fillRect(228, y, 94, 10);
+
+        // Etiketler
+        ctx.font = '600 10px ui-monospace, Menlo, monospace';
+        ctx.fillStyle = 'rgba(138, 155, 181, 0.55)';
+        ctx.fillText('KALDIRIM BÖLGESİ', 12, 164);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.fillText('ŞERİT POLİGONU (TTC)', 12, 199);
+
+        // Arac (sagdan sola yaklasir)
+        const carV = 104;
+        const carX = 528 - t * carV;
+        const carY = 216;
+        const gCarX = carX - carV * 1.0;
+
+        // Arac Singer Kalman tahmini rotasi
+        ctx.save();
+        ctx.strokeStyle = '#f59e0b'; ctx.setLineDash([6, 4]); ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(carX, carY + 24); ctx.lineTo(gCarX, carY + 24); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath(); ctx.moveTo(gCarX, carY + 24); ctx.lineTo(gCarX + 8, carY + 19); ctx.lineTo(gCarX + 8, carY + 29); ctx.closePath(); ctx.fill();
+        ctx.restore();
+
+        // Arac govdesi
+        ctx.save();
+        ctx.fillStyle = '#143166';
+        ctx.strokeStyle = '#60a5fa'; ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(carX - 42, carY, 84, 48, 7);
+        ctx.fill(); ctx.stroke();
+        // Farlar
+        ctx.fillStyle = '#fde68a';
+        ctx.fillRect(carX - 43, carY + 6, 4, 9);
+        ctx.fillRect(carX - 43, carY + 33, 4, 9);
+        ctx.fillStyle = '#bae6fd';
+        ctx.font = '700 10px ui-monospace, Menlo, monospace';
+        ctx.fillText('ARAÇ #1', carX - 24, carY + 27);
+        ctx.restore();
+
+        // Yaya ve secili hayalet ufuklari
+        const cur = pedState(t);
+        const hzList = [
+          { k: '2.0', dt: 2.0, alpha: 0.34, q90: 26, col: '#16a34a' },
+          { k: '1.0', dt: 1.0, alpha: 0.68, q90: 17, col: '#22e568' },
+          { k: '0.5', dt: 0.5, alpha: 0.84, q90: 11, col: '#4ade80' },
+        ];
+
+        let minTtc = null;
+        let hitPt = null;
+        for (const h of hzList) {
+          if (!horizons[h.k]) continue;
+          const pr = predictPed(t, h.dt);
+          // Conformal q90 belirsizlik elipsi
+          ctx.save();
+          ctx.fillStyle = 'rgba(34, 229, 104, 0.10)';
+          ctx.strokeStyle = 'rgba(34, 229, 104, 0.42)';
+          ctx.setLineDash([3, 3]); ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.ellipse(pr.x, pr.y + 26, h.q90, h.q90 * 0.52, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+
+          drawSkel(pose(pr.x, pr.y, pr.phase, Math.abs(cur.speed) > 3), h.col, h.alpha, h.k === '1.0');
+          ctx.fillStyle = '#86efac';
+          ctx.font = '700 9.5px ui-monospace, Menlo, monospace';
+          ctx.fillText('+' + h.k + 's', pr.x + 15, pr.y - 22);
+        }
+
+        // TTC kesisim kontrolu (0.1..2.0s tarama)
+        for (let dt = 0.1; dt <= 2.05; dt += 0.1) {
+          const pr = predictPed(t, dt);
+          const cxCar = carX - carV * dt;
+          const ayakY = pr.y + 28;
+          if (ayakY >= 184 && ayakY <= 300) {
+            const dx = Math.abs(pr.x - cxCar);
+            const dy = Math.abs(ayakY - (carY + 24));
+            if (dx < 52 && dy < 34) {
+              minTtc = dt;
+              hitPt = [pr.x, ayakY];
+              break;
+            }
+          }
+        }
+
+        // Mevcut yaya iskeleti
+        drawSkel(pose(cur.x, cur.y, cur.walkPhase, Math.abs(cur.speed) > 3), '#38bdf8', 1.0, false);
+
+        // Carpisma kesisim halkasi ve rozet
+        if (minTtc !== null && hitPt) {
+          const danger = minTtc <= 1.0;
+          const col = danger ? '#ef4444' : '#f59e0b';
+          badge.textContent = (danger ? 'TEHLİKE' : 'DİKKAT') + ' · TTC ' + minTtc.toFixed(1) + 's';
+          badge.className = 'ttc-pill ' + (danger ? 'danger' : 'warn');
+          ctx.save();
+          ctx.strokeStyle = col; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.arc(hitPt[0], hitPt[1], 22 + Math.sin(t * 14) * 3, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = danger ? 'rgba(239,68,68,0.16)' : 'rgba(245,158,11,0.16)';
+          ctx.fill();
+          ctx.restore();
+        } else {
+          badge.textContent = scenario === 'curb' ? 'GÜVENLİ · YANLIŞ ALARM YOK' : 'GÜVENLİ';
+          badge.className = 'ttc-pill';
+        }
+
+        // Kose HUD overlay
+        ctx.fillStyle = 'rgba(7, 10, 15, 0.72)';
+        ctx.fillRect(10, 10, 198, 42);
+        ctx.strokeStyle = 'rgba(47, 66, 96, 0.8)'; ctx.lineWidth = 1;
+        ctx.strokeRect(10, 10, 198, 42);
+        ctx.fillStyle = '#94a3b8'; ctx.font = '600 10px ui-monospace, Menlo, monospace';
+        ctx.fillText('SENARYO: ' + (scenario === 'cross' ? 'GEÇİŞ RİSKİ' : scenario === 'curb' ? 'KALDIRIM BEKLEME' : 'ANİ DURMA'), 18, 26);
+        ctx.fillStyle = minTtc !== null ? (minTtc <= 1.0 ? '#fca5a5' : '#fcd34d') : '#86efac';
+        ctx.fillText('YAYA HIZ: ' + (Math.abs(cur.speed) / 30).toFixed(1) + ' m/s · ' + (minTtc !== null ? 'KESİŞİM VAR' : 'ŞERİT TEMİZ'), 18, 43);
+      }
+
+      function tick(ts) {
+        if (lastTs !== null && playing) {
+          const dt = Math.min(0.05, (ts - lastTs) / 1000);
+          t = (t + dt) % DUR;
+        }
+        lastTs = ts;
+        render();
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

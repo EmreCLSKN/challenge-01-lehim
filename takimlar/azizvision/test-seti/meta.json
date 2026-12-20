@@ -1,0 +1,37 @@
+{
+  "ad": "AzizVision Sokak/Yaya Gecidi Test Seti (5 sentetik + 24 gercek JAAD dizisi)",
+  "fps": 20.0,
+  "ufuklar_s": [
+    0.5,
+    1.0,
+    2.0
+  ],
+  "serit_poligonlari": [
+    [
+      [
+        40.0,
+        210.0
+      ],
+      [
+        600.0,
+        210.0
+      ],
+      [
+        600.0,
+        325.0
+      ],
+      [
+        40.0,
+        325.0
+      ]
+    ]
+  ],
+  "dizi_sayisi": 29,
+  "toplam_kare": 400,
+  "gizlilik": "Sentetik kareler kisisel veri icermez; gercek diziler yalniz anonim sayisal 17 eklem koordinatlari icerir (goruntu, yuz, plaka, kimlik yok).",
+  "gercek_dizi_kare": 1803,
+  "kaynaklar": {
+    "sentetik": "dizi_001..005: 400 JPG kare + etiketler (arac, TTC olaylari)",
+    "jaad_gercek": "dizi_101..124: yalniz sayisal eklem etiketleri (JAAD resmi test bolumu, CC BY 4.0, sabit kamera anlari), goruntu yok"
+  }
+}
