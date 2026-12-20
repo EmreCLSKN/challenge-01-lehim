@@ -238,7 +238,7 @@ Yeniden üretmek için (kartta, root): `source /opt/t3-edgeai-env; python3 takim
 
 ## Demo videosu
 
-T3-GEM-O1 kartında kesintisiz 30–90 saniyelik canlı demo videosu saha çekimi tamamlandığında YouTube (liste dışı / herkese açık) bağlantısı olarak eklenecektir.
+T3-GEM-O1 kartında kesintisiz canlı demo: https://www.youtube.com/watch?v=0pkAhQg5eX0
 
 ## Bu yarışmadaki katkı
 
@@ -252,15 +252,15 @@ Geliştirme sürecinde mimari tasarım incelemesi, veri ön işleme betikleri, P
 
 - **Takım:** AzizVision (5 üye; yazılım, veri bilimi, yapay zekâ, makine öğrenimi, web ve siber güvenlik)
 - **Takım Kaptanı:** `zynordev`
-- **Üyeler ve uzmanlık alanları** (şartname md. 8 gereği ad soyad yerine GitHub kullanıcı adları; kaptan dışındaki üyelerin kullanıcı adları teslim öncesi eklenecektir):
+- **Üyeler ve uzmanlık alanları** (şartname md. 8 gereği ad soyad yerine GitHub kullanıcı adları):
 
   | GitHub kullanıcı adı | Alan | Projedeki görev |
   |---|---|---|
-  | `zynordev` (kaptan) | Yazılım, web sitesi | Yazılım mimarisi, T3-GEM-O1 üzerinde uçtan uca entegrasyon, canlı web paneli |
-  | eklenecek | Veri bilimi, yapay zekâ | Veri setlerinin hazırlanması ve analizi, modellerin eğitimi ve değerlendirilmesi |
-  | eklenecek | Makine öğrenimi, veri bilimi | Hareket öngörü modelinin eğitimi, ölçüm metrikleri ve karşılaştırmalı (ablasyon) deneyler |
-  | eklenecek | Web sitesi | Proje web sitesinin tasarımı ve geliştirilmesi |
-  | eklenecek | Siber güvenlik | Sistem güvenliği ve veri gizliliği: çevrimdışı çalışma, canlı yüz ve plaka gizleme |
+  | [`zynordev`](https://github.com/zynordev) (kaptan) | Yazılım, web sitesi | Yazılım mimarisi, T3-GEM-O1 üzerinde uçtan uca entegrasyon, canlı web paneli |
+  | [`furselsim-boop`](https://github.com/furselsim-boop) | Veri bilimi, yapay zekâ | Veri setlerinin hazırlanması ve analizi, modellerin eğitimi ve değerlendirilmesi |
+  | [`I-Like-Neural-Nets`](https://github.com/I-Like-Neural-Nets) | Makine öğrenimi, veri bilimi | Hareket öngörü modelinin eğitimi, ölçüm metrikleri ve karşılaştırmalı (ablasyon) deneyler |
+  | [`roomsolo`](https://github.com/roomsolo) | Web sitesi | Proje web sitesinin tasarımı ve geliştirilmesi |
+  | [`ktarxhun`](https://github.com/ktarxhun) | Siber güvenlik | Sistem güvenliği ve veri gizliliği: çevrimdışı çalışma, canlı yüz ve plaka gizleme |
 
 - **Danışman:** Takım başvuru formunda beyan edilecektir
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
