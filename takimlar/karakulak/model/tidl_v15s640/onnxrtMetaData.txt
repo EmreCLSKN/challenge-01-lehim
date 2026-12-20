@@ -1,0 +1,7 @@
+numGraphNodes=165
+0:subGraphName=subgraph_0
+0:numInputs=1
+0:numOutputs=6
+0:inputIdx=0
+0:inDataNames=images_u8
+0:outDataNames=head_1,head_0,head_3,head_2,head_5,head_4
