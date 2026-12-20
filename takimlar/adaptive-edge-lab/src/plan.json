@@ -1,0 +1,37 @@
+{
+  "source": "Marek Nanz / Pexels video 7463503, clean rendition embedded in Gemstone_Takip_Dashboard.html",
+  "source_sha256": "931ff3617584ff53691fb55cb6c2d041232fc093bee05fd1f611fff3f8737baf",
+  "source_width": 720,
+  "source_height": 406,
+  "source_fps": 24,
+  "source_frames": 1319,
+  "sample_stride": 4,
+  "frames": 330,
+  "fps": 6,
+  "reference_canvas": [
+    832,
+    468
+  ],
+  "commands": [
+    {
+      "frame": 7,
+      "reference_id": 2,
+      "reference_box": [
+        432.94818115234375,
+        293.57855224609375,
+        450.063720703125,
+        334.06268310546875
+      ]
+    },
+    {
+      "frame": 146,
+      "reference_id": 7,
+      "reference_box": [
+        369.1148986816406,
+        195.78245544433594,
+        383.2254943847656,
+        227.23426818847656
+      ]
+    }
+  ]
+}
