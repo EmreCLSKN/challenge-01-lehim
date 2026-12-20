@@ -1,0 +1,15 @@
+{
+  "scope": "training_only_teacher_agreement",
+  "frames": 939,
+  "boxes": 5198,
+  "small_boxes": 189,
+  "small_area_fraction_below": 0.01,
+  "score": 0.35,
+  "iou": 0.5,
+  "epochs": 16,
+  "counts": {
+    "Merkez512": {"tp": 2001, "fp": 930, "small_tp": 56},
+    "Fusion4": {"tp": 580, "fp": 116, "small_tp": 31},
+    "Fusion4 BG025": {"tp": 2561, "fp": 1502, "small_tp": 81}
+  }
+}

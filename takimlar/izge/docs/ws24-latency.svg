@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 428" width="1060" height="428" font-family="Arial,sans-serif"><rect width="1060" height="428" rx="15" fill="#f6f9fc"/><title>O1 CPU gecikme karşılaştırması</title>
+<text x="30" y="40" font-size="25" fill="#18354d" font-weight="700">O1 CPU   /   P95 işlem süresi (ms)</text>
+<text x="28" y="103" font-size="19" fill="#18354d" font-weight="700">Tespit</text>
+<rect x="705" y="23" width="22" height="16" rx="7" fill="#4669a4"/>
+<text x="735" y="38" font-size="18" fill="#18354d" font-weight="700">D3</text>
+<rect x="192" y="76" width="63.8924" height="16" rx="7" fill="#4669a4"/>
+<text x="265.8924" y="90" font-size="17" fill="#4669a4" font-weight="700">122,9</text>
+<rect x="855" y="23" width="22" height="16" rx="7" fill="#007c70"/>
+<text x="885" y="38" font-size="18" fill="#18354d" font-weight="700">WS24</text>
+<rect x="192" y="100" width="302.76948000000004" height="16" rx="7" fill="#007c70"/>
+<text x="504.76948000000004" y="114" font-size="17" fill="#007c70" font-weight="700">582,2</text>
+<text x="28" y="171" font-size="19" fill="#18354d" font-weight="700">Takip + gri</text>
+<rect x="192" y="144" width="3.3217600000000003" height="16" rx="7" fill="#4669a4"/>
+<text x="205.32176" y="158" font-size="17" fill="#4669a4" font-weight="700">6,4</text>
+<rect x="192" y="168" width="2.6041600000000003" height="16" rx="7" fill="#007c70"/>
+<text x="204.60416" y="182" font-size="17" fill="#007c70" font-weight="700">5,0</text>
+<text x="28" y="239" font-size="19" fill="#18354d" font-weight="700">Duruş</text>
+<rect x="192" y="212" width="157.99732" height="16" rx="7" fill="#4669a4"/>
+<text x="359.99732" y="226" font-size="17" fill="#4669a4" font-weight="700">303,8</text>
+<rect x="192" y="236" width="220.03332000000003" height="16" rx="7" fill="#007c70"/>
+<text x="422.03332" y="250" font-size="17" fill="#007c70" font-weight="700">423,1</text>
+<text x="28" y="307" font-size="19" fill="#18354d" font-weight="700">Maske</text>
+<rect x="192" y="280" width="62.685480000000005" height="16" rx="7" fill="#4669a4"/>
+<text x="264.68548" y="294" font-size="17" fill="#4669a4" font-weight="700">120,5</text>
+<rect x="192" y="304" width="164.10264" height="16" rx="7" fill="#007c70"/>
+<text x="366.10264" y="318" font-size="17" fill="#007c70" font-weight="700">315,6</text>
+<text x="28" y="375" font-size="19" fill="#18354d" font-weight="700">Toplam</text>
+<rect x="192" y="348" width="317.85832" height="16" rx="7" fill="#4669a4"/>
+<text x="519.85832" y="362" font-size="17" fill="#4669a4" font-weight="700">611,3</text>
+<rect x="192" y="372" width="711.2180400000001" height="16" rx="7" fill="#007c70"/>
+<text x="913.2180400000001" y="386" font-size="17" fill="#007c70" font-weight="700">1367,7</text>
+</svg>

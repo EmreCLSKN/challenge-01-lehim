@@ -1,0 +1,39 @@
+{
+  "durum.json": {
+    "durum": "basarili",
+    "hata": null
+  },
+  "sonuc.json": {
+    "fps": 79.739,
+    "gecikme_p95_ms": 12.675789,
+    "metrik_degeri": 0.81758,
+    "ornek_sayisi": 500
+  },
+  "denetim.json": {
+    "metrics": {
+      "accuracy": 0.836,
+      "balanced": 0.81758,
+      "confusion": [
+        [
+          273,
+          5
+        ],
+        [
+          77,
+          145
+        ]
+      ],
+      "macro_f1": 0.8245,
+      "n": 500,
+      "tidl": {
+        "calls": 500,
+        "p50_ms": 0.482392,
+        "p95_ms": 0.53549825
+      }
+    },
+    "providers": [
+      "TIDLExecutionProvider",
+      "CPUExecutionProvider"
+    ]
+  }
+}

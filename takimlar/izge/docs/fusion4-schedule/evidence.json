@@ -1,0 +1,53 @@
+{
+  "frames": 939,
+  "boxes": 5198,
+  "small_boxes": 189,
+  "score": 0.35,
+  "iou": 0.5,
+  "runs": {
+    "BG025": {
+      "duplicate": 144,
+      "ignored": 1376,
+      "low_overlap": 874,
+      "matched": 2561,
+      "near_box": 484,
+      "small": 81,
+      "unmatched": 1502
+    },
+    "BG050": {
+      "duplicate": 32,
+      "ignored": 630,
+      "low_overlap": 287,
+      "matched": 1394,
+      "near_box": 153,
+      "small": 52,
+      "unmatched": 472
+    },
+    "E32": {
+      "duplicate": 126,
+      "ignored": 1464,
+      "low_overlap": 911,
+      "matched": 2684,
+      "near_box": 479,
+      "small": 91,
+      "unmatched": 1516
+    }
+  },
+  "paired": {
+    "overall": {
+      "gained": 271,
+      "kept": 2413,
+      "lost": 148
+    },
+    "small": {
+      "gained": 15,
+      "kept": 76,
+      "lost": 5
+    }
+  },
+  "groups": 10,
+  "bg050_fewer": 10,
+  "e32_more": 9,
+  "e32_fewer": 0,
+  "training_comparator": "E32"
+}

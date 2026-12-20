@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 678" role="img" aria-labelledby="title desc">
+  <title id="title">D3 · Frame and track flow</title>
+  <desc id="desc">O1 samples a recording, detects cattle, matches tracks, updates or reuses posture and sends frame indices and track state to a Mac. The Mac draws on its own copy of the video. Timing ends before transport.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#526e7a"/></marker>
+  </defs>
+  <rect width="760" height="678" rx="16" fill="#f7f9fb"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#142f40">
+    <text x="22" y="34" font-size="14" font-weight="700" fill="#476073" text-anchor="start">01   /   RECORDED SOURCE</text>
+    <text x="22" y="64" font-size="22" font-weight="700" fill="#142f40" text-anchor="start">10 frames/s</text>
+    <text x="210" y="34" font-size="16" font-weight="700" fill="#142f40" text-anchor="start">779 source positions through index 778</text>
+    <rect x="210" y="46" width="190" height="14" rx="3" fill="#00685c" stroke="#00685c"/>
+    <rect x="403" y="46" width="335" height="14" rx="3" fill="#d9e2ea" stroke="#d9e2ea"/>
+    <text x="210" y="81" font-size="15" font-weight="700" fill="#00685c" text-anchor="start">280 processed</text>
+    <text x="403" y="81" font-size="15" font-weight="700" fill="#476073" text-anchor="start">499 skipped</text>
+    <rect x="20" y="103" width="720" height="349" rx="15" fill="#e8f4f1" stroke="#a1cfc5"/>
+    <text x="724" y="130" font-size="14" font-weight="700" fill="#00685c" text-anchor="end">02   /   O1 CPU     ·     D3     ·     ONNX Runtime</text>
+    <path d="M121 75V145" fill="none" stroke="#526e7a" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="38" y="148" width="190" height="72" rx="10" fill="#fff" stroke="#c8d6df"/>
+    <text x="52" y="176" font-size="18" font-weight="700" fill="#00685c" text-anchor="start">Frame reader</text>
+    <text x="52" y="201" font-size="15" font-weight="400" fill="#476073" text-anchor="start">Advance to now</text>
+    <rect x="273" y="148" width="205" height="72" rx="10" fill="#fff" stroke="#c8d6df"/>
+    <text x="287" y="176" font-size="18" font-weight="700" fill="#00685c" text-anchor="start">Student E22</text>
+    <text x="287" y="201" font-size="15" font-weight="400" fill="#476073" text-anchor="start">Find cattle boxes</text>
+    <rect x="523" y="148" width="199" height="72" rx="10" fill="#fff" stroke="#c8d6df"/>
+    <text x="537" y="176" font-size="18" font-weight="700" fill="#00685c" text-anchor="start">Tracker</text>
+    <text x="537" y="201" font-size="15" font-weight="400" fill="#476073" text-anchor="start">Match · at least 2 hits</text>
+    <path d="M228 184H270" fill="none" stroke="#526e7a" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M478 184H520" fill="none" stroke="#526e7a" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M622 220V246H393V273" fill="none" stroke="#526e7a" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M622 246V273" fill="none" stroke="#526e7a" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="38" y="252" font-size="16" font-weight="700" fill="#142f40" text-anchor="start">No cached posture or scheduled turn?</text>
+    <rect x="290" y="276" width="205" height="72" rx="10" fill="#fff" stroke="#c8d6df"/>
+    <text x="304" y="304" font-size="18" font-weight="700" fill="#00685c" text-anchor="start">Yes  /  C5W</text>
+    <text x="304" y="329" font-size="15" font-weight="400" fill="#476073" text-anchor="start">Score an 80 × 80 crop</text>
+    <rect x="523" y="276" width="199" height="72" rx="10" fill="#fff" stroke="#c8d6df"/>
+    <text x="537" y="304" font-size="18" font-weight="700" fill="#476073" text-anchor="start">No  /  Reuse</text>
+    <text x="537" y="329" font-size="15" font-weight="400" fill="#476073" text-anchor="start">Keep last prediction</text>
+    <path d="M393 348V381" fill="none" stroke="#526e7a" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M623 348V381" fill="none" stroke="#526e7a" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="38" y="384" width="684" height="50" rx="10" fill="#fff" stroke="#a1cfc5"/>
+    <text x="53" y="415" font-size="17" font-weight="700" fill="#00685c" text-anchor="start">Track state</text>
+    <text x="171" y="415" font-size="16" font-weight="400" fill="#142f40" text-anchor="start">ID + box + posture + history</text>
+    <text x="705" y="415" font-size="16" font-weight="700" fill="#994417" text-anchor="end">Below 0.85 → unsure</text>
+    <path d="M104 434V516" fill="none" stroke="#526e7a" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="124" y="475" font-size="15" font-weight="700" fill="#00685c" text-anchor="start">O1 timer ends here   ·   P95 332.74 ms</text>
+    <text x="124" y="500" font-size="15" font-weight="600" fill="#142f40" text-anchor="start">Frame index + track state + timings</text>
+    <rect x="20" y="520" width="720" height="137" rx="10" fill="#e8effb" stroke="#c3d4eb"/>
+    <text x="38" y="547" font-size="14" font-weight="700" fill="#2458a6" text-anchor="start">03   /   MAC VIEWER</text>
+    <text x="718" y="547" font-size="15" font-weight="600" fill="#476073" text-anchor="end">Same recording on the Mac</text>
+    <text x="40" y="579" font-size="18" font-weight="700" fill="#2458a6" text-anchor="start">280 results</text>
+    <text x="40" y="604" font-size="15" font-weight="400" fill="#476073" text-anchor="start">Match frame index</text>
+    <path d="M193 586H240" fill="none" stroke="#526e7a" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="257" y="579" font-size="18" font-weight="700" fill="#2458a6" text-anchor="start">278 distinct updates</text>
+    <text x="257" y="604" font-size="15" font-weight="400" fill="#476073" text-anchor="start">Draw boxes and labels</text>
+    <path d="M457 586H499" fill="none" stroke="#526e7a" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="514" y="579" font-size="18" font-weight="700" fill="#2458a6" text-anchor="start">778 display frames</text>
+    <text x="514" y="604" font-size="15" font-weight="400" fill="#476073" text-anchor="start">Record at 10 frames/s</text>
+    <text x="40" y="638" font-size="15" font-weight="400" fill="#142f40" text-anchor="start">Only the indexed results travel from the board during replay. The viewer draws on local frames.</text>
+  </g>
+</svg>

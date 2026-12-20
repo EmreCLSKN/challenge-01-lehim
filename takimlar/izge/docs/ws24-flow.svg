@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 404" width="1060" height="404" font-family="Arial,sans-serif"><rect width="1060" height="404" rx="15" fill="#f6f9fc"/><title>O1 CPU üzerinde WS24 veri akışı</title>
+<text x="30" y="40" font-size="25" fill="#18354d" font-weight="700">İZGE   /   WS24     •     Tam kareden iz başına karara</text>
+<rect x="30" y="68" width="220" height="114" rx="7" fill="#e2e8f0"/>
+<text x="44" y="99" font-size="19" fill="#18354d" font-weight="700">01   Girdi</text>
+<text x="44" y="132" font-size="18" fill="#18354d" font-weight="400">960 × 540 BGR</text>
+<text x="44" y="159" font-size="18" fill="#18354d" font-weight="400">640 × 384 RGB</text>
+<text x="256" y="135" font-size="25" fill="#18354d" font-weight="400">→</text>
+<rect x="290" y="68" width="220" height="114" rx="7" fill="#cfe5ff"/>
+<text x="304" y="99" font-size="19" fill="#18354d" font-weight="700">02   YOLO11n</text>
+<text x="304" y="132" font-size="18" fill="#18354d" font-weight="400">P3 · P4 · P5</text>
+<text x="304" y="159" font-size="18" fill="#18354d" font-weight="400">5.040 aday</text>
+<text x="516" y="135" font-size="25" fill="#18354d" font-weight="400">→</text>
+<rect x="550" y="68" width="220" height="114" rx="7" fill="#dceaff"/>
+<text x="564" y="99" font-size="19" fill="#18354d" font-weight="700">03   Kutu seçimi</text>
+<text x="564" y="132" font-size="18" fill="#18354d" font-weight="400">NMS IoU 0,60</text>
+<text x="564" y="159" font-size="18" fill="#18354d" font-weight="400">Skor ≥ 0,25</text>
+<text x="776" y="135" font-size="25" fill="#18354d" font-weight="400">→</text>
+<rect x="810" y="68" width="220" height="114" rx="7" fill="#e4ddfc"/>
+<text x="824" y="99" font-size="19" fill="#18354d" font-weight="700">04   İzleyici</text>
+<text x="824" y="132" font-size="18" fill="#18354d" font-weight="400">IoU ≥ 0,20</text>
+<text x="824" y="159" font-size="18" fill="#18354d" font-weight="400">En az 2 isabet</text>
+<path d="M920 182 V212 H275 V243 M785 212 V243" fill="none" stroke="#586b84" stroke-width="3"/><path d="M267 238h16l-8 10z M777 238h16l-8 10z" fill="#586b84"/>
+<rect x="30" y="250" width="480" height="125" rx="7" fill="#ccf1e8"/>
+<text x="50" y="286" font-size="21" fill="#18354d" font-weight="700">P28   /   MobileNetV3-Small</text>
+<text x="50" y="321" font-size="18" fill="#18354d" font-weight="400">N × 3 × 112 × 112  →  N × 2</text>
+<text x="50" y="351" font-size="18" fill="#18354d" font-weight="400">Ayakta  ·  Yatıyor  ·  Belirsiz</text>
+<rect x="550" y="250" width="480" height="125" rx="7" fill="#ffebc9"/>
+<text x="570" y="286" font-size="21" fill="#18354d" font-weight="700">SEG18   /   Bölge maskesi</text>
+<text x="570" y="321" font-size="18" fill="#18354d" font-weight="400">1 × 1 × 64 × 64  →  64 × 64 logit</text>
+<text x="570" y="351" font-size="18" fill="#18354d" font-weight="400">Alan ve güven filtresi  →  Kontur</text>
+</svg>
