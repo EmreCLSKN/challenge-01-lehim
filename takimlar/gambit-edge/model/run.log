@@ -1,18 +1,18 @@
 
-INFO:20261219-213437: starting - cl-6090
+INFO:20261220-195402: starting - cl-6090
 
-INFO:20261219-213437: running - cl-6090
+INFO:20261220-195402: running - cl-6090
 
-INFO:20261219-213437: pipeline_config - {'task_type': 'classification', 'dataset_category': 'imagenet', 'calibration_dataset': <edgeai_benchmark.datasets.modelmaker_datasets.ModelMakerClassificationDataset object at 0x7d6eb5984ee0>, 'input_dataset': <edgeai_benchmark.datasets.modelmaker_datasets.ModelMakerClassificationDataset object at 0x7d6eb5984f70>, 'postprocess': <edgeai_benchmark.postprocess.PostProcessTransforms object at 0x7d6eb5985000>, 'preprocess': <edgeai_benchmark.preprocess.PreProcessTransforms object at 0x7d6eb57f5a80>, 'session': <edgeai_benchmark.sessions.onnxrt_session.ONNXRTSession object at 0x7d6e675b5de0>, 'model_info': {'metric_reference': {'accuracy_top1%': None}, 'model_shortlist': 20, 'compact_name': 'mobileNetV2-tv', 'shortlisted': True}, 'metric': {'label_offset_pred': 1}}
+INFO:20261220-195402: pipeline_config - {'task_type': 'classification', 'dataset_category': 'imagenet', 'calibration_dataset': <edgeai_benchmark.datasets.modelmaker_datasets.ModelMakerClassificationDataset object at 0x7a4d74508e80>, 'input_dataset': <edgeai_benchmark.datasets.modelmaker_datasets.ModelMakerClassificationDataset object at 0x7a4d74508f10>, 'postprocess': <edgeai_benchmark.postprocess.PostProcessTransforms object at 0x7a4d74508fa0>, 'preprocess': <edgeai_benchmark.preprocess.PreProcessTransforms object at 0x7a4d7437da20>, 'session': <edgeai_benchmark.sessions.onnxrt_session.ONNXRTSession object at 0x7a4d261adde0>, 'model_info': {'metric_reference': {'accuracy_top1%': None}, 'model_shortlist': 20, 'compact_name': 'mobileNetV2-tv', 'shortlisted': True}, 'metric': {'label_offset_pred': 1}}
 
-INFO:20261219-213437: import  - cl-6090 - this may take some time...
-INFO:20261219-213437: model_path - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/training/model.onnx
-INFO:20261219-213437: model_file - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/model/model.onnx
-INFO:20261219-213437: quant_file - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/model/model_qparams.prototxt
-Downloading 1/1: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/training/model.onnx
-Download done for /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/training/model.onnx
-Downloading 1/1: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/training/model.onnx
-Download done for /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/training/model.onnx
+INFO:20261220-195402: import  - cl-6090 - this may take some time...
+INFO:20261220-195402: model_path - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/training/model.onnx
+INFO:20261220-195402: model_file - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/model/model.onnx
+INFO:20261220-195402: quant_file - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/model/model_qparams.prototxt
+Downloading 1/1: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/training/model.onnx
+Download done for /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/training/model.onnx
+Downloading 1/1: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/training/model.onnx
+Download done for /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/training/model.onnx
 running tidl_onnx_model_optimizer on the model
 [INFO]:[1/53] Replace_einsum_with_basic_ops optimization (bucket: None) : Disabled
 [INFO]:[2/53] Replace_tile_gatherelements_with_reshape_gather optimization (bucket: None) : Disabled
@@ -89,7 +89,7 @@ running tidl_onnx_model_optimizer on the model
 │ Relu              │               35 │                35 │
 ╘═══════════════════╧══════════════════╧═══════════════════╛
 
-[INFO]:Saved modified model at /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/model/_model.onnx
+[INFO]:Saved modified model at /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/model/_model.onnx
 ========================= [Model Compilation Started] =========================
 
 Model compilation will perform the following stages:
@@ -148,50 +148,50 @@ MEM: Init ... Done !!!
  0.0s:  VX_ZONE_INFO: Globally Enabled VX_ZONE_INFO
  0.9s:  VX_ZONE_INFO: Globally Enabled VX_ZONE_ERROR
  0.10s:  VX_ZONE_INFO: Globally Enabled VX_ZONE_WARNING
- 0.904s:  VX_ZONE_INFO: [ownAddTargetKernelInternal:189] registered kernel vx_tutorial_graph.phase_rgb on target DSP_C7-1
- 0.921s:  VX_ZONE_INFO: [ownAddTargetKernelInternal:189] registered kernel vx_tutorial_graph.phase_rgb on target DSP_C7-2
- 0.1601s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-0 
- 0.1621s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-1 
- 0.1654s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-2 
- 0.1673s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-3 
- 0.1689s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1 
- 0.1708s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_2 
- 0.1720s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_3 
- 0.1734s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_4 
- 0.1748s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_5 
- 0.1763s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_6 
- 0.1778s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_7 
- 0.1793s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_8 
- 0.1818s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2 
- 0.1831s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_2 
- 0.1845s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_3 
- 0.1860s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_4 
- 0.1874s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_5 
- 0.1890s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_6 
- 0.1908s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_7 
- 0.1924s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_8 
- 0.1943s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MCU2-0 
- 0.1957s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_LDC1 
- 0.1969s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_MSC1 
- 0.1982s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_MSC2 
- 0.1998s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_VISS1 
- 0.2015s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE1 
- 0.2030s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE2 
- 0.2042s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE3 
- 0.2054s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE4 
- 0.2067s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DISPLAY1 
- 0.2079s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DISPLAY2 
- 0.2091s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CSITX 
- 0.2103s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CSITX2 
- 0.2119s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DMPAC_SDE 
- 0.2133s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DMPAC_DOF 
- 0.2145s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_FC 
- 0.2159s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MCU1-0 
- 0.2165s:  VX_ZONE_INFO: [tivxInit:152] Initialization Done !!!
- 0.2167s:  VX_ZONE_INFO: Globally Disabled VX_ZONE_INFO
+ 0.962s:  VX_ZONE_INFO: [ownAddTargetKernelInternal:189] registered kernel vx_tutorial_graph.phase_rgb on target DSP_C7-1
+ 0.976s:  VX_ZONE_INFO: [ownAddTargetKernelInternal:189] registered kernel vx_tutorial_graph.phase_rgb on target DSP_C7-2
+ 0.1667s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-0 
+ 0.1694s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-1 
+ 0.1717s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-2 
+ 0.1735s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-3 
+ 0.1751s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1 
+ 0.1767s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_2 
+ 0.1784s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_3 
+ 0.1801s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_4 
+ 0.1819s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_5 
+ 0.1837s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_6 
+ 0.1852s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_7 
+ 0.1866s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_8 
+ 0.1883s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2 
+ 0.1899s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_2 
+ 0.1915s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_3 
+ 0.1928s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_4 
+ 0.1941s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_5 
+ 0.1955s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_6 
+ 0.1969s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_7 
+ 0.1982s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_8 
+ 0.1999s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MCU2-0 
+ 0.2012s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_LDC1 
+ 0.2024s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_MSC1 
+ 0.2037s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_MSC2 
+ 0.2051s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_VISS1 
+ 0.2065s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE1 
+ 0.2078s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE2 
+ 0.2090s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE3 
+ 0.2105s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE4 
+ 0.2118s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DISPLAY1 
+ 0.2129s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DISPLAY2 
+ 0.2142s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CSITX 
+ 0.2155s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CSITX2 
+ 0.2168s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DMPAC_SDE 
+ 0.2179s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DMPAC_DOF 
+ 0.2192s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_FC 
+ 0.2207s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MCU1-0 
+ 0.2213s:  VX_ZONE_INFO: [tivxInit:152] Initialization Done !!!
+ 0.2215s:  VX_ZONE_INFO: Globally Disabled VX_ZONE_INFO
 ============= [Quantization & Calibration for subgraph_0 Started] =============
 
-[TIDL Import] [QUANTIZATION] WARNING: Could not open /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/model/model_qparams.prototxt for importing mixed precision info.
+[TIDL Import] [QUANTIZATION] WARNING: Could not open /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/model/model_qparams.prototxt for importing mixed precision info.
 This will be generated after model compilation.
 Parameters unavailable, running calibration
 
@@ -923,7 +923,7 @@ Parameters unavailable, running calibration
 [=============================================================================] 100 %
 
 Parameters unavailable, running calibration
-Output network quant params prototxt file path: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/artifacts/tempDir/subgraph_0_tidl_net_quant_params.prototxt
+Output network quant params prototxt file path: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/artifacts/tempDir/subgraph_0_tidl_net_quant_params.prototxt
 Calibrated quant parameters stored in protoTxt format
 ==================== [Quantization & Calibration Completed] ====================
 
@@ -956,106 +956,112 @@ MEM: Free's : 26 free's  of 59299665 bytes
 MEM: Open's : 0 allocs  of 0 bytes 
 MEM: Deinit ... Done !!!
 
-INFO:20261219-213532: import completed  - cl-6090 - 55 sec
+INFO:20261220-195458: import completed  - cl-6090 - 55 sec
 
 
-SUCCESS:20261219-213532: benchmark results - {}
+SUCCESS:20261220-195458: benchmark results - {}
 
 
-INFO:20261219-213534: starting - cl-6090
+INFO:20261220-195500: starting - cl-6090
 
-INFO:20261219-213534: running - cl-6090
+INFO:20261220-195500: running - cl-6090
 
-INFO:20261219-213534: pipeline_config - {'task_type': 'classification', 'dataset_category': 'imagenet', 'calibration_dataset': <edgeai_benchmark.datasets.modelmaker_datasets.ModelMakerClassificationDataset object at 0x73f5a5178f10>, 'input_dataset': <edgeai_benchmark.datasets.modelmaker_datasets.ModelMakerClassificationDataset object at 0x73f5a5178fa0>, 'postprocess': <edgeai_benchmark.postprocess.PostProcessTransforms object at 0x73f5a5179030>, 'preprocess': <edgeai_benchmark.preprocess.PreProcessTransforms object at 0x73f5a4fe9ab0>, 'session': <edgeai_benchmark.sessions.onnxrt_session.ONNXRTSession object at 0x73f556dadde0>, 'model_info': {'metric_reference': {'accuracy_top1%': None}, 'model_shortlist': 20, 'compact_name': 'mobileNetV2-tv', 'shortlisted': True}, 'metric': {'label_offset_pred': 1}}
+INFO:20261220-195500: pipeline_config - {'task_type': 'classification', 'dataset_category': 'imagenet', 'calibration_dataset': <edgeai_benchmark.datasets.modelmaker_datasets.ModelMakerClassificationDataset object at 0x7c0198760eb0>, 'input_dataset': <edgeai_benchmark.datasets.modelmaker_datasets.ModelMakerClassificationDataset object at 0x7c0198760f40>, 'postprocess': <edgeai_benchmark.postprocess.PostProcessTransforms object at 0x7c0198760fd0>, 'preprocess': <edgeai_benchmark.preprocess.PreProcessTransforms object at 0x7c01985d5a50>, 'session': <edgeai_benchmark.sessions.onnxrt_session.ONNXRTSession object at 0x7c014a3b9de0>, 'model_info': {'metric_reference': {'accuracy_top1%': None}, 'model_shortlist': 20, 'compact_name': 'mobileNetV2-tv', 'shortlisted': True}, 'metric': {'label_offset_pred': 1}}
 
-INFO:20261219-213534: infer  - cl-6090 - this may take some time...
-INFO:20261219-213534: model_path - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/training/model.onnx
-INFO:20261219-213534: model_file - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/model/model.onnx
-INFO:20261219-213534: quant_file - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/model/model_qparams.prototxt
-libtidl_onnxrt_EP loaded 0x59a7491f9cd0 
+INFO:20261220-195500: infer  - cl-6090 - this may take some time...
+INFO:20261220-195500: model_path - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/training/model.onnx
+INFO:20261220-195500: model_file - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/model/model.onnx
+INFO:20261220-195500: quant_file - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/model/model_qparams.prototxt
+libtidl_onnxrt_EP loaded 0x5cdfe5bc0300 
 Final number of subgraphs created are : 1, - Offloaded Nodes - 103, Total Nodes - 103 
 The soft limit is 10240
 The hard limit is 10240
 MEM: Init ... !!!
 MEM: Init ... Done !!!
  0.0s:  VX_ZONE_INFO: Globally Enabled VX_ZONE_INFO
- 0.4s:  VX_ZONE_INFO: Globally Enabled VX_ZONE_ERROR
- 0.5s:  VX_ZONE_INFO: Globally Enabled VX_ZONE_WARNING
- 0.94s:  VX_ZONE_INFO: [ownAddTargetKernelInternal:189] registered kernel vx_tutorial_graph.phase_rgb on target DSP_C7-1
- 0.107s:  VX_ZONE_INFO: [ownAddTargetKernelInternal:189] registered kernel vx_tutorial_graph.phase_rgb on target DSP_C7-2
- 0.923s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-0 
- 0.949s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-1 
- 0.974s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-2 
- 0.991s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-3 
- 0.1011s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1 
- 0.1035s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_2 
- 0.1053s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_3 
- 0.1069s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_4 
- 0.1088s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_5 
- 0.1105s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_6 
- 0.1119s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_7 
- 0.1133s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_8 
- 0.1150s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2 
- 0.1169s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_2 
- 0.1184s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_3 
- 0.1198s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_4 
+ 0.5s:  VX_ZONE_INFO: Globally Enabled VX_ZONE_ERROR
+ 0.6s:  VX_ZONE_INFO: Globally Enabled VX_ZONE_WARNING
+ 0.119s:  VX_ZONE_INFO: [ownAddTargetKernelInternal:189] registered kernel vx_tutorial_graph.phase_rgb on target DSP_C7-1
+ 0.137s:  VX_ZONE_INFO: [ownAddTargetKernelInternal:189] registered kernel vx_tutorial_graph.phase_rgb on target DSP_C7-2
+ 0.887s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-0 
+ 0.916s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-1 
+ 0.934s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-2 
+ 0.954s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-3 
+ 0.977s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1 
+ 0.1003s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_2 
+ 0.1027s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_3 
+ 0.1045s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_4 
+ 0.1062s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_5 
+ 0.1081s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_6 
+ 0.1100s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_7 
+ 0.1116s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_8 
+ 0.1139s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2 
+ 0.1159s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_2 
+ 0.1177s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_3 
+ 0.1193s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_4 
  0.1211s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_5 
- 0.1225s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_6 
- 0.1238s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_7 
- 0.1252s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_8 
- 0.1270s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MCU2-0 
- 0.1290s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_LDC1 
- 0.1308s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_MSC1 
- 0.1321s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_MSC2 
- 0.1338s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_VISS1 
- 0.1356s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE1 
- 0.1369s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE2 
- 0.1382s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE3 
- 0.1395s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE4 
- 0.1410s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DISPLAY1 
- 0.1424s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DISPLAY2 
- 0.1436s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CSITX 
- 0.1451s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CSITX2 
- 0.1464s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DMPAC_SDE 
- 0.1484s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DMPAC_DOF 
- 0.1496s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_FC 
- 0.1512s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MCU1-0 
- 0.1513s:  VX_ZONE_INFO: [tivxInit:152] Initialization Done !!!
- 0.1516s:  VX_ZONE_INFO: Globally Disabled VX_ZONE_INFO
+ 0.1228s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_6 
+ 0.1249s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_7 
+ 0.1265s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_8 
+ 0.1292s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MCU2-0 
+ 0.1308s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_LDC1 
+ 0.1324s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_MSC1 
+ 0.1348s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_MSC2 
+ 0.1368s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_VISS1 
+ 0.1390s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE1 
+ 0.1408s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE2 
+ 0.1426s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE3 
+ 0.1441s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE4 
+ 0.1459s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DISPLAY1 
+ 0.1475s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DISPLAY2 
+ 0.1492s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CSITX 
+ 0.1510s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CSITX2 
+ 0.1528s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DMPAC_SDE 
+ 0.1552s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DMPAC_DOF 
+ 0.1570s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_FC 
+ 0.1592s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MCU1-0 
+ 0.1593s:  VX_ZONE_INFO: [tivxInit:152] Initialization Done !!!
+ 0.1596s:  VX_ZONE_INFO: Globally Disabled VX_ZONE_INFO
 
-infer : cl-6090                                             |   0%|          || 0/3367 [00:00<?, ?it/s]
-infer : cl-6090                                             |          |     0% 0/3367| [< ]
-infer : cl-6090                                             |   4%|▍         || 141/3367 [00:10<03:49, 14.08it/s]
-infer : cl-6090                                             |   8%|▊         || 285/3367 [00:20<03:36, 14.22it/s]
-infer : cl-6090                                             |  13%|█▎        || 429/3367 [00:30<03:25, 14.27it/s]
-infer : cl-6090                                             |  17%|█▋        || 574/3367 [00:40<03:14, 14.32it/s]
-infer : cl-6090                                             |  21%|██▏       || 719/3367 [00:50<03:04, 14.37it/s]
-infer : cl-6090                                             |  26%|██▌       || 864/3367 [01:00<02:54, 14.32it/s]
-infer : cl-6090                                             |  30%|██▉       || 1010/3367 [01:10<02:43, 14.41it/s]
-infer : cl-6090                                             |  34%|███▍      || 1156/3367 [01:20<02:33, 14.42it/s]
-infer : cl-6090                                             |  39%|███▊      || 1304/3367 [01:30<02:21, 14.53it/s]
-infer : cl-6090                                             |  43%|████▎     || 1452/3367 [01:40<02:11, 14.61it/s]
-infer : cl-6090                                             |  48%|████▊     || 1600/3367 [01:50<02:00, 14.62it/s]
-infer : cl-6090                                             |  52%|█████▏    || 1750/3367 [02:00<01:49, 14.71it/s]
-infer : cl-6090                                             |  56%|█████▋    || 1900/3367 [02:10<01:39, 14.73it/s]
-infer : cl-6090                                             |  61%|██████    || 2049/3367 [02:20<01:29, 14.78it/s]
-infer : cl-6090                                             |  65%|██████▌   || 2198/3367 [02:30<01:19, 14.79it/s]
-infer : cl-6090                                             |  70%|██████▉   || 2348/3367 [02:40<01:08, 14.85it/s]
-infer : cl-6090                                             |  74%|███████▍  || 2498/3367 [02:50<00:58, 14.88it/s]
-infer : cl-6090                                             |  79%|███████▊  || 2648/3367 [03:01<00:48, 14.89it/s]
-infer : cl-6090                                             |  83%|████████▎ || 2799/3367 [03:11<00:38, 14.94it/s]
-infer : cl-6090                                             |  88%|████████▊ || 2950/3367 [03:21<00:27, 14.95it/s]
-infer : cl-6090                                             |  92%|█████████▏|| 3100/3367 [03:31<00:17, 14.91it/s]
-infer : cl-6090                                             |  97%|█████████▋|| 3250/3367 [03:41<00:07, 14.91it/s]
-infer : cl-6090                                             | 100%|██████████|| 3367/3367 [03:49<00:00, 14.69it/s]
+infer : cl-6090                                             |   0%|          || 0/3943 [00:00<?, ?it/s]
+infer : cl-6090                                             |          |     0% 0/3943| [< ]
+infer : cl-6090                                             |   3%|▎         || 131/3943 [00:10<04:51, 13.07it/s]
+infer : cl-6090                                             |   7%|▋         || 262/3943 [00:20<04:48, 12.76it/s]
+infer : cl-6090                                             |  10%|▉         || 388/3943 [00:30<04:40, 12.67it/s]
+infer : cl-6090                                             |  13%|█▎        || 522/3943 [00:40<04:24, 12.93it/s]
+infer : cl-6090                                             |  17%|█▋        || 657/3943 [00:50<04:10, 13.13it/s]
+infer : cl-6090                                             |  20%|██        || 793/3943 [01:00<03:57, 13.28it/s]
+infer : cl-6090                                             |  24%|██▎       || 930/3943 [01:10<03:44, 13.39it/s]
+infer : cl-6090                                             |  27%|██▋       || 1067/3943 [01:20<03:34, 13.44it/s]
+infer : cl-6090                                             |  31%|███       || 1203/3943 [01:30<03:24, 13.40it/s]
+infer : cl-6090                                             |  34%|███▍      || 1337/3943 [01:41<03:15, 13.34it/s]
+infer : cl-6090                                             |  37%|███▋      || 1473/3943 [01:51<03:04, 13.40it/s]
+infer : cl-6090                                             |  41%|████      || 1609/3943 [02:01<02:53, 13.43it/s]
+infer : cl-6090                                             |  44%|████▍     || 1747/3943 [02:11<02:42, 13.54it/s]
+infer : cl-6090                                             |  48%|████▊     || 1885/3943 [02:21<02:31, 13.56it/s]
+infer : cl-6090                                             |  51%|█████▏    || 2021/3943 [02:31<02:23, 13.38it/s]
+infer : cl-6090                                             |  55%|█████▍    || 2159/3943 [02:41<02:12, 13.48it/s]
+infer : cl-6090                                             |  58%|█████▊    || 2297/3943 [02:51<02:01, 13.55it/s]
+infer : cl-6090                                             |  62%|██████▏   || 2435/3943 [03:02<01:50, 13.59it/s]
+infer : cl-6090                                             |  65%|██████▌   || 2574/3943 [03:12<01:40, 13.66it/s]
+infer : cl-6090                                             |  69%|██████▉   || 2715/3943 [03:22<01:29, 13.77it/s]
+infer : cl-6090                                             |  72%|███████▏  || 2857/3943 [03:32<01:18, 13.90it/s]
+infer : cl-6090                                             |  76%|███████▌  || 2999/3943 [03:42<01:07, 13.98it/s]
+infer : cl-6090                                             |  80%|███████▉  || 3141/3943 [03:52<00:57, 14.03it/s]
+infer : cl-6090                                             |  83%|████████▎ || 3284/3943 [04:02<00:46, 14.08it/s]
+infer : cl-6090                                             |  87%|████████▋ || 3427/3943 [04:12<00:36, 14.11it/s]
+infer : cl-6090                                             |  91%|█████████ || 3571/3943 [04:22<00:26, 14.17it/s]
+infer : cl-6090                                             |  94%|█████████▍|| 3715/3943 [04:32<00:16, 14.12it/s]
+infer : cl-6090                                             |  98%|█████████▊|| 3857/3943 [04:42<00:06, 14.14it/s]
+infer : cl-6090                                             | 100%|██████████|| 3943/3943 [04:48<00:00, 13.65it/s]
 MEM: Deinit ... !!!
 MEM: Alloc's: 26 alloc's of 22623488 bytes 
 MEM: Free's : 26 free's  of 22623488 bytes 
 MEM: Open's : 0 allocs  of 0 bytes 
 MEM: Deinit ... Done !!!
 
-INFO:20261219-213923: infer completed  - cl-6090 - 229 sec
+INFO:20261220-195949: infer completed  - cl-6090 - 289 sec
 
 
-SUCCESS:20261219-213923: benchmark results - {'infer_path': 'cl-6090', 'accuracy_top1%': 98.811999, 'num_subgraphs': 1, 'perfsim_time_ms': 1.30455, 'perfsim_ddr_transfer_mb': 2.24, 'perfsim_gmacs': 0.098}
+SUCCESS:20261220-195949: benchmark results - {'infer_path': 'cl-6090', 'accuracy_top1%': 98.985544, 'num_subgraphs': 1, 'perfsim_time_ms': 1.30455, 'perfsim_ddr_transfer_mb': 2.24, 'perfsim_gmacs': 0.098}
 

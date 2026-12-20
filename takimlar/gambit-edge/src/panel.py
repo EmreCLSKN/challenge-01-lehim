@@ -175,6 +175,10 @@ def model_dongusu(model: KareSiniflandirici):
             D.guven = p.max(1).tolist()
             D.olasilik = p
             D.sure_ms = sure
+        try:
+            otomatik_baslat(tahmin)
+        except Exception as e:
+            print(f"otomatik başlatma: {e}", flush=True)
         if O.aktif:
             try:
                 oyun_adim(p)
@@ -612,6 +616,67 @@ def oyun_bilgi() -> dict:
     return d
 
 
+# ---------------------------------------------------------------- tahtayla kendiliğinden oyun + OLED
+BASLANGIC_DESEN = None
+otomatik = {"zaman": 0.0}
+
+
+def otomatik_baslat(tahmin):
+    """Tahta başlangıç dizilişindeyse (2 sn) oyunu kendiliğinden başlatır; oyun sırasında tahta yeniden
+    başlangıca dizilirse yeni oyun açılır. Düğme gerekmez."""
+    global BASLANGIC_DESEN
+    if T.aktif and not T.duraklat:
+        return
+    if O.aktif and O.board is not None and len(O.board.move_stack) < 2 and not O.board.is_game_over():
+        return  # oyun zaten başında
+    if BASLANGIC_DESEN is None:
+        BASLANGIC_DESEN = renk_deseni(tahta.fen_etiketleri(BASLANGIC))
+    if renk_deseni(tahmin) != BASLANGIC_DESEN:
+        otomatik["zaman"] = 0.0
+        return
+    if not otomatik["zaman"]:
+        otomatik["zaman"] = time.time()
+    elif time.time() - otomatik["zaman"] >= 2.0:
+        otomatik["zaman"] = 0.0
+        oyun_yeni("beyaz")
+
+
+def oled_dongusu():
+    try:
+        import oled
+        ekran = oled.Oled()
+    except Exception as e:
+        print(f"OLED yok ya da açılamadı: {e}", flush=True)
+        return
+    print("OLED: açık", flush=True)
+    son_onay = 0.0
+    while True:
+        try:
+            d = O.durum if O.aktif else "kapali"
+            if d in ("kapali", "tahta_bekleniyor"):
+                n = len(O.fark) if O.aktif else None
+                img = oled.ekran("bekle", "TAŞLARI DİZ", f"uymayan kare: {n}" if n else "başlangıç dizilişi")
+            elif d == "motor_hamlesi" and O.beklenen is not None:
+                import chess
+                b = O.board
+                img = oled.ekran("hamle", b.san(O.beklenen),
+                                 f"{chess.square_name(O.beklenen.from_square)} → {chess.square_name(O.beklenen.to_square)}")
+            elif d in ("dusunuyor", "okunuyor"):
+                img = oled.ekran("dusun", "", "düşünüyor" if d == "dusunuyor" else "okunuyor")
+            elif d == "onay":
+                img = oled.ekran("tik", "", "tamam")
+            elif d == "bitti":
+                b = O.board
+                img = oled.ekran("bitti", "MAT" if b.is_checkmate() else "BERABERE", b.result() + " · yeni oyun: diz")
+            else:
+                img = oled.ekran("sira")
+            ekran.goster(img)
+        except Exception as e:
+            print(f"OLED hatası: {e}", flush=True)
+            time.sleep(1)
+        time.sleep(0.08)
+
+
 OYUN_SAYFA = """<!doctype html><html lang=tr><head><meta charset=utf-8><title>gambit-edge · oyun</title>
 <meta name=viewport content="width=device-width,initial-scale=1">
 <style>
@@ -878,6 +943,7 @@ def main():
     ap.add_argument("--kamera", default="hikrobot")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--cpu", action="store_true")
+    ap.add_argument("--oled-yok", action="store_true", help="OLED ekranı kullanma")
     a = ap.parse_args()
     MODEL = KareSiniflandirici(cpu=a.cpu)
     print(f"Model: {MODEL.saglayici}", flush=True)
@@ -886,6 +952,8 @@ def main():
     toplama_surdur()
     threading.Thread(target=kamera_dongusu, args=(a.kamera,), daemon=True).start()
     threading.Thread(target=model_dongusu, args=(MODEL,), daemon=True).start()
+    if not a.oled_yok:
+        threading.Thread(target=oled_dongusu, daemon=True).start()
     print(f"Panel: http://0.0.0.0:{a.port}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", a.port), Isleyici).serve_forever()
 

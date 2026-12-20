@@ -1,6 +1,6 @@
 calibration_dataset:
   annotation_file: /home/workdir/edgeai-modelmaker/data/projects/satranc/dataset/annotations/instances_train.json
-  dataset_info: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/dataset.yaml
+  dataset_info: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/dataset.yaml
   download: false
   image_dir: /home/workdir/edgeai-modelmaker/data/projects/satranc/dataset/train
   name: modelmaker
@@ -13,7 +13,7 @@ calibration_dataset:
 dataset_category: imagenet
 input_dataset:
   annotation_file: /home/workdir/edgeai-modelmaker/data/projects/satranc/dataset/annotations/instances_val.json
-  dataset_info: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/dataset.yaml
+  dataset_info: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/dataset.yaml
   download: false
   image_dir: /home/workdir/edgeai-modelmaker/data/projects/satranc/dataset/val
   name: modelmaker
@@ -26,7 +26,7 @@ input_dataset:
 metric:
   dataset_category: imagenet
   label_offset_pred: 1
-  run_dir: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090
+  run_dir: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090
   task_name: {}
 model_info:
   compact_name: mobileNetV2-tv
@@ -62,7 +62,7 @@ session:
   input_mean: null
   input_optimization: true
   input_scale: null
-  model_file: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/model/model.onnx
+  model_file: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/model/model.onnx
   model_folder: model
   model_id: cl-6090
   model_path: model/model.onnx
@@ -91,10 +91,10 @@ session:
     advanced_options:output_feature_16bit_names_list: ''
     advanced_options:params_16bit_names_list: ''
     advanced_options:pre_batchnorm_fold: 1
-    advanced_options:quant_params_proto_path: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/model/model_qparams.prototxt
+    advanced_options:quant_params_proto_path: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/model/model_qparams.prototxt
     advanced_options:quantization_scale_type: 4
     advanced_options:weight_clipping: 1
-    artifacts_folder: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/artifacts
+    artifacts_folder: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/artifacts
     debug_level: 0
     import: 'no'
     inference_mode: 0
@@ -113,5 +113,5 @@ session:
   tidl_onnx_model_optimizer: false
   tidl_tools_path: ../edgeai-benchmark/tools/tidl_tools_package/AM67A/tidl_tools
   with_onnxsim: false
-  work_dir: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work
+  work_dir: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work
 task_type: classification

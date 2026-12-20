@@ -11,7 +11,7 @@ calibration_dataset:
   split: train
   shuffle: true
   type: ModelMakerClassificationDataset
-  dataset_info: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/dataset.yaml
+  dataset_info: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/dataset.yaml
 input_dataset:
   num_classes: 13
   image_dir: /home/workdir/edgeai-modelmaker/data/projects/satranc/dataset/val
@@ -23,7 +23,7 @@ input_dataset:
   split: val
   shuffle: false
   type: ModelMakerClassificationDataset
-  dataset_info: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/dataset.yaml
+  dataset_info: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/dataset.yaml
 postprocess: {}
 preprocess:
   resize: 256
@@ -37,7 +37,7 @@ preprocess:
   pad_color: 0
 session:
   session_name: onnxrt
-  work_dir: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work
+  work_dir: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work
   target_machine: pc
   target_device: AM67A
   run_suffix: null
@@ -52,7 +52,7 @@ session:
     platform: J7
     version: '11.1'
     tidl_tools_path: ../edgeai-benchmark/tools/tidl_tools_package/AM67A/tidl_tools
-    artifacts_folder: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/artifacts
+    artifacts_folder: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/artifacts
     tensor_bits: 8
     import: 'yes'
     advanced_options:quantization_scale_type: 4
@@ -70,10 +70,10 @@ session:
     advanced_options:params_16bit_names_list: ''
     advanced_options:add_data_convert_ops: 3
     ti_internal_nc_flag: 83886080
-    advanced_options:quant_params_proto_path: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/model/model_qparams.prototxt
-  model_path: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/training/model.onnx
+    advanced_options:quant_params_proto_path: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/model/model_qparams.prototxt
+  model_path: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/training/model.onnx
   tidl_tools_path: ../edgeai-benchmark/tools/tidl_tools_package/AM67A/tidl_tools
-  run_dir: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090
+  run_dir: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090
   num_tidl_subgraphs: 16
   model_id: cl-6090
   model_type: null
@@ -110,9 +110,9 @@ session:
       - 0.017429
   deny_list_from_start_end_node: null
   output_feature_16bit_names_list_from_start_end: null
-  artifacts_folder: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/artifacts
-  model_folder: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/model
-  model_file: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261219-210340/mobilenet_v2_lite/compilation/work/cl-6090/model/model.onnx
+  artifacts_folder: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/artifacts
+  model_folder: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/model
+  model_file: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/model/model.onnx
 model_info:
   metric_reference:
     accuracy_top1%: null
