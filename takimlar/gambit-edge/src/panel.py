@@ -6,7 +6,7 @@ Tarayıcıdan http://<kart>:8080 açılır. Panelden:
   - beklenen pozisyon (FEN) yazılırsa her karenin doğru/yanlış okunduğu gösterilir,
   - "Kaydet" o anki fotoğrafı ve FEN'i ~/veri/kamera/<oturum>/ altına yazar (test/eğitim verisi),
   - rehberli toplama: panel her adımda 2-3 taşın nereye konacağını düzeltilmiş tahtada mavi okla
-    gösterir. Tahtadaki boş/dolu ve renk dağılımı hedefle aynı olup 5 sn öyle kalınca fotoğraf
+    gösterir. Tahtadaki boş/dolu ve renk dağılımı hedefle aynı olup 1 sn öyle kalınca fotoğraf
     kendiliğinden çekilir (bip)
     ve hedef FEN ile etiketlenir. Taş türünü model henüz iyi ayırmadığı için tür kontrol edilmez.
 
@@ -135,12 +135,13 @@ class Toplama:
         self.adim = 0
         self.klasor: Path | None = None
         self.eslesme = 0.0        # desenin hedefe uymaya başladığı an (0: uymuyor)
+        self.uymuyor = 0.0        # desenin hedefe uymamaya başladığı an
         self.kayit_no = 0         # her kayıtta artar (tarayıcı ses için izler)
         self.duraklat = False
 
 
 T = Toplama()
-BEKLEME_SN = 5.0  # desen hedefe bu kadar süre uyunca çek (el çekilsin, taşlar otursun)
+BEKLEME_SN = 1.0  # desen hedefe bu kadar süre uyunca çek (el çekilsin, taşlar otursun)
 
 
 def kamera_dongusu(kaynak: str):
@@ -175,12 +176,15 @@ def model_dongusu(model: KareSiniflandirici):
         if T.aktif and not T.duraklat and T.adim < len(T.dizi):
             hedef = tahta.fen_etiketleri(T.dizi[T.adim]["fen"])
             if renk_deseni(hedef) == renk_deseni(tahmin):
+                T.uymuyor = 0.0
                 if not T.eslesme:
                     T.eslesme = time.time()
                 elif time.time() - T.eslesme >= BEKLEME_SN:
                     toplama_kaydet(img, koseler)
             else:
                 T.eslesme = 0.0
+                if not T.uymuyor:
+                    T.uymuyor = time.time()
         time.sleep(0.05)
 
 
@@ -220,6 +224,21 @@ def toplama_basla(adim_sayisi: int, tohum: int) -> str:
     with D.kilit:
         D.beklenen = T.dizi[0]["fen"]
     return f"Toplama başladı: {adim_sayisi} adım, {oturum}"
+
+
+def toplama_surdur():
+    """Yeniden başlayınca yarım kalan son toplama oturumunu duraklatılmış olarak sürdürür."""
+    oturumlar = sorted(KAYIT.glob("toplama-*/dizi.json"))
+    if not oturumlar:
+        return
+    klasor = oturumlar[-1].parent
+    dizi = json.loads((klasor / "dizi.json").read_text())["dizi"]
+    adim = len(list(klasor.glob("adim-*.jpg")))
+    if adim >= len(dizi):
+        return
+    T.dizi, T.klasor, T.adim, T.eslesme, T.aktif, T.duraklat = dizi, klasor, adim, 0, True, True
+    D.beklenen = dizi[adim]["fen"]
+    print(f"Toplama sürdürülüyor: {klasor.name}, adım {adim + 1}/{len(dizi)} (duraklatıldı)", flush=True)
 
 
 def canli_jpg(genislik=1024) -> bytes:
@@ -303,6 +322,7 @@ def bilgi() -> dict:
     if T.dizi:
         d["toplama"] = {"aktif": T.aktif, "adim": T.adim, "toplam": len(T.dizi), "kayit_no": T.kayit_no,
                         "duraklat": T.duraklat,
+                        "uymuyor_sn": round(time.time() - T.uymuyor, 1) if T.uymuyor else 0,
                         "kalan": round(max(0.0, BEKLEME_SN - (time.time() - T.eslesme)), 1) if T.eslesme else None,
                         "talimat": T.dizi[T.adim]["talimat"] if T.adim < len(T.dizi) else "Toplama bitti.",
                         "hamleler": T.dizi[T.adim]["hamleler"] if T.adim < len(T.dizi) else [],
@@ -371,7 +391,7 @@ button.gri{background:#444}input{width:100%;padding:6px;background:#111;color:#e
  <div class=kutu style="min-width:320px;max-width:420px">
   <div style="font-size:18px;font-weight:600">Rehberli veri toplama</div>
   <small>Her adımda 2-3 taşın yeri değişir: sağdaki tahtada mavi oklarla gösterilir. Taşları koyup
-  elini çekince, boş/dolu ve renkler hedefle aynıysa 5 sn sonra fotoğraf çekilir ve bip sesi gelir.</small><br>
+  elini çekince, boş/dolu ve renkler hedefle aynıysa 1 sn sonra fotoğraf çekilir ve bip sesi gelir.</small><br>
   Adım sayısı: <input id=adimsay value=30 style="width:60px">
   <button onclick="toplamaBasla()">Başlat</button>
   <button class=gri onclick="komut('/toplama/duraklat')">Duraklat / devam</button>
@@ -434,6 +454,13 @@ body{background:#14161a;color:#e8e8e8;font-family:system-ui,sans-serif;margin:0;
 button{font-size:17px;background:#2f6fde;color:#fff;border:0;border-radius:8px;padding:12px 16px;cursor:pointer}
 button.ikincil{background:#3a3d44}.tuslar{display:flex;gap:8px;flex-wrap:wrap}
 #canli{width:100%;border-radius:6px;opacity:.85}small{color:#888}a{color:#7fb0ff}
+#hedef{display:grid;grid-template-columns:repeat(8,1fr);width:100%;max-width:420px;aspect-ratio:1;border:3px solid #555;border-radius:4px}
+#hedef div{display:flex;align-items:center;justify-content:center;font-size:clamp(20px,3.6vw,44px);position:relative;line-height:1}
+#hedef .a{background:#c9dbe6}#hedef .k{background:#2b2f36}
+#hedef .w{color:#fff;-webkit-text-stroke:1.5px #000}#hedef .b{color:#000;-webkit-text-stroke:1px #fff}
+#hedef .yeni{outline:4px solid #2f8cff;outline-offset:-4px}#hedef .eski{outline:3px dashed #ff9a2f;outline-offset:-4px}
+#hedef .ad{position:absolute;left:2px;bottom:1px;font-size:10px;color:#888;-webkit-text-stroke:0}
+.baslik{font-size:15px;color:#aaa;margin-bottom:-8px}
 </style></head><body>
 <img id=duz src="/duz.jpg?mod=toplama">
 <div class=yan>
@@ -447,8 +474,10 @@ button.ikincil{background:#3a3d44}.tuslar{display:flex;gap:8px;flex-wrap:wrap}
   <button class=ikincil onclick="komut('/toplama/atla')">Elle çek</button>
  </div>
  <small id=mesaj></small>
+ <div class=baslik>Olması gereken pozisyon (mavi çerçeve: taşın gideceği kare, turuncu kesik: boşalacak kare)</div>
+ <div id=hedef></div>
  <img id=canli src="/canli.jpg">
- <small>Oklar: turuncu halkadaki taşı oktaki kareye koy. Kırmızı çerçeve: henüz hedefe uymayan kare.
+ <small>Oklar: halkadaki taşı oktaki kareye koy. Kırmızı çerçeve: henüz hedefe uymayan kare.
  <a href="/">Ana panel</a></small>
 </div>
 <script>
@@ -456,6 +485,14 @@ function bip(){try{const c=new AudioContext(),o=c.createOscillator(),g=c.createG
  g.gain.value=0.2;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+0.15)}catch(e){}}
 function komut(u){fetch(u).then(r=>r.text()).then(t=>document.getElementById('mesaj').textContent=t)}
 function basla(){if(!confirm('Yeni toplama başlasın mı? (30 adım, başlangıç dizilişinden)'))return;bip();komut('/toplama/basla?n=30')}
+const SEM={K:'\u265A',Q:'\u265B',R:'\u265C',B:'\u265D',N:'\u265E',P:'\u265F'};let sonHedef='';
+function hedefCiz(fen,hamleler){const anahtar=fen+JSON.stringify(hamleler);if(anahtar==sonHedef)return;sonHedef=anahtar;
+ const yeni=new Set(hamleler.map(h=>h[1])),eski=new Set(hamleler.map(h=>h[0]));let h='';
+ fen.split('/').forEach((satir,r)=>{let c=0;for(const ch of satir){if(/[0-9]/.test(ch)){for(let i=0;i<+ch;i++){h+=kare(r,c,'');c++}}else{h+=kare(r,c,ch);c++}}});
+ function kare(r,c,ch){const ad='abcdefgh'[c]+(8-r);const cls=((r+c)%2?'k':'a')+(yeni.has(ad)?' yeni':eski.has(ad)?' eski':'');
+  const t=ch?'<span class='+(ch==ch.toUpperCase()?'w':'b')+'>'+SEM[ch.toUpperCase()]+'</span>':'';
+  return '<div class="'+cls+'">'+t+'<span class=ad>'+ad+'</span></div>'}
+ document.getElementById('hedef').innerHTML=h}
 let sonKayit=null,say=0;
 setInterval(()=>{const z=Date.now();document.getElementById('duz').src='/duz.jpg?mod=toplama&'+z;
  if(++say%4==0)document.getElementById('canli').src='/canli.jpg?genislik=480&'+z;
@@ -463,6 +500,7 @@ setInterval(()=>{const z=Date.now();document.getElementById('duz').src='/duz.jpg
   const t=d.toplama,du=document.getElementById('durum');
   document.getElementById('basla').style.display=(t&&t.aktif)?'none':'';
   if(d.kamera_yasi>2){du.className='kotu';du.textContent='Kamera görüntüsü gelmiyor';return}
+  hedefCiz(d.beklenen,(t&&t.aktif)?t.hamleler:[]);
   if(!t){du.className='gri';du.textContent='Toplama başlamadı';return}
   document.getElementById('adim').textContent=t.aktif?('Adım '+(t.adim+1)+' / '+t.toplam+(t.duraklat?' · duraklatıldı':''))
    :('Bitti: '+t.adim+' / '+t.toplam+' fotoğraf');
@@ -471,7 +509,8 @@ setInterval(()=>{const z=Date.now();document.getElementById('duz').src='/duz.jpg
   const fark=d.desen_farki||[];
   if(!t.aktif){du.className='iyi';du.textContent='Toplama tamamlandı'}
   else if(t.duraklat){du.className='gri';du.textContent='Duraklatıldı'}
-  else if(fark.length){du.className='kotu';du.textContent='Uymayan kareler: '+fark.join(', ')}
+  else if(fark.length){du.className='kotu';du.innerHTML='Uymayan kareler: '+fark.join(', ')+
+   (t.uymuyor_sn>3?'<br><small style="color:#ffd27a">Taşlar doğru yerdeyse model yanılıyor olabilir: <b>Elle çek</b>&#39;e bas.</small>':'')}
   else{du.className='iyi';du.textContent='Uyuyor, elini çek… '+(t.kalan??'')+' sn'}
   if(sonKayit!==null&&t.kayit_no!==sonKayit)bip();sonKayit=t.kayit_no;
  })},500);
@@ -537,6 +576,13 @@ class Isleyici(BaseHTTPRequestHandler):
                     img, koseler = D.goruntu, D.koseler
                 toplama_kaydet(img, koseler)
             return self.gonder("Elle kaydedildi".encode(), "text/plain; charset=utf-8")
+        if u.path == "/yeniden":
+            self.gonder("Panel yeniden başlıyor".encode(), "text/plain; charset=utf-8")
+            komut = " ".join(["sleep 3; exec", sys.executable, *map(repr, sys.argv)])
+            subprocess.Popen(["bash", "-c", komut], start_new_session=True, cwd=os.getcwd(),
+                             stdout=open(KAYIT.parent.parent / "panel.log", "a"), stderr=subprocess.STDOUT)
+            threading.Timer(0.5, lambda: os._exit(0)).start()
+            return
         if u.path == "/kaydet":
             return self.gonder(kaydet().encode(), "text/plain; charset=utf-8")
         return self.gonder(SAYFA.encode(), "text/html; charset=utf-8")
@@ -553,6 +599,7 @@ def main():
     print(f"Model: {MODEL.saglayici}", flush=True)
     if kamera.KALIBRASYON.exists():
         D.koseler = kamera.kalibrasyon_oku()
+    toplama_surdur()
     threading.Thread(target=kamera_dongusu, args=(a.kamera,), daemon=True).start()
     threading.Thread(target=model_dongusu, args=(MODEL,), daemon=True).start()
     print(f"Panel: http://0.0.0.0:{a.port}", flush=True)
