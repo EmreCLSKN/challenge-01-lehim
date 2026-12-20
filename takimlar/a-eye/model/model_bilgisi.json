@@ -7,7 +7,7 @@
   "renk": "RGB",
   "aralik": "0-255",
   "yerlesim": "NCHW",
-  "on_isleme": "oran korunmadan yeniden boyutlandırma"
+  "on_isleme": "degerlendirmede oran korunarak letterbox (114 gri dolgu); canli 16:9 kamerada dogrudan 512x288"
  },
  "cikti": {
   "ad": "logit",

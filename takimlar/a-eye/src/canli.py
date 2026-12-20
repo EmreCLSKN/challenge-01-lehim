@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Wasteye canlı sistem (kartta, internetsiz).
 
-Kamera (IMX708) -> donanım ISP + donanım ölçekleyici (tiovxisp, tiovxmultiscaler) -> 640x360 kare
+Kamera (IMX708) -> donanım ISP + donanım ölçekleyici (tiovxisp, tiovxmultiscaler) -> 512x288 kare
 -> segmentasyon modeli C7x hızlandırıcıda (TIDL) -> tepsi gözlerinin bulunması -> göz başına kalan
 yemek oranı, gram ve CO2e -> tarayıcı arayüzü (http://<kart>:8081) ve günlük kayıt (CSV).
 
 Çalıştırma (kartta, kamera-sunucu servisi durdurulmuş olmalı; kamerayı tek süreç açabilir):
     sudo systemctl stop kamera-sunucu
-    sudo bash -c 'source /opt/t3-edgeai-env; python3 src/canli.py --model-dizini model'
+    sudo su -c 'source /opt/t3-edgeai-env && python3 src/canli.py --model-dizini model'
 """
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ class Kamera(threading.Thread):
                 dosya = False
             else:
                 kap = cv2.VideoCapture(int(self.kaynak) if self.kaynak.isdigit() else self.kaynak)
-                dosya = True
+                dosya = not self.kaynak.isdigit()
             while kap.isOpened():
                 ok, f = kap.read()
                 if not ok:
