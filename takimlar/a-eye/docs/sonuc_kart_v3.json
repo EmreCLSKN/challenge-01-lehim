@@ -1,0 +1,16 @@
+{
+  "metrik_adi": "mIoU",
+  "metrik_degeri": 0.7987,
+  "fps": 11.21,
+  "gecikme_ort_ms": 89.18,
+  "gecikme_p95_ms": 110.5,
+  "ornek_sayisi": 37,
+  "ek_metrikler": {
+    "iou_arka_plan": 0.8231,
+    "iou_tepsi": 0.7831,
+    "iou_yemek": 0.7897,
+    "kalan_oran_mae": 0.06,
+    "piksel_dogrulugu": 0.8851,
+    "model_gecikme_ort_ms": 12.75
+  }
+}

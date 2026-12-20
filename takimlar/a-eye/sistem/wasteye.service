@@ -1,0 +1,16 @@
+[Unit]
+Description=Wasteye canli yemek artigi olcumu (TIDL)
+After=network.target
+Conflicts=kamera-sunucu.service
+
+[Service]
+WorkingDirectory=/home/gemstone/wasteye
+ExecStart=/bin/bash -c "source /opt/t3-edgeai-env >/dev/null 2>&1; exec python3 src/canli.py --model-dizini model"
+Restart=always
+RestartSec=3
+KillSignal=SIGINT
+TimeoutStopSec=10
+ExecStartPre=/bin/sleep 3
+
+[Install]
+WantedBy=multi-user.target

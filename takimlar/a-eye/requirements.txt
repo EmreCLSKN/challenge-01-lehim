@@ -1,0 +1,2 @@
+# Ek Python paketi gerekmez: numpy, opencv-python ve onnxruntime-tidl referans ortamda (t3-gem-o1-edgeai) hazır gelir.
+# Eğitim (PC) bağımlılıkları kartta gerekmez: torch, torchvision, pyarrow (training/ betikleri).
