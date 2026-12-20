@@ -174,7 +174,7 @@ Geliştirme sırasında yapay zekâ destekli kodlama asistanları kullanıldı: 
 - **Takım:** Lehim
 - **Takım Kaptanı:** [EmreCLSKN](https://github.com/EmreCLSKN)
 - **Üyeler:** [EmreCLSKN](https://github.com/EmreCLSKN), [oddself](https://github.com/oddself)
-- **Danışman:** [var / yok]
+- **Danışman:** yok
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
 - **Üçüncü taraf model, veri seti ve kütüphaneler:**
   - YOLOX-S-lite modeli: TI edgeai-modelzoo (YOLOX: Megvii, Apache-2.0).
