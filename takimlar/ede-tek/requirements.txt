@@ -1,0 +1,3 @@
+# Ek Python paketleri, sürümleriyle. numpy ve onnxruntime (TIDL sağlayıcılı) referans ortamda hazır gelir.
+# Kurulum: pip install -r requirements.txt
+pillow==10.4.0

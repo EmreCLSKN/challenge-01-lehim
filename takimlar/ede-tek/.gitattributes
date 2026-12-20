@@ -1,0 +1,6 @@
+*.sh text eol=lf
+# Model ve derlenmiş TIDL dosyaları bayt bayt korunmalı (satır sonu dönüşümü yok)
+*.onnx binary
+*.bin binary
+*.png binary
+model/** -text
