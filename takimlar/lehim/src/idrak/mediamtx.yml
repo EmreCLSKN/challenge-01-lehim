@@ -1,0 +1,21 @@
+logLevel: info
+# WiFi ani yuklenmelerinde WebRTC okuyucusu kare atmasin (varsayilan 512)
+writeQueueSize: 4096
+api: yes
+apiAddress: 127.0.0.1:9997
+rtsp: yes
+rtspAddress: 127.0.0.1:8554
+rtmp: no
+hls: no
+srt: no
+webrtc: yes
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+webrtcAdditionalHosts: [192.168.1.216]
+paths:
+  imx296:
+  stereo_left:
+  stereo_depth:
+  sol:
+  sag:
+  takip:

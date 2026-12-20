@@ -1,7 +1,7 @@
 {
-  "onnx": "yolox_nano_lite_416x416_20220214_model.onnx",
+  "onnx": "yolox_s_lite_640x640_20220221_model.onnx",
   "artifacts": "artifacts",
-  "girdi_boyutu": 416,
+  "girdi_boyutu": 640,
   "dolgu_rengi": 114,
   "siniflar": [
     "person",
@@ -85,5 +85,5 @@
     "hair_drier",
     "toothbrush"
   ],
-  "kaynak": "TI edgeai-modelzoo ONR-OD-8200 yolox-nano-lite (COCO), t3-gem-o1-edgeai 11.0"
+  "kaynak": "TI edgeai-modelzoo ONR-OD-8220 yolox-s-lite (COCO, 640x640), t3-gem-o1-edgeai 11.0 /opt/model_zoo"
 }

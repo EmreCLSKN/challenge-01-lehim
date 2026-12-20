@@ -1,0 +1,5 @@
+# kalibrasyon/hizala.py ciktisi: sag goruntu (960x720) icin afin matris, sag -> hizali (sol) koordinat
+# donme -1.413 deg, olcek 1.01414, eslesme 2502, dikey hata medyan 0.38 px
+width: 960
+height: 720
+affine: [1.013831, 0.025015, -9.901816, -0.025015, 1.013831, -52.496380]

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>İDRAK · Stereo 3B Saha Farkındalığı</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+<div id="app" class="app">
+  <header class="topbar">
+    <span class="brand">İDRAK <small>Stereo 3B Saha Farkındalığı · Takım Merlin</small></span>
+    <span id="pillMode" class="pill info">BAĞLANIYOR</span>
+    <span id="pillArm" class="pill">MAVLink YOK</span>
+    <span id="pillPose" class="pill">Konum bekleniyor</span>
+    <a class="btn-link" id="cekimBaglantisi" href="/?cekim=1">Çekim görünümü</a>
+    <div class="stats-strip">
+      <span>Derinlik <b id="stSde">-</b></span>
+      <span>YOLOX <b id="stYolo">-</b> (<b id="stYoloMs">-</b>)</span>
+      <span>R/P/Y <b id="stRpy">-</b></span>
+      <span>Bağıl irtifa <b id="stAlt">-</b></span>
+      <span>Kare yaşı <b id="stAge">–</b></span>
+      <span>Nokta <b id="stVox">0</b></span>
+      <span>Nesne <b id="stDet">0</b></span>
+      <span>Merkez <b id="stCenter">-</b></span>
+    </div>
+  </header>
+  <div class="hw-strip">
+    <span id="takipDurum" role="status">Takip verisi bekleniyor</span>
+    <span id="calibDetails"></span>
+  </div>
+  <main id="workspace" class="workspace">
+    <section id="panelCam" class="panel">
+      <div class="panel-hdr">
+        <span>Sol kamera · Nesne takibi</span>
+        <div class="btn-group">
+          <button data-max="max-left-cam">Büyüt</button>
+        </div>
+      </div>
+      <div class="media-wrap">
+        <video id="vidLeft" autoplay muted playsinline></video>
+        <canvas id="overlayLeft" class="overlay"></canvas>
+        <div id="badgeLeft" class="stream-badge">WebRTC bekleniyor...</div>
+      </div>
+    </section>
+    <section id="panelDepth" class="panel">
+      <div class="panel-hdr">
+        <span>Stereo derinlik · DMPAC SDE</span>
+        <div class="btn-group">
+          <button data-max="max-depth">Büyüt</button>
+        </div>
+      </div>
+      <div class="media-wrap">
+        <video id="vidDepth" autoplay muted playsinline></video>
+        <div id="badgeDepth" class="stream-badge">WebRTC bekleniyor...</div>
+        <div class="depth-legend">
+          <span id="lblNear">Uzak</span>
+          <div class="depth-bar"></div>
+          <span id="lblFar">Yakın</span>
+        </div>
+      </div>
+    </section>
+    <section id="panelMap" class="panel">
+      <div class="panel-hdr">
+        <span>Saha haritası</span>
+        <div class="btn-group">
+          <button data-view="ust" class="active">Üstten</button>
+          <button data-view="3d">3B</button>
+          <button data-view="xy">XY</button>
+          <button data-view="xz">XZ</button>
+          <button data-view="yz">YZ</button>
+          <button data-view="quad">Dörtlü</button>
+          <button id="btnFollow" class="active">Dronu izle</button>
+          <button data-max="max-map">Büyüt</button>
+        </div>
+      </div>
+      <div id="mapContainer">
+        <div id="labelsLayer"></div>
+        <div id="viewTags"></div>
+        <div class="map-legend">
+          <div><i style="background:#ef4444"></i>İnsan <i style="background:#f59e0b;margin-left:8px"></i>Araç <i style="background:#a855f7;margin-left:8px"></i>Hava <i style="background:#22c55e;margin-left:8px"></i>Hayvan</div>
+          <div><span class="lg-arrow">➜</span> hareket yönü (ok boyu = 2 sn'lik yol)</div>
+          <div><span class="lg-ring">◯</span> 2 sn sonraki tahmini konum</div>
+          <div id="legendColor">Nokta rengi: yükseklik (mavi alçak → kırmızı yüksek)</div>
+          <div>Izgara: 1 m kareler · zemine oturur</div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="bottom-bar">
+    <div class="controls-row">
+      <span class="ctrl-title">Göster:</span>
+      <button class="chip on" data-cat="insan">İnsan</button>
+      <button class="chip on" data-cat="arac">Araç</button>
+      <button class="chip on" data-cat="hava">Hava aracı / kuş</button>
+      <button class="chip on" data-cat="hayvan">Hayvan</button>
+      <button class="chip on" data-cat="diger">Diğer eşyalar</button>
+      <span class="sep"></span>
+      <button id="btnMapMode" class="chip on" title="Canlı: sadece şu an görülen noktalar. Birikimli harita bu konum referansı boyunca birikir.">Harita: Canlı</button>
+      <button id="btnColorMode" class="chip">Renk: Yükseklik</button>
+      <div class="btn-group" style="margin-left:auto">
+        <button id="btnKalib">Mesafe Kalibrasyonu</button>
+        <button id="btnToggleTable">Nesne listesi</button>
+        <button id="btnAdvanced">Gelişmiş ▾</button>
+        <button id="btnResetMap" class="danger">Haritayı Sıfırla</button>
+      </div>
+    </div>
+    <div id="kalibRow" class="controls-row kalib hidden">
+      <span class="kalib-info"><b>Şerit metre ile mesafe kalibrasyonu:</b> Drone'u düz bir yüzeye (kapı, dolap, poster) doğrult, kameradaki <b>artı işareti</b> o yüzeyde olsun. Kameradan yüzeye mesafeyi şerit metreyle ölç, yaz, <b>Ölçüm ekle</b>. Biri yakın (~1,5 m) biri uzak (~4 m) en az 2 ölçüm yap, sonra <b>Uygula</b>.</span>
+      <label class="ctrl">Gerçek mesafe (m): <input id="numGercek" type="number" min="0.5" max="10" step="0.05" value="1.50" /></label>
+      <button id="btnOlcumEkle">Ölçüm ekle</button>
+      <span id="kalibListe" class="kalib-liste">ölçüm yok</span>
+      <button id="btnKalibUygula" class="primary">Uygula</button>
+      <button id="btnKalibTemizle">Temizle</button>
+      <button id="btnKalibGeri">Bu oturumdakini geri al</button>
+      <span id="kalibSonuc" class="kalib-sonuc"></span>
+    </div>
+    <div id="advancedRow" class="controls-row advanced hidden">
+      <label class="ctrl" title="Haritaya alınacak derinlik noktalarının en düşük güveni (video her zaman dolu gösterilir)">Harita güven eşiği: <input id="rngConf" type="range" min="0" max="7" step="1" value="3" /> <b id="valConf">3</b></label>
+      <label class="ctrl">Maks mesafe (m): <input id="numZmax" type="number" min="2" max="80" step="1" value="12" /></label>
+      <label class="ctrl">Kamera eğimi (°): <input id="numPitch" type="number" min="-90" max="45" step="1" value="-45" /></label>
+      <label class="ctrl">Kamera arası (cm): <input id="numBaseCm" type="number" min="2" max="100" step="0.5" value="4" /></label>
+      <label class="ctrl" title="Bir noktanın haritaya girmesi için kaç kez görülmesi gerektiği (gürültü filtresi)">Gürültü filtresi: <input id="rngHits" type="range" min="1" max="8" step="1" value="3" /> <b id="valHits">3</b></label>
+      <label class="ctrl">Nokta boyu: <input id="rngPtSize" type="range" min="0.02" max="0.20" step="0.01" value="0.07" /> <b id="valPtSize">0.07</b></label>
+      <a class="btn-link" href="/api/map.ply" download="idrak-3b-harita.ply">Haritayı indir (PLY)</a>
+      <a id="lnkLensTest" class="btn-link" href="#">Lens ayarı paneli</a>
+    </div>
+    <div id="targetsWrap" class="targets-wrap collapsed">
+      <table>
+        <thead>
+          <tr>
+            <th>İz</th><th>Sınıf</th><th>Güven</th><th>Mesafe</th><th>Konum D, K, Y (m)</th><th>Hız</th><th>Yön</th><th>2 sn tahmin · D, K (m)</th>
+          </tr>
+        </thead>
+        <tbody id="targetsBody"></tbody>
+      </table>
+    </div>
+  </footer>
+</div>
+<script src="/static/vendor/three.min.js"></script>
+<script src="/static/vendor/OrbitControls.js"></script>
+<script src="/static/hareket.js"></script>
+<script src="/static/ust.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

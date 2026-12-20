@@ -1,0 +1,28 @@
+# IDRAK servisi. Kurulum (takim klasorunden):
+#   sed "s|@IDRAK@|$PWD/src/idrak|" src/idrak/idrak.service | sudo tee /etc/systemd/system/idrak.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now idrak
+# TIOVX/ISP hatti YALNIZCA tek SIGINT ile durdurulmali (KillSignal=SIGINT); SIGKILL R5F'de ISP nesnesi
+# birakir ve ancak yeniden baslatma duzeltir. Hat acildiktan sonraki ilk ~30 sn icinde durdurmayin.
+[Unit]
+Description=IDRAK stereo 3B harita + nesne tespiti/takibi (2x IMX219, :8090)
+After=mediamtx.service arducopter.service
+Wants=mediamtx.service
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+CPUAffinity=0-2
+Nice=5
+OOMScoreAdjust=500
+MemoryMax=768M
+ExecStartPre=/bin/mkdir -p /var/lib/merlin-stereo
+ExecStart=@IDRAK@/run.sh
+KillSignal=SIGINT
+KillMode=mixed
+TimeoutStopSec=20
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target
