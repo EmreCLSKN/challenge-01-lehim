@@ -63,23 +63,21 @@ class Kamera(threading.Thread):
         while True:
             if self.kaynak == "imx708":
                 kap = cv2.VideoCapture(kamera_borusu(self.g, self.y, self.fps), cv2.CAP_GSTREAMER)
-                ters = True  # tiovxisp çıkışında kırmızı/mavi yer değiştirmiş (ölçüldü)
+                dosya = False
             else:
                 kap = cv2.VideoCapture(int(self.kaynak) if self.kaynak.isdigit() else self.kaynak)
-                ters = False
+                dosya = True
             while kap.isOpened():
                 ok, f = kap.read()
                 if not ok:
                     break
-                # tiovxisp çıkışı RGB sırasında geliyor: model RGB istediği için dönüşüm yok
-                if not ters:
-                    f = cv2.cvtColor(f, cv2.COLOR_BGR2RGB)
+                f = cv2.cvtColor(f, cv2.COLOR_BGR2RGB)  # model RGB ister
                 if f.shape[1] != self.g:
                     f = cv2.resize(f, (self.g, self.y), interpolation=cv2.INTER_AREA)
                 with self.kosul:
                     self.kare, self.sayac = f, self.sayac + 1
                     self.kosul.notify_all()
-                if not ters:  # video dosyası: gerçek zaman hızında oynat
+                if dosya:  # video dosyası: gerçek zaman hızında oynat
                     time.sleep(1 / self.fps)
             kap.release()
             time.sleep(1)
