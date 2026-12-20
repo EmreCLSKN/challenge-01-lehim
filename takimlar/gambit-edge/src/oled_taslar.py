@@ -257,6 +257,16 @@ def ekran(durum: str, set_adi: str = "piksel", tas: str = "", hamle: str = "", k
     return img[:, :, 0]
 
 
+def acilis_ekrani(yazi: str = "başlıyor…") -> np.ndarray:
+    img = np.zeros((Y, G, 3), np.uint8)
+    yaz(img, "GAMBIT-EDGE", G // 2, 13, 12)
+    g = img[:, :, 0]
+    for i, t in enumerate("nbk"):
+        _koy(g, ikon(t, "piksel", 24), 26 + i * 26, SARI + 3)
+    yaz(img, yazi, G // 2, Y - 2, 12, kalin=False)
+    return g
+
+
 def taslar_ekrani(set_adi: str) -> np.ndarray:
     img = np.zeros((Y, G, 3), np.uint8)
     yaz(img, f"SET: {set_adi.upper()}", 2, 13, 12, hiza="sol")
@@ -296,6 +306,12 @@ def onizleme(klasor: Path):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--onizleme", type=Path)
+    ap.add_argument("--acilis", nargs="?", const="başlıyor…", help="OLED'e açılış ekranını bas")
     a = ap.parse_args()
+    if a.acilis:
+        import oled
+        o = oled.Oled()
+        o.goster(acilis_ekrani(a.acilis))
+        o.birak()
     if a.onizleme:
         onizleme(a.onizleme)

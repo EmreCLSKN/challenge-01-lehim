@@ -134,6 +134,11 @@ class Oled:
             cv2.putText(img, s, (1, y), cv2.FONT_HERSHEY_SIMPLEX, 0.38, 255, 1)
         self.goster(img)
 
+    def birak(self):
+        """Ekranı söndürmeden SPI/GPIO tanıtıcılarını bırakır (başka süreç/nesne devralabilsin)."""
+        os.close(self.spi)
+        os.close(self.hat)
+
     def kapat(self):
         self.komut(0xAE)
         os.close(self.spi)

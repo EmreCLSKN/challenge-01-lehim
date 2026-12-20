@@ -480,9 +480,10 @@ class Oyun:
 
 
 O = Oyun()
-KARARLILIK_SN = 1.5   # aday hamle bu süre boyunca değişmeden okunmalı
-SESSIZ_SN = 1.0       # kabul edilen hamleden sonra bekleme
-ONAY_SN = 1.2         # yeşil tik ekranda kalma süresi
+KARARLILIK_SN = 0.35  # aday hamle art arda 2 okumada aynı ve tahtayla TAM uyumlu olmalı
+SESSIZ_SN = 0.4       # kabul edilen hamleden sonra bekleme
+ONAY_SN = 0.7         # yeşil tik ekranda kalma süresi
+HAZIR_SN = 1.0        # başlangıçta tahta bu süre eşleşince oyun başlar
 
 
 def oyun_durum(d: str, *mesaj: str):
@@ -495,7 +496,7 @@ def oyun_yeni(renk: str = "beyaz"):
     import chess
     from oyun import Motor
     if O.motor is None:
-        O.motor = Motor(sure=2.0, seviye=20)  # en zor: tam güç, hamle başına 2 sn
+        O.motor = Motor(sure=1.0, seviye=20)  # en zor: tam güç, hamle başına 1 sn
     O.board, O.renk = chess.Board(), renk
     O.aday, O.beklenen, O.son_hamle, O.hazir, O.hazir_zaman = None, None, None, False, 0.0
     T.aktif = False  # toplama ile karışmasın
@@ -564,7 +565,7 @@ def oyun_adim(p):
             return
         if not O.hazir_zaman:
             O.hazir_zaman = simdi
-        if simdi - O.hazir_zaman < KARARLILIK_SN:
+        if simdi - O.hazir_zaman < HAZIR_SN:
             return
         O.hazir = True
         O.sessiz_kadar = simdi + SESSIZ_SN
@@ -673,7 +674,7 @@ def otomatik_baslat(tahmin):
         return
     if not otomatik["zaman"]:
         otomatik["zaman"] = time.time()
-    elif time.time() - otomatik["zaman"] >= 2.0:
+    elif time.time() - otomatik["zaman"] >= 1.0:
         otomatik["zaman"] = 0.0
         oyun_yeni("beyaz")
 
@@ -1000,6 +1001,15 @@ def main():
     ap.add_argument("--cpu", action="store_true")
     ap.add_argument("--oled-yok", action="store_true", help="OLED ekranı kullanma")
     a = ap.parse_args()
+    if not a.oled_yok:
+        try:
+            import oled
+            import oled_taslar
+            o = oled.Oled()
+            o.goster(oled_taslar.acilis_ekrani("model yükleniyor…"))
+            o.birak()
+        except Exception as e:
+            print(f"OLED açılış ekranı: {e}", flush=True)
     MODEL = KareSiniflandirici(cpu=a.cpu)
     print(f"Model: {MODEL.saglayici}", flush=True)
     if kamera.KALIBRASYON.exists():

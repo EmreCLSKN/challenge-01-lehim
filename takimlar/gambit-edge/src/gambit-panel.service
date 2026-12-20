@@ -9,8 +9,9 @@ After=multi-user.target
 Type=simple
 WorkingDirectory=/home/gemstone/challenge-01/takimlar/gambit-edge
 Environment=SUDO_USER=gemstone SUDO_UID=1000 SUDO_GID=1000
-# Hızlandırıcı çekirdeklerinin açılışını bekle
-ExecStartPre=/bin/sleep 15
+# OLED'de açılış ekranı, sonra hızlandırıcı çekirdeklerinin açılışını bekle
+ExecStartPre=-/usr/bin/python3 src/oled_taslar.py --acilis
+ExecStartPre=/bin/sleep 12
 ExecStart=/usr/bin/python3 src/panel.py
 Restart=always
 RestartSec=5
