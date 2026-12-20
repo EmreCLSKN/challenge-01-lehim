@@ -64,9 +64,11 @@ Jüri için ayrı [Open Images doğrulama alt kümesi](test-seti/README.md) repo
 
 Şablon katmanı kartta ortalama **0,337 ms/kare** sürdü (p95: **1,694 ms**). İlk hedef 13,33 sn’de; 20,00 sn’de verilen ikinci komutun hedefi 22,33 sn’de gözlenen bir kutuyla yeniden eşleşti. İç izler sırasıyla 2→11 ve 10→16 olarak değişirken hedef kimlikleri 2 ve 10 kaldı. Şablon açık ayrı tekrarda **11,793 FPS** ve aynı **272/323** takip gözlemi elde ettik. Bunlar tek klibin kart A/B ölçümleridir; bağımsız jüri skoru değildir.
 
-## Demo videosu
+## Demo videosu ve proje sayfası
 
 [T3 Gemstone O1 kesintisiz, sessiz ekran kaydı (YouTube)](https://youtu.be/1mjx-Fm2TYs)
+
+[EMRET araştırma sayfası](https://gemstone-arastirma-vd02.iamrecan.chatgpt.site): tasarım kararları, deney geçmişi ve anlatımlı gösterim. Resmî kart demosu yukarıdaki sessiz kayıttır.
 
 ## Bu yarışmadaki katkı
 
