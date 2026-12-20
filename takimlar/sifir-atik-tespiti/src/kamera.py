@@ -28,6 +28,23 @@ def _usb_bul():
     return None
 
 
+def usb_ac(a):
+    """USB kamera: OpenCV V4L2 + MJPG. Aday dugumleri sirayla dener, kare okuyabileni secer."""
+    import glob, subprocess
+    adaylar = [a.aygit] if a.aygit != 'auto' else sorted(glob.glob('/dev/video*'))
+    for d in adaylar:
+        try: c = subprocess.run(['v4l2-ctl', '-d', d, '--all'], capture_output=True, text=True, timeout=5).stdout
+        except Exception: continue
+        if a.aygit == 'auto' and 'uvcvideo' not in c: continue
+        k = cv2.VideoCapture(d, cv2.CAP_V4L2)
+        k.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG')); k.set(cv2.CAP_PROP_FRAME_WIDTH, 1280); k.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+        ok, _ = k.read() if k.isOpened() else (False, None)
+        if ok:
+            print(f'[bilgi] USB kamera: {d} ({int(k.get(3))}x{int(k.get(4))})', file=sys.stderr); return k
+        k.release()
+    return cv2.VideoCapture()
+
+
 def boru(a):      # T3 robot-kol ornegiyle denenmis ISP hatti (tiovxisp -> tiovxmultiscaler)
     if a.kaynak == 'usb':
         if a.aygit == 'auto': a.aygit = _usb_bul() or '/dev/video2'
@@ -45,7 +62,7 @@ def boru(a):      # T3 robot-kol ornegiyle denenmis ISP hatti (tiovxisp -> tiovx
 def main():
     p = argparse.ArgumentParser(); p.add_argument('--model', required=True); p.add_argument('--kaynak', default='imx219'); p.add_argument('--aygit', default='auto'); p.add_argument('--subdev', default='auto')
     p.add_argument('--esik', type=float, default=.35); p.add_argument('--kaydet'); p.add_argument('--sure', type=float); p.add_argument('--cihaz', default='c7x'); a = p.parse_args()
-    t = Tespit(a.model, a.cihaz); k = cv2.VideoCapture(boru(a), cv2.CAP_GSTREAMER) if a.kaynak in ('imx219', 'usb') else cv2.VideoCapture(a.kaynak)
+    t = Tespit(a.model, a.cihaz); k = usb_ac(a) if a.kaynak == 'usb' else (cv2.VideoCapture(boru(a), cv2.CAP_GSTREAMER) if a.kaynak == 'imx219' else cv2.VideoCapture(a.kaynak))
     if not k.isOpened(): sys.exit('Kamera/video acilamadi: ' + a.kaynak)
     y, b, n, fps = None, time.time(), 0, 0.
     try:
