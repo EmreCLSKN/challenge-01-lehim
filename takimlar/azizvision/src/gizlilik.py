@@ -34,7 +34,7 @@ MIN_HUCRE = 4             # piksel
 # Plaka bandi: arac kutusu yuksekliginin (bas, son) orani arasi, tam genislik. On/arka gorunumde plaka
 # tampon / bagaj hizasinda, capraz gorunumde kutunun bir ucunda bu bantta kalir; en alttaki teker-yol
 # seridi ve ust govde/cam gizlenmez.
-PLAKA_BANT = {"car": (0.50, 0.95), "bus": (0.55, 0.97), "truck": (0.50, 0.97), "motorcycle": (0.40, 0.95)}
+PLAKA_BANT = {"car": (0.60, 0.92), "bus": (0.68, 0.95), "truck": (0.62, 0.95), "motorcycle": (0.50, 0.92)}
 
 MozaikKutusu = Tuple[int, int, int, int, int, bool]  # (x1, y1, x2, y2, c, yumusak); boyutlar c'nin kati
 
@@ -42,9 +42,11 @@ MozaikKutusu = Tuple[int, int, int, int, int, bool]  # (x1, y1, x2, y2, c, yumus
 def yuz_kutusu(kutu, eklem, guven, esik: float = YUZ_GUVEN) -> Tuple[float, float, float, float]:
     """Tek kisi: kisi kutusu (x1, y1, x2, y2), (17, 2) eklem, (17,) guven -> yuz/bas kutusu.
 
-    Yari boyut r = govde boyunun 0.32'si (en az kutu boyunun 0.075'i, en fazla 0.25'i, en az 5 px).
-    Guvenli bas eklemi varsa kutu bu eklemlerin sarmalayicisi +- r; yoksa omuz ortasinin ~1.1 r ustu
-    merkezli; omuzlar da guvensizse kisi kutusunun ust kismi merkezli 2r x 2r kare.
+    Yalniz YUZ gizlenir (sac, boyun, omuz degil): pay r = govde boyunun 0.22'si (en az kutu boyunun
+    0.05'i, en fazla 0.12'si, en az 4 px). Guvenli bas eklemi varsa kutu bu eklemlerin sarmalayicisi;
+    yanlara ve alna r, cene icin asagiya 1.3 r. Bas eklemi yoksa omuz ortasinin 2 r ustu merkezli,
+    omuzlar da guvensizse kisi kutusunun ust kismi merkezli 2.2r x 2.2r kare. (Onceki 0.32 / 0.25 pay
+    bas + boyun + omuzlari da kapatiyor, kalabalikta karenin ~%9'u pikselleniyordu.)
     Az kisi icin duz Python: A53'te numpy cagri ek yuku kisi basina hesaptan pahali.
     """
     bx1, by1, bx2, by2 = (float(v) for v in kutu)
@@ -53,17 +55,17 @@ def yuz_kutusu(kutu, eklem, guven, esik: float = YUZ_GUVEN) -> Tuple[float, floa
     bh = max(by2 - by1, 1.0)
     ox, oy = 0.5 * (k[5][0] + k[6][0]), 0.5 * (k[5][1] + k[6][1])
     govde = math.hypot(ox - 0.5 * (k[11][0] + k[12][0]), oy - 0.5 * (k[11][1] + k[12][1]))
-    r = min(max(0.32 * govde, 0.075 * bh, 5.0), max(0.25 * bh, 5.0))
+    r = min(max(0.22 * govde, 0.05 * bh, 4.0), max(0.12 * bh, 4.0))
     yuz = [k[i] for i in range(5) if g[i] >= esik]
     if yuz:
         xs = [p[0] for p in yuz]
         ys = [p[1] for p in yuz]
-        return (min(xs) - r, min(ys) - r, max(xs) + r, max(ys) + r)
+        return (min(xs) - r, min(ys) - r, max(xs) + r, max(ys) + 1.3 * r)
     if g[5] >= esik and g[6] >= esik:
-        mx, my = ox, oy - 1.1 * r
+        mx, my = ox, oy - 2.0 * r
     else:
-        mx, my = 0.5 * (bx1 + bx2), by1 + r
-    return (mx - r, my - r, mx + r, my + r)
+        mx, my = 0.5 * (bx1 + bx2), by1 + 1.1 * r
+    return (mx - 1.1 * r, my - 1.1 * r, mx + 1.1 * r, my + 1.1 * r)
 
 
 def yuz_kutulari(kutular, eklemler, guven, esik: float = YUZ_GUVEN) -> np.ndarray:

@@ -54,6 +54,18 @@ def test_makul_gelecek_hiz_ve_boy_sinirlar():
     assert all(0.8 - 1e-4 <= yay(s[i]) / yay(m) <= 1.25 + 1e-4 for i in range(N))
 
 
+def test_makul_gelecek_dikey_ucusu_sinirlar():
+    """Gurultulu dikey hiz hayaleti havaya ucurmasin: dikey kok hizi <= V_DIKEY_GORSEL govde/sn."""
+    from ongoru import V_DIKEY_GORSEL, makul_gelecek_toplu
+    m = _poz(100, 200)
+    N, dt, olcek = 40, 1 / 20, 40.0
+    gel = np.stack([_poz(100, 200 - 4 * (i + 1)) for i in range(N)])  # 80 px/s = 2 govde/s yukari
+    t = np.arange(1, N + 1) * dt
+    for s in (makul_gelecek(gel, m, dt, olcek), makul_gelecek_toplu(gel[None], m[None], dt, np.array([olcek]))[0]):
+        dy = 0.5 * (s[:, 11, 1] + s[:, 12, 1]) - 200
+        assert np.all(np.abs(dy) <= V_DIKEY_GORSEL * olcek * t + 1e-3)
+
+
 def test_makul_gelecek_makul_ongoruye_dokunmaz():
     m = _poz(100, 200)
     gel = np.stack([_poz(100 + 1.5 * (i + 1), 200) for i in range(40)])

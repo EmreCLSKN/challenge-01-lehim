@@ -151,18 +151,28 @@ class SingerKalman1D:
         return float(self.x[1])
 
 
+# Canli hayalet emniyet sinirlari (govde boyu / sn). Demo videosunda (900 kare) v_max 4 -> 3 ve dikey 1.2
+# sinirlari "ucan" hayalet oranini dusurdu; degerlendir.py bunlari kullanmaz.
+V_MAX_GORSEL = 3.0
+V_DIKEY_GORSEL = 1.2
+
+
 def makul_gelecek(
     gel: np.ndarray,
     mevcut: np.ndarray,
     dt_kare: float,
     olcek: float,
-    v_max: float = 4.0,
+    v_max: float = V_MAX_GORSEL,
     oran: Tuple[float, float] = (0.8, 1.25),
     bacak_ik: bool = True,
+    v_dikey: float = V_DIKEY_GORSEL,
 ) -> np.ndarray:
     """Canli gorsellestirme emniyeti: ongorulen (N,17,2) gelecegi fiziksel sinirlara ceker.
 
     - Kok yer degistirmesi en fazla ``v_max`` govde boyu/sn (hizli yuruyus ~3).
+    - Dikey (goruntu y) kok hizi ayrica en fazla ``v_dikey`` govde boyu/sn: sokak kamerasinda yaya yerde
+      yurur, goruntude dikey hareket yalniz derinlik degisiminden gelir ve yavastir. Gurultulu kisa
+      gecmisteki dikey hiz hayaleti "havaya ucuruyordu".
     - Iskelet buyuklugu (kok etrafinda RMS yayilim) simdiki pozun ``oran`` araliginda.
     - Bacak kalcaya katlanmaz (``_bacak_ik_toplu``; kemik boylari korunur).
     Degerlendirme (degerlendir.py) bu fonksiyonu KULLANMAZ; resmi metrik degismez.
@@ -176,6 +186,8 @@ def makul_gelecek(
     sinir = float(v_max) * max(float(olcek), 1.0) * t
     norm = np.linalg.norm(d, axis=-1)
     d = d * np.minimum(1.0, sinir / np.maximum(norm, 1e-6))[:, None]
+    dsin = float(v_dikey) * max(float(olcek), 1.0) * t
+    d[:, 1] = np.clip(d[:, 1], -dsin, dsin)
     yay_m = float(np.sqrt(((mevcut - kok_m) ** 2).sum(-1).mean()))
     if yay_m > 1e-3:
         yay_g = np.sqrt((lokal ** 2).sum(-1).mean(-1))  # (N,)
@@ -236,10 +248,11 @@ def makul_gelecek_toplu(
     mevcut: np.ndarray,
     dt_kare: float,
     olcek: np.ndarray,
-    v_max: float = 4.0,
+    v_max: float = V_MAX_GORSEL,
     oran: Tuple[float, float] = (0.8, 1.25),
     bacak_ik: bool = True,
     satirlar: Optional[Sequence[int]] = None,
+    v_dikey: float = V_DIKEY_GORSEL,
 ) -> np.ndarray:
     """``makul_gelecek``'in B kisilik surumu: (B,N,17,2), (B,17,2), (B,) -> (B,N,17,2). Ayni islemler kisi
     ekseninde vektorel yapilir (kalabalikta kisi basina cagri kartta ~1.4 ms tutuyordu).
@@ -252,12 +265,13 @@ def makul_gelecek_toplu(
         gel = np.asarray(gel, dtype=np.float32)
         tam = gel.copy()
         tam[:, s] = _makul_gelecek_toplu_cekirdek(gel[:, s], mevcut, dt_kare, olcek, v_max, oran, bacak_ik,
-                                                 t=((s + 1).astype(np.float32) * float(dt_kare)))
+                                                 t=((s + 1).astype(np.float32) * float(dt_kare)), v_dikey=v_dikey)
         return tam
-    return _makul_gelecek_toplu_cekirdek(gel, mevcut, dt_kare, olcek, v_max, oran, bacak_ik)
+    return _makul_gelecek_toplu_cekirdek(gel, mevcut, dt_kare, olcek, v_max, oran, bacak_ik, v_dikey=v_dikey)
 
 
-def _makul_gelecek_toplu_cekirdek(gel, mevcut, dt_kare, olcek, v_max, oran, bacak_ik, t=None) -> np.ndarray:
+def _makul_gelecek_toplu_cekirdek(gel, mevcut, dt_kare, olcek, v_max, oran, bacak_ik, t=None,
+                                  v_dikey: float = V_DIKEY_GORSEL) -> np.ndarray:
     gel = np.asarray(gel, dtype=np.float32)
     mevcut = np.asarray(mevcut, dtype=np.float32)
     kok_m = 0.5 * (mevcut[:, 11] + mevcut[:, 12])                  # (B, 2)
@@ -270,6 +284,8 @@ def _makul_gelecek_toplu_cekirdek(gel, mevcut, dt_kare, olcek, v_max, oran, baca
     sinir = (float(v_max) * np.maximum(np.asarray(olcek, dtype=np.float64), 1.0)).astype(np.float32)[:, None] * t
     norm = np.linalg.norm(d, axis=-1)
     d = d * np.minimum(1.0, sinir / np.maximum(norm, 1e-6))[:, :, None]
+    dsin = (float(v_dikey) * np.maximum(np.asarray(olcek, dtype=np.float64), 1.0)).astype(np.float32)[:, None] * t
+    d[:, :, 1] = np.clip(d[:, :, 1], -dsin, dsin)
     yay_m = np.sqrt(((mevcut - kok_m[:, None, :]) ** 2).sum(-1).mean(-1))  # (B,)
     yay_g = np.sqrt((lokal ** 2).sum(-1).mean(-1))                          # (B, N)
     r = yay_g / np.where(yay_m > 1e-3, yay_m, 1.0)[:, None]

@@ -137,7 +137,7 @@ def test_kenara_tasan_kareyi_kaplayan_ve_kucuk_kutular_guvenli():
 def test_plaka_bandi_aracin_alt_bolumu_bisiklet_haric():
     assert gizlilik.plakali("car") and gizlilik.plakali("motorcycle") and not gizlilik.plakali("bicycle")
     b = gizlilik.plaka_kutulari([(100, 100, 300, 200)], ["car"])[0]
-    assert b[0] == 100 and b[2] == 300 and 145 <= b[1] <= 155 and 190 <= b[3] <= 200  # tampon/bagaj bandi
+    assert b[0] == 100 and b[2] == 300 and 155 <= b[1] <= 165 and 188 <= b[3] <= 195  # tampon/bagaj bandi
 
 
 def test_plaka_yumusak_bulaniklik_yalniz_hucre_merkezine_bagli():
@@ -201,10 +201,10 @@ def test_canli_tam_ve_ara_karede_yuz_ve_plaka_gizlenir():
     yuz = gizlilik.yuz_kutulari([_kutu(p)], [p], [np.ones(17, np.float32)])[0]
     ic = (yuz[0] + 2, yuz[1] + 2, yuz[2] - 2, yuz[3] - 2)
     assert _degisen(orj, out, ic) > 0.98
-    assert _degisen(orj, out, (430, 285, 590, 322)) > 0.98       # plaka bandi
+    assert _degisen(orj, out, (430, 290, 590, 318)) > 0.98       # plaka bandi
     assert _degisen(orj, out, (440, 60, 600, 120)) == 0.0         # kimse yok: dokunulmaz
     assert _degisen(ara_orj, ara_out, ic) > 0.98                  # ara kare (kaydirilmis kutu)
-    assert _degisen(ara_orj, ara_out, (430, 285, 590, 322)) > 0.98
+    assert _degisen(ara_orj, ara_out, (430, 290, 590, 318)) > 0.98
 
 
 def test_canli_gizlilik_kapaliyken_yuz_degismez():

@@ -1424,6 +1424,8 @@ class WebPanelSunucu:
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(ham)))
                 self.send_header("Cache-Control", "no-store")
+                # Yalniz okuma telemetrisi: dizustundeki demo sahnesi (demo/sahne.html, localhost) okuyabilsin
+                self.send_header("Access-Control-Allow-Origin", "*")
                 self.end_headers()
                 self.wfile.write(ham)
 
@@ -1452,6 +1454,8 @@ class WebPanelSunucu:
                     self.send_response(HTTPStatus.OK)
                     self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
                     self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+                    # Demo sahnesi (localhost) akisi tuvale cizip tek parca kaydedebilsin
+                    self.send_header("Access-Control-Allow-Origin", "*")
                     self.end_headers()
                     son_id = -1
                     try:

@@ -230,6 +230,8 @@ IZ_PENCERE = 32
 # TTC'nin bakdigi gelecek adimlari (20 Hz; 0.25..2.0 s). Gorsel emniyet (makul_gelecek) yalniz bu adimlarda ve
 # hayaletin +0.5/+1.0 s adimlarinda hesaplanir: canli hat gelecek dizisinin baska adimini okumaz.
 TTC_ADIMLARI = (4, 9, 14, 19, 29, 39)
+# Hayalet ancak bu kadar tespitlik gecmisi olan izde cizilir (yeni izin hizi gurultulu, hayalet "ucuyordu").
+HAYALET_MIN_GECMIS = 8
 # HUD/telemetride gosterilecek saglayici: tespit modelleri (poz + arac) neyde calisiyorsa o. Canli hatta ongoru
 # CPU'ya alinabildigi icin (--ongoru-cpu) ongorucunun saglayicisi tespitin C7x'te oldugunu gizliyordu.
 # Canli ciktida (panel, kayit, pencere) yuz ve plaka piksellestirme (sartname md. 8); bkz. gizlilik.py, --gizlilik.
@@ -591,7 +593,7 @@ def _hud_ve_panel_isle(
         olcek_g = float(sorted(boylar)[len(boylar) // 2]) if len(boylar) % 2 == 1 else float(np.median(boylar))
         hazirlik.append((mevcut_poz, np.asarray(gel_poz, dtype=np.float32), olcek_g))
     if hazirlik:
-        # Gorsel emniyet: kok hizi <= 4 govde/sn, iskelet boyu simdikinin x0.8..x1.25'i (kisi ekseninde toplu),
+        # Gorsel emniyet: kok hizi <= 3 govde/sn (dikeyde <= 1.2), iskelet boyu simdikinin x0.8..x1.25'i (kisi ekseninde toplu),
         # bacak katlanmaz (kemik boylari korunarak)
         makul_hepsi = makul_gelecek_toplu(np.stack([h[1] for h in hazirlik]), np.stack([h[0] for h in hazirlik]),
                                           dt_t, np.array([h[2] for h in hazirlik]),
@@ -635,7 +637,10 @@ def _hud_ve_panel_isle(
         (mn_x, _mn_y), (mx_x, mx_y) = mevcut_poz.min(axis=0).tolist(), mevcut_poz.max(axis=0).tolist()
         kesik = mn_x < 4 or mx_x > kw - 4 or mx_y > kh - 4
         guvensiz = len(iz.guven_tampon) > 0 and int((iz.guven_tampon[-1] < 0.30).sum()) >= 6
-        if (hayalet_izin is None or yid in hayalet_izin) and not kesik and not guvensiz:
+        # Yeni beliren yayada (kisa, gurultulu gecmis) hiz kestirimi oturmamistir: hayalet HAYALET_MIN_GECMIS
+        # tespitten sonra cizilir (TTC ve yon cizgisi bu arada calismaya devam eder).
+        yeni_iz = len(iz.poz_tampon) < HAYALET_MIN_GECMIS
+        if (hayalet_izin is None or yid in hayalet_izin) and not kesik and not guvensiz and not yeni_iz:
             hayalet_isleri.append((mevcut_poz, gel_ciz[ufuk_05s_idx], gel_ciz[ufuk_1s_idx], a_carpan))
             hayalet_hizlari.append(v_kare)
 
@@ -725,7 +730,7 @@ def _gizle_tam(kare: np.ndarray, kare_no: int, poz_list, y_izler, a_izler, arac_
 
     Yuzler: bu karenin tum poz tespitleri (ham eklemler) + kisa sure kacirilan izler (Singer Kalman ile
     simdiki konuma). Plakalar: aktif araclar + kisa sure kacirilanlar. Tespit edilemeyen gizlenemez.
-    Ara karelerde kutular kok hiziyla kaydirilir ve kare basina kisa kenarin yuzde %15'i, plakada %4'u
+    Ara karelerde kutular kok hiziyla kaydirilir ve kare basina kisa kenarin yuzde %8'i, plakada %4'u
     (arac rijit, Kalman hizi guvenilir) + 1 px genisletilir (bkz. ``_gizle_ara``); hucre boyu sabit."""
     izler = {id(iz.son_bbox): iz for iz in y_izler.values() if iz.son_gorulme == kare_no}
     kutular, V = [], []
@@ -767,7 +772,7 @@ def _gizle_tam(kare: np.ndarray, kare_no: int, poz_list, y_izler, a_izler, arac_
     hucre = gizlilik.hucre_boyu(K0, plaka)
     gizlilik.gizle(kare, K0, hucre, plaka)
     hiz = np.asarray(V, dtype=np.float32).reshape(-1, 2) * np.float32(dt_vid)       # px / video karesi
-    oran = np.where(np.asarray(plaka), np.float32(0.04), np.float32(0.15))
+    oran = np.where(np.asarray(plaka), np.float32(0.04), np.float32(0.08))
     pay = oran * np.minimum(K0[:, 2] - K0[:, 0], K0[:, 3] - K0[:, 1]) + 1.0         # px / video karesi
     return {"kare_no": kare_no, "kutular": K0, "hucre": hucre, "hiz": hiz, "pay": pay, "plaka": plaka}
 
