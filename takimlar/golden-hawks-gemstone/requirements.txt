@@ -1,0 +1,3 @@
+# Ek Python paketi yoktur. Kullanılan numpy, opencv (GStreamer destekli), PyYAML ve onnxruntime
+# (TIDLExecutionProvider ile) referans ortamdaki t3-gem-o1-edgeai paketiyle hazır gelir.
+# pip ile ayrı bir onnxruntime ya da opencv kurmayın: hızlandırıcı desteği olmayan sürüm onları gölgeler.
