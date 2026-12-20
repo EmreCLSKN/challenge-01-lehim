@@ -1,0 +1,4 @@
+# Ek Python paketi yok. Uygulama referans ortamda hazır gelen paketlerle çalışır:
+# numpy, opencv (cv2) ve TI'ın TIDL destekli onnxruntime'ı (t3-onnxruntime).
+# Bu paketleri bilerek sabitlemiyoruz: pip'ten farklı bir numpy ya da onnxruntime kurmak
+# TI'ın TIDLExecutionProvider'ını devre dışı bırakır.

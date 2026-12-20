@@ -1,0 +1,20 @@
+{
+  "alt_graf_sayisi": 1,
+  "ort_toplam_dugum": 363,
+  "tidl_dugum": 363,
+  "cpu_dugum": 0,
+  "bit": 8,
+  "edgeai_tidl_tools": "11_00_06_00",
+  "kalibrasyon_kare": 20,
+  "kalibrasyon_yineleme": 3,
+  "dogrulama": {
+    "ornek": 64,
+    "ortam": "x86 TIDL öykünmesi",
+    "float_cpu_f2": 0.9412,
+    "tidl_oykunme_f2": 0.9467,
+    "float_cpu_auc": 0.9844,
+    "tidl_oykunme_auc": 0.9771,
+    "tahmin_uyumu": 0.9844,
+    "olasilik_farki_ort": 0.0121
+  }
+}

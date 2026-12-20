@@ -1,0 +1,12 @@
+{
+  "onnx": "afla_yolo26n.onnx",
+  "mimari": "YOLO26n (Ultralytics, COCO ön eğitimli, gerçek UV fotoğraflarıyla ince ayar)",
+  "lisans": "AGPL-3.0 (Ultralytics YOLO26'dan türetilmiştir)",
+  "siniflar": ["supheli", "temiz"],
+  "girdi_boyutu": [640, 480],
+  "girdi_bicimi": "RGB, NCHW, float32, 0..1",
+  "ortalama": [0, 0, 0],
+  "std": [1, 1, 1],
+  "supheli_esigi": 0.5,
+  "en_az_guven": 0.05
+}
