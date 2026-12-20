@@ -28,7 +28,7 @@ O1-02 kartında ONNX Runtime CPU sağlayıcısı kullanıldı. WS24 ve SEG18 otu
 
 ## Kurulum ve çalıştırma
 
-Açık paket Conv4 değerlendirmesini yeniden üretir. [D3’ün sentetik testi ve izinli ağırlıklarla çalıştırılması](README-D3.md#d3-ile-tam-kare-işleme) ayrı bir yoldur. WS24 kart uygulaması, tam kare ağırlıkları ve özel kayıtlar bu pakette bulunmaz. Aşağıdaki komutlar WS24 gösterimini başlatmaz.
+Açık paket Conv4 değerlendirmesini yeniden üretir. [D3’ün sentetik testi ve izinli ağırlıklarla çalıştırılması](README-D3.md#d3-ile-tam-kare-işleme) ayrı bir yoldur. [WS24 video uygulaması ve kurulum kılavuzu](demo/README.md) yerel ONNX dosyalarıyla çalışır. Ağırlıksız işlev testi dahildir. Tam kare ağırlıkları ve özel kayıtlar dağıtılmadığı için yalnızca klonlama ile gerçek WS24 çıkarımı yapılamaz. Aşağıdaki komutlar WS24 gösterimini başlatmaz.
 
 ### Resmî jüri testi
 
