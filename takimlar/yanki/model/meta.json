@@ -1,0 +1,49 @@
+{
+ "model_type": "classifier",
+ "onnx_file": "kws_cnn.onnx",
+ "classes": [
+  "yardim",
+  "acil",
+  "dustu",
+  "tehlike",
+  "kurtar",
+  "yangin",
+  "diger",
+  "gurultu"
+ ],
+ "keyword_count": 6,
+ "threshold_max": 0.6725,
+ "far_target": 0.01,
+ "val_accuracy": 0.9459606409072876,
+ "input_shape": [
+  1,
+  1,
+  40,
+  98
+ ],
+ "preprocessing": "src/dsp.py log_mel: 16 kHz, window 400, hop 160, n_fft 512, 40 mel 100-4000 Hz",
+ "threshold_max_previous": 0.816084623336792,
+ "consecutive": 1,
+ "threshold_calibration": {
+  "streams": [
+   "ayar_120dk.wav"
+  ],
+  "stream_minutes": 120.0,
+  "score_method": "max",
+  "target_fa_per_hour": 3.0,
+  "fa_per_hour": 3.0
+ },
+ "score_method": "sum",
+ "threshold_sum": 0.776,
+ "threshold_sum_sensitive": 0.731,
+ "threshold_sum_calibration": {
+  "target_fa_per_hour": {
+   "normal": 5.0,
+   "sensitive": 10.0
+  },
+  "exact": {
+   "normal": 0.7764370799064637,
+   "sensitive": 0.7311391353607177
+  }
+ }
+}

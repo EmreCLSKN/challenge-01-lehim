@@ -1,0 +1,3 @@
+# Değerlendirme (degerlendir.sh) için sistem paketi gerekmez.
+# Canlı demo RTL-SDR için `rtl_sdr` aracını kullanır: sudo apt install rtl-sdr
+# Değerlendirmede kullanılmadığından ve kurulumu --apt-kur gerektirdiğinden buraya yazılmamıştır.

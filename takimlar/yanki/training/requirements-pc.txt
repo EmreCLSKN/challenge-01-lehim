@@ -1,0 +1,7 @@
+# PC'de (WSL2/Linux) eğitim için. Kartta GEREKMEZ.
+# CPU sürümü PyTorch:  pip install torch --index-url https://download.pytorch.org/whl/cpu
+numpy
+onnx
+onnxruntime
+soundfile
+torchaudio   # yalnız cv_kes.py için (Common Voice hizalama)

@@ -1,0 +1,4 @@
+# Ek Python paketi gerekmez. Çıkarım yalnız referans ortamda (t3-gem-o1-edgeai 11.0) hazır gelen
+# NumPy ve TIDL yürütme sağlayıcılı ONNX Runtime'ı kullanır. PyPI'daki onnxruntime paketi TIDL
+# sağlayıcısını içermez ve referans ortamdakini gölgeleyebileceği için buraya yazılmamıştır.
+# Bilgisayarda CPU ile denemek için: pip install numpy onnxruntime
