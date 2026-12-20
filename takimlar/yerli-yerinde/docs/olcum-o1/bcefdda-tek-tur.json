@@ -1,0 +1,122 @@
+{
+  "fiziksel_o1": true,
+  "tur_sayisi": 1,
+  "ornek_sayisi": 288,
+  "goz_sayisi": 3456,
+  "kaynak_surum": {
+    "commit": "bcefdda71c02c1550a0167f19273a3c96bb300b6",
+    "commit_disi_degisiklik": false,
+    "model_sha256": "2055544e5d202aefe54167c19bc0b02bbfc76ccea6d04a68c0aed12f40909dc3",
+    "test_sha256": "902d2ced160acdc14e8510ff4bdbc88fe8bfef04eea1ddb3d5dab6207a7c4c85",
+    "arsiv_adi": "o1-bcefdda-20261216-1337.tar.gz",
+    "arsiv_sha256": "a92463a8463566e51b392c9423121fc9282a600baa27b1e862ba1a67cf02461a",
+    "arsiv_uye_sayisi": 23
+  },
+  "donanim_ve_ortam": {
+    "sistem": "Linux",
+    "mimari": "aarch64",
+    "soc": "j722s",
+    "kart_teyitli": true,
+    "sdk_ortami": true,
+    "isletim_sistemi": "Ubuntu 22.04.5 LTS",
+    "cekirdek": "6.12.24-ti",
+    "python": "3.10.12",
+    "opencv": "4.10.0",
+    "numpy": "1.26.4",
+    "edgeai_paketleri": {
+      "t3-gem-o1-edgeai": "11.0-3~ubuntu22.04",
+      "t3-edgeai-dev": null,
+      "arm-tidl-j722s": "11.0.0-2~ubuntu22.04",
+      "t3-onnxruntime": "1.15.0-3~ubuntu22.04"
+    },
+    "saglayicilar": [
+      "TIDLExecutionProvider",
+      "TIDLCompilationProvider",
+      "CPUExecutionProvider"
+    ],
+    "paket": {
+      "alt_grafik": 1,
+      "atanan_dugum": 16,
+      "toplam_dugum": 16,
+      "bit": 16
+    }
+  },
+  "cpu": {
+    "motor": "OpenCV CPU",
+    "hata_makro_f1": 0.9929078014184397,
+    "goz_dogruluk": 0.9982638888888888,
+    "tam_eslesme_sayisi": 282,
+    "kacan_kit": 3,
+    "yanlis_alarm": 0,
+    "gecikme_ort_ms": 85.41815974305557,
+    "gecikme_p95_ms": 90.73651565,
+    "fps": 11.707112433797185
+  },
+  "tidl": {
+    "motor": "TIDL EP",
+    "hata_makro_f1": 0.9929078014184397,
+    "goz_dogruluk": 0.9982638888888888,
+    "tam_eslesme_sayisi": 282,
+    "kacan_kit": 3,
+    "yanlis_alarm": 0,
+    "gecikme_ort_ms": 55.58962730902778,
+    "gecikme_p95_ms": 56.05470365,
+    "fps": 17.988967518003122
+  },
+  "resmi": {
+    "motor": "TIDL EP",
+    "durum": "basarili",
+    "internetsiz": true,
+    "kurulum_sn": 10.49,
+    "calistirma_sn": 36.02,
+    "hata_makro_f1": 0.9929078014184397,
+    "goz_dogruluk": 0.9982638888888888,
+    "tam_eslesme_sayisi": 282,
+    "kacan_kit": 3,
+    "yanlis_alarm": 0,
+    "gecikme_ort_ms": 56.33823432291667,
+    "gecikme_p95_ms": 57.00986335,
+    "fps": 17.749935048873738
+  },
+  "tidl_hizlanma_cpu_orani": 1.536585,
+  "parite_3456_goz_farki": {
+    "cpu_vs_pc": 0,
+    "tidl_vs_pc": 0,
+    "resmi_vs_pc": 0,
+    "tidl_vs_cpu": 0,
+    "resmi_vs_tidl": 0
+  },
+  "karisiklik_matrisi": [
+    [
+      3096,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      108,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      108,
+      0
+    ],
+    [
+      6,
+      0,
+      0,
+      138
+    ]
+  ],
+  "kapsam_ve_sinirlar": {
+    "tek_tur": true,
+    "sicaklik_kaydi": false,
+    "guc_olcumu": false,
+    "yerel_resmi_betik_juri_karari_degil": true,
+    "canli_kamera_veya_video_yok": true
+  }
+}

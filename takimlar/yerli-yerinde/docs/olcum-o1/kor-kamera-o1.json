@@ -1,0 +1,341 @@
+{
+  "fiziksel_o1": true,
+  "mod": "o1_gercek",
+  "arsiv": {
+    "ad": "o1-kor-bcefdda-20261216-1514.tar.gz",
+    "sha256": "3981edc85d29ffe9e4fcf589a7a3654542867e3d6fdc7620ff31025b094c86cd",
+    "sha256_dogrulandi": true,
+    "uye_sayisi": 31,
+    "guvensiz_uye": 0
+  },
+  "donanim_ve_ortam": {
+    "os": "Linux",
+    "arch": "aarch64",
+    "python": "3.10.12",
+    "opencv": "4.10.0",
+    "numpy": "1.26.4",
+    "soc": "j722s",
+    "kart_teyitli": true,
+    "sdk_ortami": true,
+    "paket_int16": {
+      "alt_grafik": 1,
+      "atanan_dugum": 16,
+      "toplam_dugum": 16,
+      "bit": 16
+    },
+    "tidl_on_kontrol": {
+      "motor": "TIDL EP",
+      "saglayicilar": [
+        "TIDLExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "alt_grafik": 1
+    }
+  },
+  "protokol": {
+    "protokol_sha256": "44a99c8a3e089cb2eb3834b7d3a2b26068fb1f049a524563e4d304662b98bce1",
+    "kod_sha256": "1f40b08174ee4288954ea5e2b7d1960d7a202005a53e3f2571b987fef5bafd1c",
+    "git_commit": "bcefdda71c02c1550a0167f19273a3c96bb300b6",
+    "git_kirli": false,
+    "tohumlar": {
+      "master_seed": 20260719,
+      "neg_seed": 20260799
+    },
+    "esik": 0.2,
+    "dataset_jpeg_sha256": "bdd7f861dbe82a06e2b30139bb43ef05643f03ef086fe49729c27486b8edb914",
+    "x86_linux_referans_jpeg_sha256": "bb6cb3533b745fa4d5d9ee9cb65ae127f583874ade8d35ad28194610c794f8e1",
+    "x86_linux_ile_ayni_jpeg": false,
+    "neg_jpeg_sha256": "12a64c412f5a2d780467f47d92d8c7c0bd4a64b86594090006cfaa35d40a2904",
+    "sha256": {
+      "yardimci_betik": "6286268f299a6f1ba34ba721724c0dd6d83bf2d091d31330507e296f662d81d4",
+      "kor_kamera_sinama": "b0f2cff984b01745edd7940effb00e27e351e15a9513ad5ed735ec50f38c0e2a",
+      "model_onnx": "2055544e5d202aefe54167c19bc0b02bbfc76ccea6d04a68c0aed12f40909dc3",
+      "mat_png": "2502a392ebdc50b7f164bc2dc2c44d1e488c28a81ec2469c98e9a191d9bd76e3",
+      "plan_md": "1b175155c0921dbf1d7c24d835cd7466d59143903d27b30205219ee9ebc36d74",
+      "ozet_ref_json": "21a686122222915a7068efdcfe352a646f1e66647491b0ca713d710d61efd842",
+      "core_py": "cb14b6168b2b876fa502bbcc5751d7dc48b11c3442b0c82cea49ba5ae2a0917e",
+      "tidl_py": "9f1448aaf535010c78630087f8135fe128523cf7d534f4bc65c494d2f49c53a8",
+      "o1_hazir_py": "82a647e5a68fd18de02bf0662527d3a8644b448b0b19f2bb2e9ca51ed3ca5811"
+    }
+  },
+  "metrik_ayrimi": {
+    "hizalama_kabul": "240/240",
+    "tam_eslesme_12_goz": "239/240",
+    "goz_dogruluk": "2879/2880",
+    "hata_makro_f1": 0.999234,
+    "yanlis_tekil_oneri": "0/266",
+    "olumsuz_kontrol_red": "24/24",
+    "kayip_marker_gizli_kose": "6/6",
+    "fiziksel_kamera_saha_dogrulugu_degil": true
+  },
+  "cpu": {
+    "motor": "OpenCV CPU",
+    "kabul_edilen_cift": 240,
+    "gecersiz_sahne_sayisi": 0,
+    "hata_makro_f1": 0.999234,
+    "f1": {
+      "ok": 0.999803,
+      "missing": 1.0,
+      "extra": 1.0,
+      "wrong": 0.997701
+    },
+    "goz_dogruluk": 0.999653,
+    "dogru_goz": "2879/2880",
+    "tam_eslesme_sayisi": 239,
+    "hatali_kit": 160,
+    "kacan_kit": 0,
+    "dogru_kit": 80,
+    "yanlis_alarm": 0,
+    "karisiklik_matrisi": [
+      [
+        2543,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        65,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        54,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        217
+      ]
+    ],
+    "toplam_tekil_oneri": 266,
+    "yanlis_tekil_oneri": 0,
+    "yanlis_duzeltme_cift_sayisi": 1,
+    "cozulemeyen_cift_sayisi": 1,
+    "karsilastirma_oneri_sayisi": 60,
+    "olumsuz_red": 24,
+    "olumsuz_kategoriler": {
+      "gizli_kose": "6/6",
+      "sinir_tasma": "6/6",
+      "uzak_kucuk": "6/6",
+      "karanlik": "6/6"
+    },
+    "kayip_marker_dogrulandi": true,
+    "gecikme_ort_ms": 107.045,
+    "gecikme_p95_ms": 107.51
+  },
+  "tidl": {
+    "motor": "TIDL EP",
+    "kabul_edilen_cift": 240,
+    "gecersiz_sahne_sayisi": 0,
+    "hata_makro_f1": 0.999234,
+    "f1": {
+      "ok": 0.999803,
+      "missing": 1.0,
+      "extra": 1.0,
+      "wrong": 0.997701
+    },
+    "goz_dogruluk": 0.999653,
+    "dogru_goz": "2879/2880",
+    "tam_eslesme_sayisi": 239,
+    "hatali_kit": 160,
+    "kacan_kit": 0,
+    "dogru_kit": 80,
+    "yanlis_alarm": 0,
+    "karisiklik_matrisi": [
+      [
+        2543,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        65,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        54,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        217
+      ]
+    ],
+    "toplam_tekil_oneri": 266,
+    "yanlis_tekil_oneri": 0,
+    "yanlis_duzeltme_cift_sayisi": 1,
+    "cozulemeyen_cift_sayisi": 1,
+    "karsilastirma_oneri_sayisi": 60,
+    "olumsuz_red": 24,
+    "olumsuz_kategoriler": {
+      "gizli_kose": "6/6",
+      "sinir_tasma": "6/6",
+      "uzak_kucuk": "6/6",
+      "karanlik": "6/6"
+    },
+    "kayip_marker_dogrulandi": true,
+    "gecikme_ort_ms": 80.908,
+    "gecikme_p95_ms": 82.319
+  },
+  "ayni_kart_cpu_vs_tidl": {
+    "ayni_dataset_jpeg_sha256": true,
+    "ortak_kabul_edilen_cift": 240,
+    "ortak_goz_sayisi": 2880,
+    "kabul_farki_sayisi": 0,
+    "degisen_goz_sayisi": 0,
+    "degisen_cift_sayisi": 0,
+    "degisen_eylem_cift_sayisi": 0,
+    "olumsuz_kontrol_farki": 0,
+    "max_abs_mesafe_farki": 0.00063,
+    "ort_abs_mesafe_farki": 3.5e-05,
+    "tahmin_farkli_ciftler": [],
+    "eylem_farkli_ciftler": [],
+    "tidl_hizlanma": 1.323
+  },
+  "x86_referans_karsilastirma": {
+    "cpu_vs_x86_cpu": {
+      "ayni_dataset_jpeg_sha256": false,
+      "ortak_kabul_edilen_cift": 240,
+      "ortak_goz_sayisi": 2880,
+      "kabul_farki_sayisi": 0,
+      "degisen_goz_sayisi": 0,
+      "degisen_cift_sayisi": 0,
+      "degisen_eylem_cift_sayisi": 4,
+      "olumsuz_kontrol_farki": 0,
+      "max_abs_mesafe_farki": 0.02266,
+      "ort_abs_mesafe_farki": 0.00065,
+      "tahmin_farkli_ciftler": [],
+      "eylem_farkli_ciftler": [
+        "k188_uclu_degisim",
+        "k200_uclu_degisim",
+        "k209_uclu_degisim",
+        "k236_karisik"
+      ]
+    },
+    "tidl_vs_x86_tidl": {
+      "ayni_dataset_jpeg_sha256": false,
+      "ortak_kabul_edilen_cift": 240,
+      "ortak_goz_sayisi": 2880,
+      "kabul_farki_sayisi": 0,
+      "degisen_goz_sayisi": 0,
+      "degisen_cift_sayisi": 0,
+      "degisen_eylem_cift_sayisi": 4,
+      "olumsuz_kontrol_farki": 0,
+      "max_abs_mesafe_farki": 0.0225,
+      "ort_abs_mesafe_farki": 0.000653,
+      "tahmin_farkli_ciftler": [],
+      "eylem_farkli_ciftler": [
+        "k188_uclu_degisim",
+        "k200_uclu_degisim",
+        "k209_uclu_degisim",
+        "k236_karisik"
+      ]
+    }
+  },
+  "arm_x86_asama_kiyas": {
+    "toplam_ornek_kare": 8,
+    "composite_mat_eslesen": 8,
+    "jpeg_eslesen": 7,
+    "decoded_bgr_eslesen": 7,
+    "neg_jpeg_eslesti": true,
+    "maks_ort_bgr_farki": 0.0,
+    "fark_asamasi": "project_mat_to_camera_warp_blur_libjpeg",
+    "ornekler": [
+      {
+        "id": "k000_dogru",
+        "resolution": "1280x720",
+        "ref": {
+          "composite_mat_eslesti": true,
+          "jpeg_eslesti": true,
+          "decoded_bgr_eslesti": true,
+          "maks_ort_bgr_farki": 0.0
+        },
+        "now": {
+          "composite_mat_eslesti": true,
+          "jpeg_eslesti": true,
+          "decoded_bgr_eslesti": true,
+          "maks_ort_bgr_farki": 0.0
+        }
+      },
+      {
+        "id": "k001_dogru",
+        "resolution": "1920x1080",
+        "ref": {
+          "composite_mat_eslesti": true,
+          "jpeg_eslesti": true,
+          "decoded_bgr_eslesti": true,
+          "maks_ort_bgr_farki": 0.0
+        },
+        "now": {
+          "composite_mat_eslesti": true,
+          "jpeg_eslesti": false,
+          "decoded_bgr_eslesti": false,
+          "maks_ort_bgr_farki": 0.0
+        }
+      },
+      {
+        "id": "k188_uclu_degisim",
+        "resolution": "1280x720",
+        "ref": {
+          "composite_mat_eslesti": true,
+          "jpeg_eslesti": true,
+          "decoded_bgr_eslesti": true,
+          "maks_ort_bgr_farki": 0.0
+        },
+        "now": {
+          "composite_mat_eslesti": true,
+          "jpeg_eslesti": true,
+          "decoded_bgr_eslesti": true,
+          "maks_ort_bgr_farki": 0.0
+        }
+      },
+      {
+        "id": "k236_karisik",
+        "resolution": "1280x720",
+        "ref": {
+          "composite_mat_eslesti": true,
+          "jpeg_eslesti": true,
+          "decoded_bgr_eslesti": true,
+          "maks_ort_bgr_farki": 0.0
+        },
+        "now": {
+          "composite_mat_eslesti": true,
+          "jpeg_eslesti": true,
+          "decoded_bgr_eslesti": true,
+          "maks_ort_bgr_farki": 0.0
+        }
+      }
+    ]
+  },
+  "align_ms": {
+    "720p_ort": 88.916,
+    "1080p_ort": 117.775,
+    "ornek_genel_ort": 96.131,
+    "olumsuz_ort": 155.974,
+    "olumsuz_p95": 230.307
+  },
+  "sure_sn": {
+    "cpu_sn": 955.629,
+    "tidl_sn": 961.268,
+    "prob_sn": 49.359,
+    "toplam_sn": 1967.976
+  },
+  "sinirlar": [
+    "Sentetik A4 kamera zinciridir; gercek mercek bozulmasi, parlama, ortam golgesi ve 3B metal yansimasi yerine gecmez (docs/SAHA.md gerekir).",
+    "ARM (aarch64) ile x86_64 arasinda OpenCV warpPerspective/GaussianBlur/libjpeg-turbo NEON-AVX2 sayisal farki nedeniyle ayni tohum ve altlik PNG ile uretilen dataset_jpeg_sha256 bayt duzeyinde farkli cikabilir; bu fark dataset_jpeg_sha256, arm_x86_kare_probu ve x86 cpu_raw/tidl_raw mesafe farki uzerinden acikca raporlanir. Ayni karttaki CPU ve TIDL gecisleri birebir ayni dataset_jpeg_sha256 kare dizisinde calisir.",
+    "Dondurulmus training/kor_kamera_sinama.py (b0f2cff9) degistirilmeden cagrildigi icin compare_raw.json icindeki eski 'tidl_int16_host_emulasyon' anahtari ve 'uyari' metni o betikten kalmadir; gercek O1 donanim ve TIDL kaniti bu o1_kor_ozet.json icindeki donanim ve tidl bloklarindadir.",
+    "gecikme_ms yalnizca encode(ref)+encode(now)+compare() suresini olcer; core.align() gecikmesi arm_x86_kare_probu.align_ms icinde, uctan uca sure sure_sn icinde verilir.",
+    "bcefdda surumundeki eylem-v2 kurali, dondurulmus f478663 cpu_raw.json kaydina kiyasla k236_karisik ciftindeki 1/266 tekil yanlis tasima onerisini 0/266 duzeyine dusurur; 12 goz sinif tahmini ve 0,20 karar esigi degismemistir."
+  ]
+}

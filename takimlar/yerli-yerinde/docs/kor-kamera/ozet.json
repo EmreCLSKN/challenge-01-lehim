@@ -1,0 +1,344 @@
+{
+  "uyari": "Sentetik A4 kamera + TI SDK 11.0 AM67A INT16 host emulasyonu sinamasidir; fiziksel kamera veya fiziksel O1 karti degildir.",
+  "tohumlar": {
+    "master_seed": 20260719,
+    "neg_seed": 20260799
+  },
+  "sha256": {
+    "script": "b0f2cff984b01745edd7940effb00e27e351e15a9513ad5ed735ec50f38c0e2a",
+    "model_onnx": "2055544e5d202aefe54167c19bc0b02bbfc76ccea6d04a68c0aed12f40909dc3",
+    "mat_kaynak": "2502a392ebdc50b7f164bc2dc2c44d1e488c28a81ec2469c98e9a191d9bd76e3",
+    "dataset_jpeg": "bb6cb3533b745fa4d5d9ee9cb65ae127f583874ade8d35ad28194610c794f8e1"
+  },
+  "denge": {
+    "toplam_cift": 240,
+    "normal_dogru": 80,
+    "hatali_toplam": 160,
+    "senaryolar": {
+      "dogru": 80,
+      "eksik": 26,
+      "fazla": 26,
+      "yanlis": 28,
+      "ikili_degisim": 28,
+      "uclu_degisim": 26,
+      "karisik": 26
+    },
+    "olumsuz_kontrol_ayri": {
+      "gizli_kose": 6,
+      "sinir_tasma": 6,
+      "uzak_kucuk": 6,
+      "karanlik": 6
+    }
+  },
+  "cpu": {
+    "motor": "OpenCV CPU",
+    "toplam_cift": 240,
+    "kabul_edilen_cift": 240,
+    "gecersiz_sahne_sayisi": 0,
+    "gecersiz_sahne_orani": 0.0,
+    "gecersiz_nedenleri": [],
+    "kabul_edilen_metrikler": {
+      "kabul_edilen_cift": 240,
+      "hata_makro_f1": 0.9992337164750958,
+      "f1_ok": 0.9998034204835856,
+      "f1_missing": 1.0,
+      "f1_extra": 1.0,
+      "f1_wrong": 0.9977011494252873,
+      "goz_dogruluk": 0.9996527777777777,
+      "tam_eslesme_sayisi": 239,
+      "tam_eslesme_orani": 0.9958333333333333,
+      "hatali_kit": 160,
+      "kacan_kit": 0,
+      "dogru_kit": 80,
+      "yanlis_alarm": 0,
+      "karisiklik_matrisi": [
+        [
+          2543,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          65,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          54,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          217
+        ]
+      ]
+    },
+    "tum_ciftlerde_tam_eslesme_sayisi": 239,
+    "tum_ciftlerde_tam_eslesme_orani": 0.9958333333333333,
+    "duzeltme_onerileri": {
+      "kabul_edilen_cift": 240,
+      "yanlis_duzeltme_cift_sayisi": 2,
+      "cozulemeyen_cift_sayisi": 2,
+      "toplam_tekil_oneri": 266,
+      "yanlis_tekil_oneri": 1
+    },
+    "senaryo_kirilimi": {
+      "dogru": {
+        "toplam_cift": 80,
+        "kabul_edilen": 80,
+        "gecersiz_sahne": 0,
+        "tam_eslesme_kabul": "80/80",
+        "tam_eslesme_tum": "80/80",
+        "yanlis_duzeltme_cift": "0/80",
+        "hata_makro_f1": 0.0,
+        "kacan_kit": 0,
+        "yanlis_alarm": 0
+      },
+      "eksik": {
+        "toplam_cift": 26,
+        "kabul_edilen": 26,
+        "gecersiz_sahne": 0,
+        "tam_eslesme_kabul": "26/26",
+        "tam_eslesme_tum": "26/26",
+        "yanlis_duzeltme_cift": "0/26",
+        "hata_makro_f1": 0.3333333333333333,
+        "kacan_kit": 0,
+        "yanlis_alarm": 0
+      },
+      "fazla": {
+        "toplam_cift": 26,
+        "kabul_edilen": 26,
+        "gecersiz_sahne": 0,
+        "tam_eslesme_kabul": "26/26",
+        "tam_eslesme_tum": "26/26",
+        "yanlis_duzeltme_cift": "0/26",
+        "hata_makro_f1": 0.3333333333333333,
+        "kacan_kit": 0,
+        "yanlis_alarm": 0
+      },
+      "yanlis": {
+        "toplam_cift": 28,
+        "kabul_edilen": 28,
+        "gecersiz_sahne": 0,
+        "tam_eslesme_kabul": "28/28",
+        "tam_eslesme_tum": "28/28",
+        "yanlis_duzeltme_cift": "0/28",
+        "hata_makro_f1": 0.3333333333333333,
+        "kacan_kit": 0,
+        "yanlis_alarm": 0
+      },
+      "ikili_degisim": {
+        "toplam_cift": 28,
+        "kabul_edilen": 28,
+        "gecersiz_sahne": 0,
+        "tam_eslesme_kabul": "28/28",
+        "tam_eslesme_tum": "28/28",
+        "yanlis_duzeltme_cift": "0/28",
+        "hata_makro_f1": 0.3333333333333333,
+        "kacan_kit": 0,
+        "yanlis_alarm": 0
+      },
+      "uclu_degisim": {
+        "toplam_cift": 26,
+        "kabul_edilen": 26,
+        "gecersiz_sahne": 0,
+        "tam_eslesme_kabul": "25/26",
+        "tam_eslesme_tum": "25/26",
+        "yanlis_duzeltme_cift": "1/26",
+        "hata_makro_f1": 0.3311827956989247,
+        "kacan_kit": 0,
+        "yanlis_alarm": 0
+      },
+      "karisik": {
+        "toplam_cift": 26,
+        "kabul_edilen": 26,
+        "gecersiz_sahne": 0,
+        "tam_eslesme_kabul": "26/26",
+        "tam_eslesme_tum": "26/26",
+        "yanlis_duzeltme_cift": "1/26",
+        "hata_makro_f1": 1.0,
+        "kacan_kit": 0,
+        "yanlis_alarm": 0
+      }
+    },
+    "olumsuz_kontroller": {
+      "toplam": 24,
+      "reddedilen": 24,
+      "kategoriler": {
+        "gizli_kose": "6/6",
+        "sinir_tasma": "6/6",
+        "uzak_kucuk": "6/6",
+        "karanlik": "6/6"
+      }
+    },
+    "gecikme_ms": {
+      "mean": 7.638335316666667,
+      "p95": 9.751077350000001
+    }
+  },
+  "tidl_int16_host_emulasyon": {
+    "motor": "TIDL EP",
+    "toplam_cift": 240,
+    "kabul_edilen_cift": 240,
+    "gecersiz_sahne_sayisi": 0,
+    "gecersiz_sahne_orani": 0.0,
+    "gecersiz_nedenleri": [],
+    "kabul_edilen_metrikler": {
+      "kabul_edilen_cift": 240,
+      "hata_makro_f1": 0.9992337164750958,
+      "f1_ok": 0.9998034204835856,
+      "f1_missing": 1.0,
+      "f1_extra": 1.0,
+      "f1_wrong": 0.9977011494252873,
+      "goz_dogruluk": 0.9996527777777777,
+      "tam_eslesme_sayisi": 239,
+      "tam_eslesme_orani": 0.9958333333333333,
+      "hatali_kit": 160,
+      "kacan_kit": 0,
+      "dogru_kit": 80,
+      "yanlis_alarm": 0,
+      "karisiklik_matrisi": [
+        [
+          2543,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          65,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          54,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          217
+        ]
+      ]
+    },
+    "tum_ciftlerde_tam_eslesme_sayisi": 239,
+    "tum_ciftlerde_tam_eslesme_orani": 0.9958333333333333,
+    "duzeltme_onerileri": {
+      "kabul_edilen_cift": 240,
+      "yanlis_duzeltme_cift_sayisi": 2,
+      "cozulemeyen_cift_sayisi": 2,
+      "toplam_tekil_oneri": 266,
+      "yanlis_tekil_oneri": 1
+    },
+    "senaryo_kirilimi": {
+      "dogru": {
+        "toplam_cift": 80,
+        "kabul_edilen": 80,
+        "gecersiz_sahne": 0,
+        "tam_eslesme_kabul": "80/80",
+        "tam_eslesme_tum": "80/80",
+        "yanlis_duzeltme_cift": "0/80",
+        "hata_makro_f1": 0.0,
+        "kacan_kit": 0,
+        "yanlis_alarm": 0
+      },
+      "eksik": {
+        "toplam_cift": 26,
+        "kabul_edilen": 26,
+        "gecersiz_sahne": 0,
+        "tam_eslesme_kabul": "26/26",
+        "tam_eslesme_tum": "26/26",
+        "yanlis_duzeltme_cift": "0/26",
+        "hata_makro_f1": 0.3333333333333333,
+        "kacan_kit": 0,
+        "yanlis_alarm": 0
+      },
+      "fazla": {
+        "toplam_cift": 26,
+        "kabul_edilen": 26,
+        "gecersiz_sahne": 0,
+        "tam_eslesme_kabul": "26/26",
+        "tam_eslesme_tum": "26/26",
+        "yanlis_duzeltme_cift": "0/26",
+        "hata_makro_f1": 0.3333333333333333,
+        "kacan_kit": 0,
+        "yanlis_alarm": 0
+      },
+      "yanlis": {
+        "toplam_cift": 28,
+        "kabul_edilen": 28,
+        "gecersiz_sahne": 0,
+        "tam_eslesme_kabul": "28/28",
+        "tam_eslesme_tum": "28/28",
+        "yanlis_duzeltme_cift": "0/28",
+        "hata_makro_f1": 0.3333333333333333,
+        "kacan_kit": 0,
+        "yanlis_alarm": 0
+      },
+      "ikili_degisim": {
+        "toplam_cift": 28,
+        "kabul_edilen": 28,
+        "gecersiz_sahne": 0,
+        "tam_eslesme_kabul": "28/28",
+        "tam_eslesme_tum": "28/28",
+        "yanlis_duzeltme_cift": "0/28",
+        "hata_makro_f1": 0.3333333333333333,
+        "kacan_kit": 0,
+        "yanlis_alarm": 0
+      },
+      "uclu_degisim": {
+        "toplam_cift": 26,
+        "kabul_edilen": 26,
+        "gecersiz_sahne": 0,
+        "tam_eslesme_kabul": "25/26",
+        "tam_eslesme_tum": "25/26",
+        "yanlis_duzeltme_cift": "1/26",
+        "hata_makro_f1": 0.3311827956989247,
+        "kacan_kit": 0,
+        "yanlis_alarm": 0
+      },
+      "karisik": {
+        "toplam_cift": 26,
+        "kabul_edilen": 26,
+        "gecersiz_sahne": 0,
+        "tam_eslesme_kabul": "26/26",
+        "tam_eslesme_tum": "26/26",
+        "yanlis_duzeltme_cift": "1/26",
+        "hata_makro_f1": 1.0,
+        "kacan_kit": 0,
+        "yanlis_alarm": 0
+      }
+    },
+    "olumsuz_kontroller": {
+      "toplam": 24,
+      "reddedilen": 24,
+      "kategoriler": {
+        "gizli_kose": "6/6",
+        "sinir_tasma": "6/6",
+        "uzak_kucuk": "6/6",
+        "karanlik": "6/6"
+      }
+    },
+    "gecikme_ms": {
+      "mean": 84.10196183333333,
+      "p95": 102.48088804999999
+    }
+  },
+  "cpu_vs_tidl": {
+    "ortak_kabul_edilen_cift": 240,
+    "ortak_goz_sayisi": 2880,
+    "degisen_goz_sayisi": 0,
+    "degisen_cift_sayisi": 0,
+    "degisen_eylem_cift_sayisi": 0,
+    "max_abs_mesafe_farki": 0.0007299999999998974,
+    "ort_abs_mesafe_farki": 3.6277777777778074e-05
+  }
+}

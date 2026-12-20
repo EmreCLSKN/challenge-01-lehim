@@ -1,0 +1,21 @@
+{
+  "steps": 3600,
+  "part_seeds": [
+    0,
+    5999
+  ],
+  "boards_per_view": 10,
+  "seconds": 50.53,
+  "device": "cuda",
+  "torch": "2.11.0+cu128",
+  "parameters": 35936,
+  "export_max_abs": 5.7220458984375e-06,
+  "seed": 2026,
+  "opset": 12,
+  "input": "1 - white-balanced RGB, 0..1",
+  "original_export_sha256": "100c1cc7de7a4d05fcfba8efb964c6fc08bab92695fcab848236d6c7fde541d9",
+  "model_sha256": "2055544e5d202aefe54167c19bc0b02bbfc76ccea6d04a68c0aed12f40909dc3",
+  "export_pooling": "3 x AveragePool(2x2, stride 2)",
+  "onnx_nodes": 16,
+  "onnx_weights_changed": false
+}

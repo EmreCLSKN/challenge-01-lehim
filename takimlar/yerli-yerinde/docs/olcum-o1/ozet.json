@@ -1,0 +1,279 @@
+{
+  "fiziksel_o1": true,
+  "temsili_tur": "tur2",
+  "tur_sayisi": 3,
+  "ornek_sayisi_tur_basina": 288,
+  "goz_sayisi_tur_basina": 3456,
+  "kaynak_surum": {
+    "commit": "faba859e27167758a2bd3c991be954a04c5dd67e",
+    "commit_disi_degisiklik": false,
+    "model_sha256": "2055544e5d202aefe54167c19bc0b02bbfc76ccea6d04a68c0aed12f40909dc3",
+    "test_sha256": "902d2ced160acdc14e8510ff4bdbc88fe8bfef04eea1ddb3d5dab6207a7c4c85"
+  },
+  "donanim_ve_ortam": {
+    "sistem": "Linux",
+    "mimari": "aarch64",
+    "soc": "j722s",
+    "kart_teyitli": true,
+    "isletim_sistemi": "Ubuntu 22.04.5 LTS",
+    "cekirdek": "6.12.24-ti",
+    "python": "3.10.12",
+    "opencv": "4.10.0",
+    "numpy": "1.26.4",
+    "edgeai_ortami": "/opt/t3-edgeai-env",
+    "edgeai_paketleri": {
+      "t3-gem-o1-edgeai": "11.0-3~ubuntu22.04",
+      "arm-tidl-j722s": "11.0.0-2~ubuntu22.04",
+      "t3-onnxruntime": "1.15.0-3~ubuntu22.04"
+    },
+    "saglayicilar": [
+      "TIDLExecutionProvider",
+      "TIDLCompilationProvider",
+      "CPUExecutionProvider"
+    ],
+    "paket": {
+      "alt_grafik": 1,
+      "atanan_dugum": 16,
+      "toplam_dugum": 16,
+      "bit": 16
+    }
+  },
+  "kapsam_ve_sinirlar": {
+    "seri_turlar": true,
+    "zorunlu_soguma": false,
+    "sicaklik_kaydi": false,
+    "guc_olcumu": false,
+    "ayni_288_cift_tekrari": true,
+    "yerel_resmi_betik_juri_karari_degil": true,
+    "canli_kamera_veya_video_yok": true,
+    "aciklama": "Ayni 288 sabit test cifti (3.456 goz) fiziksel T3 Gemstone O1 uzerinde temiz faba859 surumuyle 3 seri turda olculmustur (3x288 ayri veri seti degildir). Turlar arasinda zorunlu soguma araligi, sicaklik veya guc kaydi yoktur. olcum/calistir.py kosulari yerel kartta bizim tarafimizdan internetsiz olarak calistirilmistir ve juri karari degildir. Canli kamera ve video kaydi henuz yoktur."
+  },
+  "esitlik": {
+    "referans_pc_vs_o1_cpu_degisen_goz": 0,
+    "referans_pc_vs_o1_tidl_degisen_goz": 0,
+    "referans_pc_vs_o1_resmi_degisen_goz": 0,
+    "o1_cpu_vs_o1_tidl_degisen_goz": 0,
+    "o1_tidl_vs_o1_resmi_degisen_goz": 0,
+    "turlar_arasi_ayrinti_bayt_esit": true,
+    "kontrol_edilen_goz": 3456
+  },
+  "dosya_sha256": {
+    "cpu/sonuc.json": "74662cd2d0c1d1a94e369f807386a3384c5fbb6df65dfa23cb0a861049624cad",
+    "cpu/ayrinti.json": "5efbc82679181cfdbebd727676aea99381df8ed6150a7eba828da60868858d8d",
+    "tidl/sonuc.json": "c82930e963444ecbc9d129f7454c6f2550e6ce51ebcf9f65ccf5fde0df44aaec",
+    "tidl/ayrinti.json": "880e5f802af8253f718f8ba922b31b66716039ad3fc6db67f460c6deb5ddbb47",
+    "resmi/sonuc.json": "938d6910014cd72d74ea0e9e62881deb87daf24e333b33c0de101b750d0945d8",
+    "resmi/ayrinti.json": "880e5f802af8253f718f8ba922b31b66716039ad3fc6db67f460c6deb5ddbb47",
+    "turlar/tur1-cpu-sonuc.json": "1d1ca54fc3b226758413005e407d711f0a0ee71265a40c3c36af0d29900d6ff6",
+    "turlar/tur1-tidl-sonuc.json": "2e418a40fd93e41fe4c07204c465169fe59fc5377a8470eae7b2c2433d914c28",
+    "turlar/tur1-resmi-sonuc.json": "6f952e43352668d75a810bc83e903d4a8524dd3f921877c182fec1abf6687c86",
+    "turlar/tur2-cpu-sonuc.json": "74662cd2d0c1d1a94e369f807386a3384c5fbb6df65dfa23cb0a861049624cad",
+    "turlar/tur2-tidl-sonuc.json": "c82930e963444ecbc9d129f7454c6f2550e6ce51ebcf9f65ccf5fde0df44aaec",
+    "turlar/tur2-resmi-sonuc.json": "938d6910014cd72d74ea0e9e62881deb87daf24e333b33c0de101b750d0945d8",
+    "turlar/tur3-cpu-sonuc.json": "ade406b873601ab0cd68ed646775d2b7dda391910592469f3cdb066da2c177b3",
+    "turlar/tur3-tidl-sonuc.json": "38d841551ef10fc9e17bfc0c45bb5ac944a406e7857f5a7b36bfaea4deb60e82",
+    "turlar/tur3-resmi-sonuc.json": "7bebfa9b419cf4e7c0f01c52015e0a5eb293bd326576c2c2f5318258ec6a9ccf"
+  },
+  "turlar": {
+    "tur1": {
+      "cpu": {
+        "dosya": "turlar/tur1-cpu-sonuc.json",
+        "gecikme_ort_ms": 85.2731801875,
+        "gecikme_p95_ms": 89.42412415,
+        "fps": 11.727016604765817,
+        "hata_makro_f1": 0.9929078014184397,
+        "tam_eslesme_sayisi": 282,
+        "ornek_sayisi": 288,
+        "kacan_kit": 3,
+        "yanlis_alarm": 0
+      },
+      "tidl": {
+        "dosya": "turlar/tur1-tidl-sonuc.json",
+        "gecikme_ort_ms": 56.30928514236112,
+        "gecikme_p95_ms": 57.16568389999999,
+        "fps": 17.759060472385688,
+        "hata_makro_f1": 0.9929078014184397,
+        "tam_eslesme_sayisi": 282,
+        "ornek_sayisi": 288,
+        "kacan_kit": 3,
+        "yanlis_alarm": 0
+      },
+      "resmi": {
+        "dosya": "turlar/tur1-resmi-sonuc.json",
+        "gecikme_ort_ms": 56.12136795833333,
+        "gecikme_p95_ms": 59.05493265,
+        "fps": 17.8185250356413,
+        "hata_makro_f1": 0.9929078014184397,
+        "tam_eslesme_sayisi": 282,
+        "ornek_sayisi": 288,
+        "kacan_kit": 3,
+        "yanlis_alarm": 0
+      },
+      "tidl_hizlanma_cpu_orani": 1.5143715636224535,
+      "resmi_meta": {
+        "durum": "basarili",
+        "internetsiz": true,
+        "commit": "faba859e27167758a2bd3c991be954a04c5dd67e",
+        "commit_disi_degisiklik": false,
+        "kurulum_sn": 14.41,
+        "calistirma_sn": 36.11,
+        "baslangic": "2026-12-16T12:26:00+03:00",
+        "bitis": "2026-12-16T12:26:52+03:00"
+      }
+    },
+    "tur2": {
+      "cpu": {
+        "dosya": "turlar/tur2-cpu-sonuc.json",
+        "gecikme_ort_ms": 83.106806,
+        "gecikme_p95_ms": 84.3740174,
+        "fps": 12.03270884938112,
+        "hata_makro_f1": 0.9929078014184397,
+        "tam_eslesme_sayisi": 282,
+        "ornek_sayisi": 288,
+        "kacan_kit": 3,
+        "yanlis_alarm": 0
+      },
+      "tidl": {
+        "dosya": "turlar/tur2-tidl-sonuc.json",
+        "gecikme_ort_ms": 55.62651070486111,
+        "gecikme_p95_ms": 56.21577785,
+        "fps": 17.977039856152825,
+        "hata_makro_f1": 0.9929078014184397,
+        "tam_eslesme_sayisi": 282,
+        "ornek_sayisi": 288,
+        "kacan_kit": 3,
+        "yanlis_alarm": 0
+      },
+      "resmi": {
+        "dosya": "turlar/tur2-resmi-sonuc.json",
+        "gecikme_ort_ms": 55.694547638888885,
+        "gecikme_p95_ms": 56.32544075,
+        "fps": 17.955078951063193,
+        "hata_makro_f1": 0.9929078014184397,
+        "tam_eslesme_sayisi": 282,
+        "ornek_sayisi": 288,
+        "kacan_kit": 3,
+        "yanlis_alarm": 0
+      },
+      "tidl_hizlanma_cpu_orani": 1.4940143637795609,
+      "resmi_meta": {
+        "durum": "basarili",
+        "internetsiz": true,
+        "commit": "faba859e27167758a2bd3c991be954a04c5dd67e",
+        "commit_disi_degisiklik": false,
+        "kurulum_sn": 10.49,
+        "calistirma_sn": 35.87,
+        "baslangic": "2026-12-16T12:30:43+03:00",
+        "bitis": "2026-12-16T12:31:30+03:00"
+      }
+    },
+    "tur3": {
+      "cpu": {
+        "dosya": "turlar/tur3-cpu-sonuc.json",
+        "gecikme_ort_ms": 83.7516263923611,
+        "gecikme_p95_ms": 84.8222833,
+        "fps": 11.940066636021877,
+        "hata_makro_f1": 0.9929078014184397,
+        "tam_eslesme_sayisi": 282,
+        "ornek_sayisi": 288,
+        "kacan_kit": 3,
+        "yanlis_alarm": 0
+      },
+      "tidl": {
+        "dosya": "turlar/tur3-tidl-sonuc.json",
+        "gecikme_ort_ms": 55.520899625,
+        "gecikme_p95_ms": 56.09180465,
+        "fps": 18.01123553029964,
+        "hata_makro_f1": 0.9929078014184397,
+        "tam_eslesme_sayisi": 282,
+        "ornek_sayisi": 288,
+        "kacan_kit": 3,
+        "yanlis_alarm": 0
+      },
+      "resmi": {
+        "dosya": "turlar/tur3-resmi-sonuc.json",
+        "gecikme_ort_ms": 55.66671048958334,
+        "gecikme_p95_ms": 56.36530234999999,
+        "fps": 17.964057714298125,
+        "hata_makro_f1": 0.9929078014184397,
+        "tam_eslesme_sayisi": 282,
+        "ornek_sayisi": 288,
+        "kacan_kit": 3,
+        "yanlis_alarm": 0
+      },
+      "tidl_hizlanma_cpu_orani": 1.5084702689984755,
+      "resmi_meta": {
+        "durum": "basarili",
+        "internetsiz": true,
+        "commit": "faba859e27167758a2bd3c991be954a04c5dd67e",
+        "commit_disi_degisiklik": false,
+        "kurulum_sn": 10.44,
+        "calistirma_sn": 35.87,
+        "baslangic": "2026-12-16T12:32:54+03:00",
+        "bitis": "2026-12-16T12:33:41+03:00"
+      }
+    }
+  },
+  "medyan_ve_aralik": {
+    "cpu_gecikme_ort_ms": {
+      "medyan": 83.7516263923611,
+      "min": 83.106806,
+      "maks": 85.2731801875
+    },
+    "cpu_gecikme_p95_ms": {
+      "medyan": 84.8222833,
+      "min": 84.3740174,
+      "maks": 89.42412415
+    },
+    "cpu_fps": {
+      "medyan": 11.940066636021877,
+      "min": 11.727016604765817,
+      "maks": 12.03270884938112
+    },
+    "tidl_gecikme_ort_ms": {
+      "medyan": 55.62651070486111,
+      "min": 55.520899625,
+      "maks": 56.30928514236112
+    },
+    "tidl_gecikme_p95_ms": {
+      "medyan": 56.21577785,
+      "min": 56.09180465,
+      "maks": 57.16568389999999
+    },
+    "tidl_fps": {
+      "medyan": 17.977039856152825,
+      "min": 17.759060472385688,
+      "maks": 18.01123553029964
+    },
+    "tidl_hizlanma_cpu_orani": {
+      "medyan": 1.5084702689984755,
+      "min": 1.4940143637795609,
+      "maks": 1.5143715636224535
+    },
+    "resmi_gecikme_ort_ms": {
+      "medyan": 55.694547638888885,
+      "min": 55.66671048958334,
+      "maks": 56.12136795833333
+    },
+    "resmi_gecikme_p95_ms": {
+      "medyan": 56.36530234999999,
+      "min": 56.32544075,
+      "maks": 59.05493265
+    },
+    "resmi_fps": {
+      "medyan": 17.955078951063193,
+      "min": 17.8185250356413,
+      "maks": 17.964057714298125
+    },
+    "resmi_kurulum_sn": {
+      "medyan": 10.49,
+      "min": 10.44,
+      "maks": 14.41
+    },
+    "resmi_calistirma_sn": {
+      "medyan": 35.87,
+      "min": 35.87,
+      "maks": 36.11
+    }
+  }
+}

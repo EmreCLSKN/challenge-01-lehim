@@ -1,0 +1,78 @@
+{
+  "surum": "eylem-v2",
+  "degismeyenler": {
+    "model": "model/yerli-yerinde.onnx",
+    "threshold": 0.2,
+    "classify_degisti": false,
+    "permutation_cycles_degisti": false
+  },
+  "parametreler": {
+    "cycle_d_max": 0.14,
+    "move_d_max": 0.08,
+    "move_global_ratio": 1.5,
+    "unres_margin_mult": 2.0,
+    "unres_margin_add": 0.03,
+    "swap_uw1_max": 0.04,
+    "swap_srad_max": 0.03,
+    "move_uw1_max": 0.026,
+    "move_srad_max": 0.016
+  },
+  "bozulma_dayanikliligi_36_parca": {
+    "shift_8px": {"emb_p95": 0.02, "emb_max": 0.0413, "uw1_p95": 0.0125, "uw1_max": 0.0184, "srad_p95": 0.0, "srad_max": 0.0},
+    "rot_45deg": {"emb_p95": 0.0295, "emb_max": 0.0609, "uw1_p95": 0.012, "uw1_max": 0.0159, "srad_p95": 0.0, "srad_max": 0.0},
+    "rot_135deg": {"emb_p95": 0.0527, "emb_max": 0.0883, "uw1_p95": 0.0118, "uw1_max": 0.0158, "srad_p95": 0.0, "srad_max": 0.0001},
+    "rot_180deg": {"emb_p95": 0.0272, "emb_max": 0.033, "uw1_p95": 0.0034, "uw1_max": 0.0085, "srad_p95": 0.0, "srad_max": 0.0},
+    "light_0.6_grad": {"emb_p95": 0.0004, "emb_max": 0.0005, "uw1_p95": 0.0046, "uw1_max": 0.0089, "srad_p95": 0.0, "srad_max": 0.0001},
+    "gamma_0.75": {"emb_p95": 0.0776, "emb_max": 0.1086, "uw1_p95": 0.0171, "uw1_max": 0.0254, "srad_p95": 0.0022, "srad_max": 0.0039},
+    "gamma_1.35": {"emb_p95": 0.0919, "emb_max": 0.1113, "uw1_p95": 0.0245, "uw1_max": 0.0444, "srad_p95": 0.0027, "srad_max": 0.0055},
+    "shadow_blur_q60": {"emb_p95": 0.0732, "emb_max": 0.0894, "uw1_p95": 0.0122, "uw1_max": 0.0183, "srad_p95": 0.0008, "srad_max": 0.001},
+    "scale_1.06": {"emb_p95": 0.0463, "emb_max": 0.0878, "uw1_p95": 0.0141, "uw1_max": 0.0314, "srad_p95": 0.017, "srad_max": 0.0176},
+    "combo_hard": {"emb_p95": 0.133, "emb_max": 0.248, "uw1_p95": 0.0133, "uw1_max": 0.0185, "srad_p95": 0.0094, "srad_max": 0.0104}
+  },
+  "eylem_kiyaslamalari_240": {
+    "val_240": {
+      "orig": {"dogru": 150, "toplam": 159, "hatali_tasima": 20, "hatali_takas": 2, "kacan_tasima": 3, "kacan_takas": 6, "acik_zincir_sahte": 0, "kesinlik": 0.8721, "kapsam": 0.9434},
+      "v1": {"dogru": 145, "toplam": 159, "hatali_tasima": 10, "hatali_takas": 0, "kacan_tasima": 2, "kacan_takas": 12, "acik_zincir_sahte": 0, "kesinlik": 0.9355, "kapsam": 0.9119},
+      "v2": {"dogru": 156, "toplam": 159, "hatali_tasima": 4, "hatali_takas": 0, "kacan_tasima": 0, "kacan_takas": 3, "acik_zincir_sahte": 0, "kesinlik": 0.975, "kapsam": 0.9811}
+    },
+    "yeni_kor_son_test_240_seed_882026": {
+      "orig": {"dogru": 152, "toplam": 159, "hatali_tasima": 17, "hatali_takas": 1, "kacan_tasima": 2, "kacan_takas": 5, "acik_zincir_sahte": 2, "kesinlik": 0.8941, "kapsam": 0.956},
+      "v1": {"dogru": 134, "toplam": 159, "hatali_tasima": 0, "hatali_takas": 0, "kacan_tasima": 11, "kacan_takas": 14, "acik_zincir_sahte": 1, "kesinlik": 1.0, "kapsam": 0.8428},
+      "v2": {"dogru": 148, "toplam": 159, "hatali_tasima": 1, "hatali_takas": 0, "kacan_tasima": 3, "kacan_takas": 8, "acik_zincir_sahte": 1, "kesinlik": 0.9933, "kapsam": 0.9308}
+    },
+    "geriye_donuk_eylem_240": {
+      "orig": {"dogru": 152, "toplam": 159, "hatali_tasima": 18, "hatali_takas": 3, "kacan_tasima": 1, "kacan_takas": 6, "acik_zincir_sahte": 1, "kesinlik": 0.8786, "kapsam": 0.956},
+      "v1": {"dogru": 140, "toplam": 159, "hatali_tasima": 9, "hatali_takas": 0, "kacan_tasima": 3, "kacan_takas": 16, "acik_zincir_sahte": 0, "kesinlik": 0.9396, "kapsam": 0.8805},
+      "v2": {"dogru": 156, "toplam": 159, "hatali_tasima": 9, "hatali_takas": 0, "kacan_tasima": 1, "kacan_takas": 2, "acik_zincir_sahte": 0, "kesinlik": 0.9455, "kapsam": 0.9811}
+    }
+  },
+  "ana_288_ve_gecikme": {
+    "cift": 288,
+    "goz_sinif_farki": 0,
+    "hata_makro_f1": 0.9929078014184397,
+    "tam_eslesme": "282/288",
+    "kacan_kit": 3,
+    "yanlis_alarm": 0,
+    "compare_only_mean_ms": {"orig": 0.0791, "v1": 0.0895, "v2": 0.1978, "v2_ok": 0.0793, "v2_err": 0.2395},
+    "e2e_mean_ms": {"orig": 7.711, "v2": 7.751}
+  },
+  "kor_240_kamera_v2": {
+    "cift": 240,
+    "olumsuz_kontrol_red": "24/24",
+    "hata_makro_f1": 0.999234,
+    "tam_eslesme": "239/240",
+    "kacan_kit": 0,
+    "yanlis_alarm": 0,
+    "yanlis_tekil_oneri": "0/266",
+    "yanlis_duzeltme_cift": "1/240",
+    "cozulen_vaka": "k236_karisik",
+    "kalan_vaka": "k188_uclu_degisim",
+    "cpu_tidl_goz_farki": 0,
+    "cpu_tidl_cift_farki": 0,
+    "cpu_tidl_eylem_farki": 0
+  },
+  "prova_cevrimleri": {
+    "uclu_donus": "330/330",
+    "ikili_takas_tasima": "66/66"
+  }
+}

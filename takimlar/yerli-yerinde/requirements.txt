@@ -1,0 +1,3 @@
+# T3-GEM-O1 Ubuntu 22.04, Python 3.10. TIDL uses the system ONNX Runtime.
+numpy==1.26.4
+opencv-python-headless==4.10.0.84

@@ -1,0 +1,493 @@
+{
+  "kapsam_ve_sinirlar": {
+    "fiziksel_o1_sunucu": true,
+    "motor": "TIDL EP",
+    "girdi_kaynagi": "sentetik_tarayici_canvas",
+    "fiziksel_kamera": false,
+    "resmi_demo_videosu": false,
+    "erisim_yolu": "yerel_ssh_tuneli_127_0_0_1",
+    "http_ve_takas_sureleri_agi_icerir": true,
+    "oturum_izolasyonu_erisim_kontrolu_degildir": true,
+    "iki_kararli_kare_korundu": true,
+    "girdi_kalitesi_1024_q85_korundu": true,
+    "aciklama": "Gercek fiziksel T3 Gemstone O1 uzerinde calisan TIDL EP sunucusuna yerel 127.0.0.1 SSH tuneliyle yalnizca yapay tarayici tuvali (sentetik A4 ArUco kareleri) gonderilerek 3'er bagimsiz turda alinan canli akis provasidir. Fiziksel kamera cekimi veya resmi kesintisiz demo videosu degildir. HTTP RTT ve takas karar sureleri uzak SSH tuneli ag gecikmesini icerir. Sekme bazli client_id izolasyonu yalnizca yeni sekmede onceki oturum referansinin yanlislikla kullanilmasini onleyen arayuz oturum temizligidir; bir erisim kontrolu siniri degildir."
+  },
+  "kaynak_dosya_sha256": {
+    "ref_only": {
+      "src/app.py": "d687e7638b967b2e4ce0b5c62eb1e507da71f647d5ad72e0efc615deb3a09011",
+      "src/web/app.js": "4ab0ef9b3966abed7e9ee62e66ebaca3df00f47bbb2d5cb4065bcf20bf1d3bf7"
+    },
+    "ref_ve_hiz": {
+      "src/app.py": "c5409ba31332ab4c9ad1d2bcda55724f35fa22f0bf5b353f202a081e6965911e",
+      "src/web/app.js": "c62dee3f8fb567aabc9f9f131e9ab01d4e3eab54ff6724e87910e252613fec63",
+      "src/core.py": "cb14b6168b2b876fa502bbcc5751d7dc48b11c3442b0c82cea49ba5ae2a0917e"
+    }
+  },
+  "seriler": {
+    "faba859": {
+      "motor": [
+        "TIDL EP",
+        "TIDL EP",
+        "TIDL EP"
+      ],
+      "adimlar": [
+        "9/9",
+        "8/9",
+        "8/9"
+      ],
+      "tum_adimlar_gecti": [
+        true,
+        false,
+        false
+      ],
+      "stale_ok_sayisi": [
+        0,
+        0,
+        0
+      ],
+      "konsol_ve_sayfa_hatasi": [
+        0,
+        0,
+        0
+      ],
+      "http_200": [
+        "33/33",
+        "43/43",
+        "43/43"
+      ],
+      "http_non_200": [
+        0,
+        0,
+        0
+      ],
+      "kasitli_abort_iptali": [
+        1,
+        0,
+        1
+      ],
+      "align_p50_ms": {
+        "medyan": 129.75,
+        "min": 129.74,
+        "maks": 130.16,
+        "turlar": [
+          129.74,
+          129.75,
+          130.16
+        ]
+      },
+      "align_p95_ms": {
+        "medyan": 130.73,
+        "min": 130.7,
+        "maks": 131.73,
+        "turlar": [
+          130.7,
+          130.73,
+          131.73
+        ]
+      },
+      "infer_p50_ms": {
+        "medyan": 40.78,
+        "min": 40.6,
+        "maks": 40.95,
+        "turlar": [
+          40.6,
+          40.78,
+          40.95
+        ]
+      },
+      "infer_p95_ms": {
+        "medyan": 41.02,
+        "min": 40.98,
+        "maks": 42.19,
+        "turlar": [
+          40.98,
+          41.02,
+          42.19
+        ]
+      },
+      "server_total_p50_ms": {
+        "medyan": 174.34,
+        "min": 172.26,
+        "maks": 174.6,
+        "turlar": [
+          172.26,
+          174.34,
+          174.6
+        ]
+      },
+      "http_rtt_p50_ms_ag_dahil": {
+        "medyan": 381.86,
+        "min": 378.43,
+        "maks": 383.95,
+        "turlar": [
+          378.43,
+          381.86,
+          383.95
+        ]
+      },
+      "http_rtt_p95_ms_ag_dahil": {
+        "medyan": 398.1,
+        "min": 396.24,
+        "maks": 423.77,
+        "turlar": [
+          396.24,
+          423.77,
+          398.1
+        ]
+      },
+      "takas_karari_ms_ag_dahil": {
+        "medyan": 2896.5,
+        "min": 2324.8,
+        "maks": 3026.9,
+        "turlar": [
+          2324.8,
+          2896.5,
+          3026.9
+        ]
+      },
+      "eksik_karari_ms_ag_dahil": {
+        "medyan": 2308.0,
+        "min": 2285.6,
+        "maks": 2522.0,
+        "turlar": [
+          2522.0,
+          2308.0,
+          2285.6
+        ]
+      },
+      "stall_toparlanma_ms_ag_dahil": {
+        "medyan": 2328.7,
+        "min": 2320.0,
+        "maks": 2571.2,
+        "turlar": [
+          2328.7,
+          2571.2,
+          2320.0
+        ]
+      },
+      "tur_suresi_sn": {
+        "medyan": 29.6,
+        "min": 25.23,
+        "maks": 30.71,
+        "turlar": [
+          25.23,
+          30.71,
+          29.6
+        ]
+      }
+    },
+    "ref_only": {
+      "motor": [
+        "TIDL EP",
+        "TIDL EP",
+        "TIDL EP"
+      ],
+      "adimlar": [
+        "9/9",
+        "9/9",
+        "9/9"
+      ],
+      "tum_adimlar_gecti": [
+        true,
+        true,
+        true
+      ],
+      "stale_ok_sayisi": [
+        0,
+        0,
+        0
+      ],
+      "konsol_ve_sayfa_hatasi": [
+        0,
+        0,
+        0
+      ],
+      "http_200": [
+        "31/31",
+        "32/32",
+        "32/32"
+      ],
+      "http_non_200": [
+        0,
+        0,
+        0
+      ],
+      "kasitli_abort_iptali": [
+        0,
+        0,
+        0
+      ],
+      "align_p50_ms": {
+        "medyan": 129.78,
+        "min": 129.64,
+        "maks": 129.81,
+        "turlar": [
+          129.64,
+          129.78,
+          129.81
+        ]
+      },
+      "align_p95_ms": {
+        "medyan": 131.28,
+        "min": 130.81,
+        "maks": 131.58,
+        "turlar": [
+          131.58,
+          130.81,
+          131.28
+        ]
+      },
+      "infer_p50_ms": {
+        "medyan": 40.73,
+        "min": 40.35,
+        "maks": 40.83,
+        "turlar": [
+          40.73,
+          40.35,
+          40.83
+        ]
+      },
+      "infer_p95_ms": {
+        "medyan": 41.17,
+        "min": 40.99,
+        "maks": 41.4,
+        "turlar": [
+          41.17,
+          40.99,
+          41.4
+        ]
+      },
+      "server_total_p50_ms": {
+        "medyan": 173.91,
+        "min": 172.0,
+        "maks": 174.12,
+        "turlar": [
+          173.91,
+          172.0,
+          174.12
+        ]
+      },
+      "http_rtt_p50_ms_ag_dahil": {
+        "medyan": 502.91,
+        "min": 479.89,
+        "maks": 504.77,
+        "turlar": [
+          504.77,
+          479.89,
+          502.91
+        ]
+      },
+      "http_rtt_p95_ms_ag_dahil": {
+        "medyan": 741.66,
+        "min": 592.21,
+        "maks": 758.42,
+        "turlar": [
+          741.66,
+          592.21,
+          758.42
+        ]
+      },
+      "takas_karari_ms_ag_dahil": {
+        "medyan": 3494.2,
+        "min": 3007.8,
+        "maks": 3494.9,
+        "turlar": [
+          3494.2,
+          3494.9,
+          3007.8
+        ]
+      },
+      "eksik_karari_ms_ag_dahil": {
+        "medyan": 2762.1,
+        "min": 2740.4,
+        "maks": 3402.7,
+        "turlar": [
+          2740.4,
+          2762.1,
+          3402.7
+        ]
+      },
+      "stall_toparlanma_ms_ag_dahil": {
+        "medyan": 3113.6,
+        "min": 2621.5,
+        "maks": 3154.3,
+        "turlar": [
+          3113.6,
+          2621.5,
+          3154.3
+        ]
+      },
+      "tur_suresi_sn": {
+        "medyan": 27.16,
+        "min": 26.57,
+        "maks": 28.5,
+        "turlar": [
+          27.16,
+          26.57,
+          28.5
+        ]
+      }
+    },
+    "ref_ve_hiz": {
+      "motor": [
+        "TIDL EP",
+        "TIDL EP",
+        "TIDL EP"
+      ],
+      "adimlar": [
+        "9/9",
+        "9/9",
+        "9/9"
+      ],
+      "tum_adimlar_gecti": [
+        true,
+        true,
+        true
+      ],
+      "stale_ok_sayisi": [
+        0,
+        0,
+        0
+      ],
+      "konsol_ve_sayfa_hatasi": [
+        0,
+        0,
+        0
+      ],
+      "http_200": [
+        "36/36",
+        "36/36",
+        "37/37"
+      ],
+      "http_non_200": [
+        0,
+        0,
+        0
+      ],
+      "kasitli_abort_iptali": [
+        1,
+        1,
+        1
+      ],
+      "align_p50_ms": {
+        "medyan": 83.94,
+        "min": 83.7,
+        "maks": 84.05,
+        "turlar": [
+          83.7,
+          83.94,
+          84.05
+        ]
+      },
+      "align_p95_ms": {
+        "medyan": 89.49,
+        "min": 88.38,
+        "maks": 93.15,
+        "turlar": [
+          93.15,
+          88.38,
+          89.49
+        ]
+      },
+      "infer_p50_ms": {
+        "medyan": 40.69,
+        "min": 40.57,
+        "maks": 40.98,
+        "turlar": [
+          40.69,
+          40.98,
+          40.57
+        ]
+      },
+      "infer_p95_ms": {
+        "medyan": 41.45,
+        "min": 41.09,
+        "maks": 41.49,
+        "turlar": [
+          41.45,
+          41.49,
+          41.09
+        ]
+      },
+      "server_total_p50_ms": {
+        "medyan": 128.4,
+        "min": 128.09,
+        "maks": 128.54,
+        "turlar": [
+          128.09,
+          128.54,
+          128.4
+        ]
+      },
+      "http_rtt_p50_ms_ag_dahil": {
+        "medyan": 405.44,
+        "min": 389.1,
+        "maks": 420.36,
+        "turlar": [
+          405.44,
+          420.36,
+          389.1
+        ]
+      },
+      "http_rtt_p95_ms_ag_dahil": {
+        "medyan": 557.31,
+        "min": 506.41,
+        "maks": 675.05,
+        "turlar": [
+          557.31,
+          675.05,
+          506.41
+        ]
+      },
+      "takas_karari_ms_ag_dahil": {
+        "medyan": 2362.2,
+        "min": 2126.7,
+        "maks": 2760.2,
+        "turlar": [
+          2760.2,
+          2362.2,
+          2126.7
+        ]
+      },
+      "eksik_karari_ms_ag_dahil": {
+        "medyan": 2489.4,
+        "min": 2359.2,
+        "maks": 2749.0,
+        "turlar": [
+          2749.0,
+          2359.2,
+          2489.4
+        ]
+      },
+      "stall_toparlanma_ms_ag_dahil": {
+        "medyan": 2372.6,
+        "min": 1903.1,
+        "maks": 2413.7,
+        "turlar": [
+          2372.6,
+          2413.7,
+          1903.1
+        ]
+      },
+      "tur_suresi_sn": {
+        "medyan": 23.08,
+        "min": 22.82,
+        "maks": 24.19,
+        "turlar": [
+          23.08,
+          24.19,
+          22.82
+        ]
+      }
+    }
+  },
+  "tek_takas_izi_ref_ve_hiz": {
+    "toplam_ui_ms": 2340.0,
+    "istemci_faz_ve_poll_ms": 525.4,
+    "uygulama_ms": 1814.6,
+    "swap_karesi_sayisi": 4,
+    "sunucu_hesap_ms": 435.7,
+    "tunel_ve_jpeg_ms": 960.1,
+    "tarayici_aralik_ms": 418.7
+  }
+}

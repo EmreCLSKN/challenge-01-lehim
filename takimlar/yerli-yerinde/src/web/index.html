@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yerli Yerinde — 12 Gözlü Montaj Kontrol İstasyonu</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2.5 8V3.5A1 1 0 0 1 3.5 2.5H8M24 2.5H28.5A1 1 0 0 1 29.5 3.5V8M29.5 24V28.5A1 1 0 0 1 28.5 29.5H24M8 29.5H3.5A1 1 0 0 1 2.5 28.5V24' fill='none' stroke='%23182C39' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='6.5' y='6.5' width='8.5' height='8.5' rx='2' fill='%2300796D'/%3E%3Crect x='17' y='6.5' width='8.5' height='8.5' rx='2' fill='%23F39844'/%3E%3Ccircle cx='21.25' cy='10.75' r='2.1' fill='%23FFFFFF'/%3E%3Crect x='6.5' y='17' width='8.5' height='8.5' rx='2' fill='%2300796D'/%3E%3Crect x='17' y='17' width='8.5' height='8.5' rx='2' fill='%2300796D'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M2.5 8V3.5A1 1 0 0 1 3.5 2.5H8M24 2.5H28.5A1 1 0 0 1 29.5 3.5V8M29.5 24V28.5A1 1 0 0 1 28.5 29.5H24M8 29.5H3.5A1 1 0 0 1 2.5 28.5V24" fill="none" stroke="#182C39" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="6.5" y="6.5" width="8.5" height="8.5" rx="2" fill="#00796D" />
+          <rect x="17" y="6.5" width="8.5" height="8.5" rx="2" fill="#F39844" />
+          <circle cx="21.25" cy="10.75" r="2.1" fill="#FFFFFF" />
+          <rect x="6.5" y="17" width="8.5" height="8.5" rx="2" fill="#00796D" />
+          <rect x="17" y="17" width="8.5" height="8.5" rx="2" fill="#00796D" />
+        </svg>
+        <div class="brand-text">
+          <div class="brand-title">Yerli Yerinde</div>
+          <div class="brand-sub">12 Gözlü Montaj Kontrol İstasyonu</div>
+        </div>
+      </div>
+
+      <nav class="mode-switch" aria-label="Çalışma Modu">
+        <button type="button" class="mode-btn is-active" data-mode="demo">Sentetik Prova</button>
+        <button type="button" class="mode-btn" data-mode="browser">Tarayıcı Kamerası</button>
+        <button type="button" class="mode-btn" data-mode="usb">Kart USB Kamerası</button>
+      </nav>
+
+      <div class="topbar-meta">
+        <div class="pill pill-mode" title="Aktif çalışma modu">
+          <span id="top-mode">Prova</span>
+        </div>
+        <div class="pill pill-engine" title="Aktif çıkarım motoru">
+          <span class="dot"></span>
+          <span id="top-engine">Yükleniyor…</span>
+        </div>
+        <div class="pill pill-latency" title="Son çıkarım süresi">
+          <span id="top-ms">— ms</span>
+        </div>
+        <a id="pdf-link" class="btn btn-outline btn-pdf" href="/docs/altlik.pdf" target="_blank" rel="noopener">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5h6.5L15.5 6.5V17.5H5V2.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M11.5 2.5V6.5H15.5M7.5 11.5h5M7.5 14.2h3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Altlık PDF
+        </a>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="stage-column">
+        <div class="card stage-card">
+          <div class="stage-header">
+            <div class="stage-heading">
+              <span class="stage-kicker">OPTİK KONTROL ALANI</span>
+              <span id="stage-badge" class="status-chip status-neutral">Hazırlanıyor</span>
+            </div>
+            <div class="view-tabs" role="tablist" aria-label="Görüntü Görünümü">
+              <button type="button" class="view-btn is-active" data-view="live">Canlı Izgara</button>
+              <button type="button" class="view-btn" data-view="ref">Referans</button>
+              <button type="button" class="view-btn" data-view="split">Yan Yana</button>
+            </div>
+          </div>
+
+          <div id="stage-frame" class="stage-frame">
+            <div class="col-axis" aria-hidden="true">
+              <span></span>
+              <span>1</span>
+              <span>2</span>
+              <span>3</span>
+              <span>4</span>
+            </div>
+
+            <div class="grid-body">
+              <div class="row-axis" aria-hidden="true">
+                <span>A</span>
+                <span>B</span>
+                <span>C</span>
+              </div>
+
+              <div class="canvas-wrap" id="canvas-wrap">
+                <img id="grid-img" class="grid-img" alt="Hizalanmış 12 gözlü Yerli Yerinde görüntüsü">
+                <div id="grid-overlay" class="grid-overlay" role="grid" aria-label="12 Gözlü Kontrol Izgarası"></div>
+
+                <div id="stage-placeholder" class="stage-placeholder is-hidden">
+                  <div class="placeholder-inner">
+                    <svg class="placeholder-icon" viewBox="0 0 48 48" aria-hidden="true">
+                      <rect x="6" y="10" width="36" height="28" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/>
+                      <circle cx="24" cy="24" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/>
+                      <circle cx="35.5" cy="16.5" r="1.8" fill="currentColor"/>
+                    </svg>
+                    <h2 id="placeholder-title">Kamera Kapalı</h2>
+                    <p id="placeholder-desc">Kamera yalnızca sizin onayınızla açılır. Kareler diske yazılmaz.</p>
+                  </div>
+                </div>
+
+                <div id="pip-wrap" class="pip-wrap is-hidden" aria-label="Ham kamera önizlemesi">
+                  <video id="browser-video" autoplay playsinline muted></video>
+                  <span class="pip-label">Ham Kamera</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="split-panel" class="split-panel is-hidden">
+            <div class="split-pane">
+              <div class="split-title">Referans Diziliş</div>
+              <div class="split-img-box">
+                <img id="split-ref-img" alt="Referans altlık görüntüsü">
+                <div id="split-ref-empty" class="split-empty">Referans yok</div>
+              </div>
+            </div>
+            <div class="split-pane">
+              <div class="split-title">Anlık Hizalanmış Görüntü</div>
+              <div class="split-img-box">
+                <img id="split-now-img" alt="Anlık hizalanmış altlık görüntüsü">
+                <div id="split-now-empty" class="split-empty">Görüntü yok</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="legend-bar">
+            <span class="legend-item"><i class="swatch sw-ok"></i>Doğru</span>
+            <span class="legend-item"><i class="swatch sw-missing"></i>Eksik</span>
+            <span class="legend-item"><i class="swatch sw-extra"></i>Fazla</span>
+            <span class="legend-item"><i class="swatch sw-wrong"></i>Yanlış</span>
+            <span class="legend-item"><i class="swatch sw-idle"></i>Temizlendi / Beklemede</span>
+          </div>
+        </div>
+
+        <div class="card controls-card">
+          <div id="controls-demo" class="control-group">
+            <div class="control-row">
+              <div class="control-label">Prova Senaryosu</div>
+              <div class="chip-row" id="scenario-buttons">
+                <button type="button" class="chip-btn" data-scenario="ok">Doğru</button>
+                <button type="button" class="chip-btn" data-scenario="missing">Eksik</button>
+                <button type="button" class="chip-btn" data-scenario="extra">Fazla</button>
+                <button type="button" class="chip-btn" data-scenario="swap">Yer Değişimi</button>
+                <button type="button" class="chip-btn" data-scenario="wrong">Yanlış</button>
+                <button type="button" class="chip-btn is-active" data-scenario="mixed">Karışık</button>
+              </div>
+            </div>
+
+            <div class="control-row">
+              <div class="control-label">Hücre Özelleştirme</div>
+              <div class="tool-row" id="tool-buttons">
+                <button type="button" class="tool-btn is-active" data-tool="inspect">İncele</button>
+                <button type="button" class="tool-btn" data-tool="restore">Doğru Yap</button>
+                <button type="button" class="tool-btn" data-tool="remove">Eksik Yap</button>
+                <button type="button" class="tool-btn" data-tool="wrong">Yanlış Parça</button>
+                <button type="button" class="tool-btn" data-tool="extra">Fazla Ekle</button>
+                <button type="button" class="tool-btn" data-tool="swap">Yer Değiştir</button>
+              </div>
+            </div>
+            <div id="tool-hint" class="control-hint">
+              Bir göz seçip inceleyebilir veya yukarıdaki araçla tek tıkla parça çıkarıp değiştirebilirsiniz.
+            </div>
+          </div>
+
+          <div id="controls-browser" class="control-group is-hidden">
+            <div class="camera-bar">
+              <button type="button" id="btn-browser-toggle" class="btn btn-primary">Tarayıcı Kamerasını Başlat</button>
+              <button type="button" id="btn-browser-ref" class="btn btn-accent" disabled>Referans Al</button>
+              <button type="button" id="btn-browser-clear" class="btn btn-ghost">Referansı Temizle</button>
+            </div>
+            <div class="control-hint">
+              Kareler yalnızca yerel <code>127.0.0.1</code> sunucusuna bellek içinde JPEG olarak gönderilir; diske yazılmaz. Uzaktan O1 kullanımı için SSH tüneli yeterlidir.
+            </div>
+          </div>
+
+          <div id="controls-usb" class="control-group is-hidden">
+            <div class="camera-bar">
+              <label class="select-wrap" for="usb-device">
+                <span>Aygıt</span>
+                <select id="usb-device">
+                  <option value="0">Kamera 0</option>
+                  <option value="1">Kamera 1</option>
+                  <option value="2">Kamera 2</option>
+                  <option value="3">Kamera 3</option>
+                </select>
+              </label>
+              <button type="button" id="btn-usb-toggle" class="btn btn-primary">Kart Kamerasını Başlat</button>
+              <button type="button" id="btn-usb-ref" class="btn btn-accent" disabled>Referans Al</button>
+              <button type="button" id="btn-usb-clear" class="btn btn-ghost">Referansı Temizle</button>
+            </div>
+            <div class="control-hint">
+              Kart üzerindeki USB kamera <code>cv2.VideoCapture</code> ile yalnızca siz başlattığınızda açılır ve kareler diske kaydedilmez.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel-column">
+        <div id="verdict-card" class="card verdict-card verdict-neutral">
+          <div class="verdict-top">
+            <span class="verdict-kicker">ANLIK KARAR</span>
+            <span id="verdict-counts" class="verdict-counts">—</span>
+          </div>
+          <h1 id="verdict-title" class="verdict-title">Hazırlanıyor</h1>
+          <p id="verdict-message" class="verdict-message">İstasyon durumu alınıyor…</p>
+        </div>
+
+        <div class="card actions-card">
+          <div class="card-head">
+            <h2>Düzeltme Önerileri</h2>
+            <div class="card-head-tools">
+              <button type="button" id="btn-first-error" class="btn btn-xs btn-outline is-hidden">İlk Hata</button>
+              <span id="actions-count" class="count-badge">0</span>
+            </div>
+          </div>
+          <ol id="actions-list" class="actions-list"></ol>
+          <div id="actions-empty" class="empty-note">Henüz düzeltme önerisi yok.</div>
+        </div>
+
+        <div class="card inspector-card">
+          <div class="card-head">
+            <h2>Seçili Göz — Yakın Karşılaştırma</h2>
+            <div class="card-head-tools">
+              <div id="inspector-pair-switch" class="pair-switch is-hidden" role="group" aria-label="İlgili gözler"></div>
+              <button type="button" id="btn-crop-zoom" class="btn btn-xs btn-outline" aria-haspopup="dialog">Büyüt</button>
+              <span id="inspector-slot" class="slot-pill">A1</span>
+            </div>
+          </div>
+          <div class="crop-compare">
+            <div class="crop-col">
+              <span class="crop-label">Referans</span>
+              <div class="crop-frame crop-zoomable" role="button" tabindex="0" aria-label="Referans ve Güncel kırpımlarını büyüt">
+                <canvas id="crop-ref" width="192" height="192" aria-label="Seçili göz referans kırpımı"></canvas>
+                <span id="crop-ref-empty" class="crop-empty">Referans yok</span>
+              </div>
+            </div>
+            <div class="crop-col">
+              <span class="crop-label">Güncel</span>
+              <div class="crop-frame crop-zoomable" role="button" tabindex="0" aria-label="Referans ve Güncel kırpımlarını büyüt">
+                <canvas id="crop-now" width="192" height="192" aria-label="Seçili göz güncel kırpımı"></canvas>
+                <span id="crop-now-empty" class="crop-empty">Görüntü yok</span>
+              </div>
+            </div>
+          </div>
+          <div class="inspector-body">
+            <div class="inspector-stat">
+              <span>Durum</span>
+              <strong id="inspector-state">—</strong>
+            </div>
+            <div class="inspector-stat">
+              <span>Özellik Mesafesi</span>
+              <strong id="inspector-dist">—</strong>
+            </div>
+          </div>
+          <div id="inspector-quick" class="inspector-quick">
+            <button type="button" class="mini-btn" data-quick="restore">Doğru</button>
+            <button type="button" class="mini-btn" data-quick="remove">Eksik</button>
+            <button type="button" class="mini-btn" data-quick="wrong">Yanlış</button>
+            <button type="button" class="mini-btn" data-quick="extra">Fazla</button>
+          </div>
+        </div>
+
+        <div class="card telemetry-card">
+          <div class="card-head">
+            <h2>Canlı Ölçüm ve Motor</h2>
+            <button type="button" id="btn-quick-ref" class="btn btn-sm btn-accent">Referans Al</button>
+          </div>
+          <div class="metric-grid">
+            <div class="metric-box">
+              <span class="metric-label">Çıkarım Süresi</span>
+              <strong id="m-infer" class="metric-val">—</strong>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Hizalama</span>
+              <strong id="m-align" class="metric-val">—</strong>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Çıkarım Motoru</span>
+              <strong id="m-engine" class="metric-val metric-text">—</strong>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Akış / Hareket</span>
+              <strong id="m-flow" class="metric-val">—</strong>
+            </div>
+          </div>
+
+          <div class="ref-strip">
+            <div class="ref-thumb-box">
+              <img id="ref-thumb" alt="Aktif referans küçük önizleme">
+              <span id="ref-thumb-empty" class="ref-thumb-empty">Yok</span>
+            </div>
+            <div class="ref-meta">
+              <div class="ref-label">Aktif Referans</div>
+              <div id="ref-source" class="ref-source">Henüz alınmadı</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <div id="crop-modal" class="crop-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="crop-modal-card">
+        <div class="crop-modal-head">
+          <div class="crop-modal-title-wrap">
+            <h2 id="modal-title">A1 — Yakın Karşılaştırma</h2>
+            <span id="modal-meta" class="modal-meta">—</span>
+          </div>
+          <div class="card-head-tools">
+            <div id="modal-pair-switch" class="pair-switch is-hidden" role="group" aria-label="İlgili gözler"></div>
+            <button type="button" id="btn-modal-close" class="btn btn-xs btn-outline">Kapat</button>
+          </div>
+        </div>
+        <div class="crop-modal-grid">
+          <div class="crop-col">
+            <span class="crop-label">Referans</span>
+            <div class="crop-modal-frame">
+              <canvas id="modal-crop-ref" width="288" height="288" aria-label="Büyütülmüş referans kırpımı"></canvas>
+              <span id="modal-crop-ref-empty" class="crop-empty">Referans yok</span>
+            </div>
+          </div>
+          <div class="crop-col">
+            <span class="crop-label">Güncel</span>
+            <div class="crop-modal-frame">
+              <canvas id="modal-crop-now" width="288" height="288" aria-label="Büyütülmüş güncel kırpımı"></canvas>
+              <span id="modal-crop-now-empty" class="crop-empty">Görüntü yok</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast is-hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

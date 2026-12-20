@@ -1,0 +1,362 @@
+{
+  "ortam": "Ubuntu 22.04 x86_64, TI TIDLExecutionProvider emülasyonu",
+  "fiziksel_o1": false,
+  "araclar": "11_00_06_00",
+  "c7x_firmware": "11_00_00_00",
+  "onnxruntime": "1.15.0",
+  "ayar": "cand_int16_acc0_50f",
+  "model_sha256": "2055544e5d202aefe54167c19bc0b02bbfc76ccea6d04a68c0aed12f40909dc3",
+  "test_sha256": "902d2ced160acdc14e8510ff4bdbc88fe8bfef04eea1ddb3d5dab6207a7c4c85",
+  "onceki_model_sha256": "100c1cc7de7a4d05fcfba8efb964c6fc08bab92695fcab848236d6c7fde541d9",
+  "esdegerlik": {
+    "cv2_max_abs_diff": 3.814697265625e-06,
+    "ort_max_abs_diff": 3.814697265625e-06,
+    "single_sg_cpu_cell_diff_288": 0
+  },
+  "onnx_dugumleri": {
+    "C7x": 16,
+    "CPU": 0,
+    "alt_grafik": 1
+  },
+  "kullanim": "Kalibrasyon yalnızca sentetik tahta kullanır. Adaylar aynı 288 çift üzerinde karşılaştırılmıştır.",
+  "adaylar": {
+    "cand_int8_50f": {
+      "derleme": {
+        "tensor_bits": 8,
+        "calibration_frames": 50,
+        "calibration_iterations": 50,
+        "accuracy_level": 1,
+        "subgraphs": 1
+      },
+      "ornek_sayisi": 288,
+      "toplam_goz": 3456,
+      "degisen_goz_vs_cpu": 9,
+      "metrikler": {
+        "hata_makro_f1": 0.9826989619377162,
+        "f1_ok": 0.9975771280891617,
+        "f1_missing": 1.0,
+        "f1_extra": 1.0,
+        "f1_wrong": 0.9480968858131488,
+        "tam_eslesme": 0.9479166666666666,
+        "hatali_kit": 216,
+        "kacan_kit": 3,
+        "dogru_kit": 72,
+        "yanlis_alarm": 3,
+        "goz_dogruluk": 0.9956597222222222,
+        "cizim_makro_f1": 0.980599647266314,
+        "cizim_tam_eslesme": 0.9427083333333334,
+        "fotograf_makro_f1": 0.9866666666666667,
+        "fotograf_tam_eslesme": 0.9583333333333334
+      },
+      "matris": [
+        [
+          3088,
+          0,
+          0,
+          8
+        ],
+        [
+          0,
+          108,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          108,
+          0
+        ],
+        [
+          7,
+          0,
+          0,
+          137
+        ]
+      ]
+    },
+    "cand_int8_20f": {
+      "derleme": {
+        "tensor_bits": 8,
+        "calibration_frames": 20,
+        "calibration_iterations": 10,
+        "accuracy_level": 1,
+        "subgraphs": 1
+      },
+      "ornek_sayisi": 288,
+      "toplam_goz": 3456,
+      "degisen_goz_vs_cpu": 9,
+      "metrikler": {
+        "hata_makro_f1": 0.9825783972125436,
+        "f1_ok": 0.9975779105441628,
+        "f1_missing": 1.0,
+        "f1_extra": 1.0,
+        "f1_wrong": 0.9477351916376306,
+        "tam_eslesme": 0.9479166666666666,
+        "hatali_kit": 216,
+        "kacan_kit": 4,
+        "dogru_kit": 72,
+        "yanlis_alarm": 1,
+        "goz_dogruluk": 0.9956597222222222,
+        "cizim_makro_f1": 0.9770723104056437,
+        "cizim_tam_eslesme": 0.9322916666666666,
+        "fotograf_makro_f1": 0.9931972789115647,
+        "fotograf_tam_eslesme": 0.9791666666666666
+      },
+      "matris": [
+        [
+          3089,
+          0,
+          0,
+          7
+        ],
+        [
+          0,
+          108,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          108,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          136
+        ]
+      ]
+    },
+    "cand_int16_20f": {
+      "derleme": {
+        "tensor_bits": 16,
+        "calibration_frames": 20,
+        "calibration_iterations": 10,
+        "accuracy_level": 1,
+        "subgraphs": 1
+      },
+      "ornek_sayisi": 288,
+      "toplam_goz": 3456,
+      "degisen_goz_vs_cpu": 1,
+      "metrikler": {
+        "hata_makro_f1": 0.9916963226571767,
+        "f1_ok": 0.9988707856105824,
+        "f1_missing": 1.0,
+        "f1_extra": 1.0,
+        "f1_wrong": 0.9750889679715302,
+        "tam_eslesme": 0.9756944444444444,
+        "hatali_kit": 216,
+        "kacan_kit": 4,
+        "dogru_kit": 72,
+        "yanlis_alarm": 0,
+        "goz_dogruluk": 0.9979745370370371,
+        "cizim_makro_f1": 0.9873873873873874,
+        "cizim_tam_eslesme": 0.9635416666666666,
+        "fotograf_makro_f1": 1.0,
+        "fotograf_tam_eslesme": 1.0
+      },
+      "matris": [
+        [
+          3096,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          108,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          108,
+          0
+        ],
+        [
+          7,
+          0,
+          0,
+          137
+        ]
+      ]
+    },
+    "cand_int16_acc0_50f": {
+      "derleme": {
+        "tensor_bits": 16,
+        "calibration_frames": 50,
+        "calibration_iterations": 1,
+        "accuracy_level": 0,
+        "subgraphs": 1
+      },
+      "ornek_sayisi": 288,
+      "toplam_goz": 3456,
+      "degisen_goz_vs_cpu": 0,
+      "metrikler": {
+        "hata_makro_f1": 0.9929078014184397,
+        "f1_ok": 0.9990319457889641,
+        "f1_missing": 1.0,
+        "f1_extra": 1.0,
+        "f1_wrong": 0.9787234042553191,
+        "tam_eslesme": 0.9791666666666666,
+        "hatali_kit": 216,
+        "kacan_kit": 3,
+        "dogru_kit": 72,
+        "yanlis_alarm": 0,
+        "goz_dogruluk": 0.9982638888888888,
+        "cizim_makro_f1": 0.989247311827957,
+        "cizim_tam_eslesme": 0.96875,
+        "fotograf_makro_f1": 1.0,
+        "fotograf_tam_eslesme": 1.0
+      },
+      "matris": [
+        [
+          3096,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          108,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          108,
+          0
+        ],
+        [
+          6,
+          0,
+          0,
+          138
+        ]
+      ]
+    },
+    "cand_int16_acc1_50f": {
+      "derleme": {
+        "tensor_bits": 16,
+        "calibration_frames": 50,
+        "calibration_iterations": 20,
+        "accuracy_level": 1,
+        "subgraphs": 1
+      },
+      "ornek_sayisi": 288,
+      "toplam_goz": 3456,
+      "degisen_goz_vs_cpu": 1,
+      "metrikler": {
+        "hata_makro_f1": 0.9916963226571767,
+        "f1_ok": 0.9988707856105824,
+        "f1_missing": 1.0,
+        "f1_extra": 1.0,
+        "f1_wrong": 0.9750889679715302,
+        "tam_eslesme": 0.9756944444444444,
+        "hatali_kit": 216,
+        "kacan_kit": 4,
+        "dogru_kit": 72,
+        "yanlis_alarm": 0,
+        "goz_dogruluk": 0.9979745370370371,
+        "cizim_makro_f1": 0.9873873873873874,
+        "cizim_tam_eslesme": 0.9635416666666666,
+        "fotograf_makro_f1": 1.0,
+        "fotograf_tam_eslesme": 1.0
+      },
+      "matris": [
+        [
+          3096,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          108,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          108,
+          0
+        ],
+        [
+          7,
+          0,
+          0,
+          137
+        ]
+      ]
+    },
+    "cand_int8_mix_20f": {
+      "derleme": {
+        "tensor_bits": 8,
+        "calibration_frames": 20,
+        "calibration_iterations": 10,
+        "accuracy_level": 1,
+        "subgraphs": 1,
+        "advanced_options:output_feature_16bit_names_list": "input.8, onnx::AveragePool_56, AveragePool_12_s0, AveragePool_12_s1, input.68, slots",
+        "advanced_options:params_16bit_names_list": "slots"
+      },
+      "ornek_sayisi": 288,
+      "toplam_goz": 3456,
+      "degisen_goz_vs_cpu": 1,
+      "metrikler": {
+        "hata_makro_f1": 0.9916963226571767,
+        "f1_ok": 0.9988707856105824,
+        "f1_missing": 1.0,
+        "f1_extra": 1.0,
+        "f1_wrong": 0.9750889679715302,
+        "tam_eslesme": 0.9756944444444444,
+        "hatali_kit": 216,
+        "kacan_kit": 4,
+        "dogru_kit": 72,
+        "yanlis_alarm": 0,
+        "goz_dogruluk": 0.9979745370370371,
+        "cizim_makro_f1": 0.9873873873873874,
+        "cizim_tam_eslesme": 0.9635416666666666,
+        "fotograf_makro_f1": 1.0,
+        "fotograf_tam_eslesme": 1.0
+      },
+      "matris": [
+        [
+          3096,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          108,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          108,
+          0
+        ],
+        [
+          7,
+          0,
+          0,
+          137
+        ]
+      ]
+    }
+  },
+  "prova": {
+    "demo_passed": 6,
+    "demo_total": 6,
+    "swap66_passed": 66,
+    "swap66_total": 66
+  }
+}

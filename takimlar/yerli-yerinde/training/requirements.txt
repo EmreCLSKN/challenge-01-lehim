@@ -1,0 +1,5 @@
+# Eğitim ve veri üretimi içindir. Kartın çalışma ortamına kurmayın.
+torch==2.11.0
+numpy==2.5.1
+opencv-python-headless==5.0.0.93
+reportlab==4.4.9
