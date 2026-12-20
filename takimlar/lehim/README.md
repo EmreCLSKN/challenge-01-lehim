@@ -146,7 +146,19 @@ Hızlandırıcılı ve yalnız CPU çalışmanın karşılaştırması yapılmad
 
 - **Menzil ve kalibrasyon.** 4 cm taban ve 63 piksel azami dispariteyle kuramsal en yakın derinlik yaklaşık 0,50 m. İşleme üst sınırı 8 m. Nominal kamera parametreleri kullanılıyor. Mercek ve çift kamera kalibrasyonu yapılana kadar mesafeler yaklaşık değerlerdir.
 - **Senkron.** Faz kilidi yazılımda çalışıyor. Hızlı kamera hareketinde kayan perde kaynaklı hata artabilir. Yakın zamanlı stereo çifti bulunamadığında o karede 2B takip sürer.
-- **Konum ve tahmin.** GPS olmadan konum, görüntüde yeterli sabit doku ile IMU yönelimine bağlıdır. ArduPilot'tan taze yerel EKF konumu gelirse bu kaynak kullanılır. Konum kaybında hız ve tahmin bekler. Yeni konum referansı oluştuğunda birikimli harita yeni referansla başlar. Tahmin sabit hız varsayımıyla çalışır. Gerçek uçuşta ve GPS ile doğrulama bekliyor.
+- **Konum ve tahmin.** GPS olmadan konum, görüntüde yeterli sabit doku ile IMU yönelimine bağlıdır. ArduPilot'tan taze yerel EKF konumu gelirse bu kaynak kullanılır. Kısa konum kayıplarında (2 sn'ye kadar) son konum tutulur, birikimli harita silinmez. Tahmin sabit hız varsayımıyla çalışır. Gerçek uçuşta ve GPS ile doğrulama bekliyor.
+
+### Teslim günü yaşanan aksilikler
+
+Sistem (stereo derinlik, nesne tespiti, takip ve 3B saha haritası) atölyede sorunsuz çalışıyordu ve yukarıdaki ölçümler o koşullarda alındı. Teslim günü, kameralar drone gövdesine sabitlenip uçuş donanımıyla birlikte çalıştırılınca beklenmeyen sorunlar çıktı. Bu yüzden 3B harita ve konum doğrulaması uçuşta tamamlanamadı.
+
+- **Motorların kendiliğinden tıklaması.** Motor sinyali yazılımla üretilen DShot sürücüsüyle veriliyordu. Stereo hattı (kamera, SDE, C7x DMA) yüklenince bellek veriyolu gecikmeleri DShot çerçevelerinin yaklaşık dörtte birini bozdu, ESC'ler de bu bozuk çerçevelerle kısa kısa döndü. Çözüm olarak motorlar donanım ePWM çıkışına alındı. ESC kalibrasyonu ve motor yön testi yeniden yapıldı.
+- **Karanlık ortamda boş derinlik.** SDE doku filtresi düşük ışıkta derinliğin büyük kısmını sildi, görsel odometri de bu yüzden koptu. Filtre varsayılan olarak kapatıldı ve derinlik doluluğu yaklaşık %45'e çıktı.
+- **Hizalamanın kayması.** Çevrimiçi öz-hizalamadaki ölçek terimi yatay paralaksı da bozuyordu. Bu terim yalnız dikey eksene uygulanacak şekilde düzeltildi.
+- **Haritanın sıfırlanması ve yön kayması.** Görsel odometri kısa süre kopunca harita sıfırlanıyordu, bu düzeltildi. GPS kartı takılınca kart açılmadığı için uçuş GPS'siz ve pusulasız yapıldı. Bu yüzden yön zamanla kayabiliyor.
+- **Sağ kamera.** Taşıma sırasında CSI1 kamerası bir açılışta algılanmadı. Yeniden başlatınca geri geldi.
+
+Bu düzeltmeler teslim saatine kadar yetiştirildi ama uçuşta kapsamlı olarak doğrulanamadı.
 
 ## Demo videosu
 
