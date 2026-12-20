@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Otomatik çekim</title>
+<style>
+:root{--mavi:#1240e0;--sari:#f5c518;--acik:#eeeed2;--koyu:#769656}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:#fff;font:15px/1.35 system-ui,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#ust{display:flex;gap:12px;align-items:baseline;padding:8px 12px 4px;background:#0b0f1c}
+#no{font:800 40px/1 system-ui;color:var(--sari)}
+#tal{font:800 28px/1.1 system-ui;flex:1}
+#orta{flex:1;position:relative;min-height:0;margin:6px 8px}
+#kamkutu{position:absolute;border-radius:8px;overflow:hidden;background:#111}
+#kam{width:100%;height:100%;object-fit:contain;display:block}
+#mini{position:absolute;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);border:3px solid #fff;border-radius:4px;overflow:hidden}
+#mini div{position:relative;display:flex;align-items:center;justify-content:center;line-height:1;overflow:hidden}
+#mini .a{background:var(--acik)}#mini .k{background:var(--koyu)}#mini .v{box-shadow:inset 0 0 0 4px var(--sari)}
+#mini span{font-size:calc(var(--kare) * .78);font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif}
+#mini .w{color:#fff;-webkit-text-stroke:calc(var(--kare) * .035) #222;paint-order:stroke fill}
+#mini .b{color:#1a1a1a;-webkit-text-stroke:calc(var(--kare) * .02) #000}
+#mini i{position:absolute;font:600 calc(var(--kare) * .2)/1 system-ui;color:#0008;left:2px;top:1px;font-style:normal}
+#mini i.h{left:auto;top:auto;right:2px;bottom:1px}
+#ok{position:absolute;inset:0;pointer-events:none}
+#sayac{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);font:800 130px/1 system-ui;color:#fff;text-shadow:0 0 24px #000,0 0 4px #000;pointer-events:none;z-index:4}
+#flas{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s;z-index:5}
+#durum{padding:2px 12px;font-size:13px;color:#aab;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#alt{display:flex;gap:6px;padding:4px 8px 8px;align-items:stretch}
+#alt button{font:600 13px/1.1 system-ui;min-height:44px;padding:0 6px;border-radius:10px;border:1px solid #fff5;background:#222;color:#fff;flex:1}
+#alt button.ana{background:var(--mavi);border-color:var(--mavi);flex:1.5;font-size:15px}
+#alt button:disabled{opacity:.4}
+#alt label{display:flex;align-items:center;gap:2px;font-size:13px;color:#ccd}
+#aralik{width:2.6em;font:16px system-ui;padding:4px;border-radius:6px;border:0;text-align:center}
+#hata{position:fixed;inset:30% 16px auto;background:#600;padding:16px;border-radius:12px;display:none;font-size:16px;z-index:6}
+#basla{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0b0f1c;padding:24px;text-align:center;z-index:7}
+#basla h1{font:800 28px/1.1 system-ui;margin:0}#basla p{max-width:30em;color:#c8cde0;margin:0}
+#basla button{font:700 18px system-ui;min-height:52px;padding:0 28px;border-radius:12px;border:0;background:var(--mavi);color:#fff}
+</style></head><body>
+<div id="flas"></div>
+<div id="ust"><div id="no">0</div><div id="tal"></div></div>
+<div id="orta"><div id="kamkutu"><video id="kam" playsinline muted autoplay></video></div><div id="mini"></div></div>
+<div id="sayac"></div>
+<div id="durum">Hazır</div>
+<div id="alt">
+ <button id="geri">Geri</button><button id="tekrar">Tekrar</button><button id="gorunum">Kamera</button><button id="kamsec">Kamera değiştir</button>
+ <label><input id="aralik" type="number" min="2" max="30" value="5" inputmode="numeric">sn</label>
+ <button id="oynat" class="ana">Başlat</button>
+</div>
+<div id="hata"></div>
+<div id="basla"><h1>Otomatik çekim</h1>
+<p>Telefonu tahtanın tam üstünde tut, beyaz taşlar ekranın altında kalsın (a1 sol alt, h1 sağ alt). Ekrandaki hamleyi yap ve elini çek. Sayaç bitince fotoğraf çekilir, hemen sıradaki hamle gelir ve sayaç yeniden başlar.</p>
+<p>Kötü çekilen adımı Geri ve Tekrar ile yenile.</p>
+<button id="ac">Kamerayı aç</button></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const TAS={K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'};  // dolu glifler; beyazlar beyaz dolgu + koyu kontur
+let kameralar=[],kamNo=0,yakalayici=null,akis=null;
+let A=[],i=0,cekilen=new Set(),zam=null,kalan=0,calisiyor=false,cekiyor=false;
+const kuyruk=[];let gonderiyor=false;
+try{i=parseInt(localStorage.getItem('cekim-adim'))||0}catch(e){}
+
+function fenTahta(f){const t={};f.split('/').forEach((r,k)=>{let c=0;for(const ch of r){if(/\d/.test(ch))c+=+ch;else{t['abcdefgh'[c]+(8-k)]=ch;c++}}});return t}
+function yerlestir(){
+ // büyük olanı ortaya kare olarak, küçüğü sağ üste koy; kare boyu 8'in katı piksel olsun ki kareler eşit çıksın
+ const o=$('orta'),W=o.clientWidth,H=o.clientHeight,tahtaBuyuk=document.body.dataset.g!='kamera';
+ const m=$('mini'),k=$('kamkutu');
+ if(tahtaBuyuk){const s=Math.floor(Math.min(W,H)/8)*8;Object.assign(m.style,{width:s+'px',height:s+'px',left:(W-s)/2+'px',top:(H-s)/2+'px',zIndex:1});
+  const kw=Math.round(W*.34);Object.assign(k.style,{width:kw+'px',height:Math.round(kw*.75)+'px',left:(W-kw)+'px',top:'0px',zIndex:2,border:'2px solid #fff'});
+  m.style.setProperty('--kare',s/8+'px')}
+ else{Object.assign(k.style,{width:W+'px',height:H+'px',left:'0px',top:'0px',zIndex:1,border:'0'});
+  const s=Math.floor(Math.min(W*.4,H*.45)/8)*8;Object.assign(m.style,{width:s+'px',height:s+'px',left:(W-s-6)+'px',top:'6px',zIndex:2});
+  m.style.setProperty('--kare',s/8+'px')}
+ $('gorunum').textContent=tahtaBuyuk?'Kamera':'Tahta';
+}
+new ResizeObserver(yerlestir).observe($('orta'));
+function gorunum(g){document.body.dataset.g=g;try{localStorage.setItem('cekim-gorunum',g)}catch(e){}yerlestir()}
+
+function ciz(){
+ if(!A.length)return;const a=A[i],t=fenTahta(a.fen);
+ $('no').textContent=a.no;$('tal').textContent=a.talimat;
+ let h='';
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){const k='abcdefgh'[c]+(8-r),p=t[k];
+  h+=`<div class="${(r+c)%2?'k':'a'}${k==a.from||k==a.to?' v':''}">`+
+   (p?`<span class="${p==p.toUpperCase()?'w':'b'}">${TAS[p.toUpperCase()]}\uFE0E</span>`:'')+
+   (c==0?`<i>${8-r}</i>`:'')+(r==7?`<i class="h">${'abcdefgh'[c]}</i>`:'')+'</div>'}
+ if(a.from){const m=k=>[('abcdefgh'.indexOf(k[0])+.5)*12.5,(8-k[1]+.5)*12.5],[p,q]=[m(a.from),m(a.to)];
+  h+=`<svg id="ok" viewBox="0 0 100 100"><defs><marker id="u" markerWidth="3.2" markerHeight="3.2" refX="1.6" refY="1.6" orient="auto"><path d="M0,0L3.2,1.6L0,3.2z" fill="#1240e0"/></marker></defs><line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#1240e0" stroke-width="2.8" stroke-linecap="round" marker-end="url(#u)" opacity=".85"/></svg>`}
+ $('mini').innerHTML=h;
+ durum();
+ $('geri').disabled=i==0;
+ try{localStorage.setItem('cekim-adim',i)}catch(e){}
+}
+function durum(ek){const a=A[i];$('durum').textContent=(ek?ek+' · ':'')+`${cekilen.size}/${A.length} çekildi`+(kuyruk.length||gonderiyor?` · gönderiliyor: ${kuyruk.length+(gonderiyor?1:0)}`:'')+(a&&cekilen.has(a.no)?' · bu adım çekilmiş':'')}
+function bip(f=880,d=.12){try{const c=bip.c||(bip.c=new AudioContext()),o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.value=.15;o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+d)}catch(e){}}
+function hata(m){$('hata').textContent=m;$('hata').style.display='block';setTimeout(()=>$('hata').style.display='none',6000)}
+
+// --- çekim: fotoğrafı al (hızlı), küçültme + gönderme arka planda sırayla ---
+async function fotoAl(){
+ let blob=null;
+ // takePhoto bazı telefonlarda takılabiliyor: 3 sn'de dönmezse video karesine geç
+ if(yakalayici){try{blob=await Promise.race([yakalayici.takePhoto(),new Promise((_,r)=>setTimeout(()=>r(new Error('zaman aşımı')),3000))])}catch(e){blob=null}}
+ if(!blob){const v=$('kam'),cv=document.createElement('canvas');cv.width=v.videoWidth;cv.height=v.videoHeight;cv.getContext('2d').drawImage(v,0,0);blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.92))}
+ return blob;
+}
+async function kucult(blob,uzun=2400){
+ const b=await createImageBitmap(blob),o=Math.min(1,uzun/Math.max(b.width,b.height));
+ if(o==1&&blob.type=='image/jpeg')return blob;
+ const c=document.createElement('canvas');c.width=Math.round(b.width*o);c.height=Math.round(b.height*o);
+ c.getContext('2d').drawImage(b,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
+}
+async function gonderici(){
+ if(gonderiyor)return;gonderiyor=true;
+ while(kuyruk.length){const {no,blob}=kuyruk.shift();durum();
+  try{const k=await kucult(blob);
+   const y=await fetch('/yukle?adim='+no,{method:'POST',headers:{'X-Cekim':'1','Content-Type':'image/jpeg'},body:k});
+   if(!y.ok)throw new Error('sunucu '+y.status);cekilen.add(no)}
+  catch(e){hata(`Adım ${no} bilgisayara gönderilemedi (${e.message}). Çekim durdu; Geri ile o adıma dönüp Tekrar'a bas.`);dur();kuyruk.length=0}
+ }
+ gonderiyor=false;durum();
+}
+async function cek(){
+ if(cekiyor)return false;cekiyor=true;
+ $('flas').style.opacity=.7;setTimeout(()=>$('flas').style.opacity=0,120);bip(1320,.08);
+ const no=A[i].no;
+ try{const blob=await fotoAl();kuyruk.push({no,blob});gonderici();return true}
+ catch(e){hata('Fotoğraf alınamadı: '+e.message);dur();return false}
+ finally{cekiyor=false}
+}
+
+// --- sayaç ---
+function tik(){
+ kalan--;$('sayac').textContent=kalan>0?kalan:'';
+ if(kalan>0){if(kalan<=2)bip(660,.06);return}
+ clearInterval(zam);zam=null;
+ cek().then(ok=>{if(!ok||!calisiyor)return;
+  if(i>=A.length-1){dur();durum('Bitti, tüm adımlar çekildi');bip(990,.4);return}
+  i++;ciz();bip(520,.15);sayaci_kur()});   // yeni pozisyon hemen, sonra sayaç
+}
+function sayaci_kur(){kalan=Math.max(2,parseInt($('aralik').value)||5)+1;tik();zam=setInterval(tik,1000)}
+function baslat(){calisiyor=true;$('oynat').textContent='Durdur';sayaci_kur()}
+function dur(){calisiyor=false;clearInterval(zam);zam=null;$('sayac').textContent='';$('oynat').textContent='Başlat'}
+
+// --- kamera ---
+async function kameraAc(){
+ if(akis)akis.getTracks().forEach(t=>t.stop());
+ const v={aspectRatio:{ideal:4/3},width:{ideal:2560},height:{ideal:1920}};
+ if(kameralar.length)v.deviceId={exact:kameralar[kamNo].deviceId};else v.facingMode={ideal:'environment'};
+ akis=await navigator.mediaDevices.getUserMedia({video:v,audio:false});
+ const iz=akis.getVideoTracks()[0];$('kam').srcObject=akis;
+ try{const y=iz.getCapabilities?.();if(y&&y.zoom)await iz.applyConstraints({advanced:[{zoom:Math.max(y.zoom.min,1)}]})}catch(e){}
+ try{yakalayici=window.ImageCapture?new ImageCapture(iz):null}catch(e){yakalayici=null}
+ const a=iz.getSettings();durum(`Kamera ${kamNo+1} · ${a.width}×${a.height}${yakalayici?' · fotoğraf modu':''}`);
+}
+$('ac').onclick=async()=>{
+ try{
+  await kameraAc();$('basla').style.display='none';bip(1,.01);
+  const d=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind=='videoinput');
+  kameralar=d.filter(d=>!/front|ön|user/i.test(d.label));if(!kameralar.length)kameralar=d;
+  const su=akis.getVideoTracks()[0].getSettings().deviceId;kamNo=Math.max(0,kameralar.findIndex(k=>k.deviceId==su));
+  try{await navigator.wakeLock?.request('screen')}catch(e){}
+ }catch(e){hata('Kamera açılamadı: '+e.message+'. Sayfanın https ile açıldığından ve kamera izni verildiğinden emin ol.')}
+};
+$('kamsec').onclick=async()=>{if(kameralar.length<2){hata('Başka arka kamera bulunamadı.');return}dur();kamNo=(kamNo+1)%kameralar.length;try{await kameraAc()}catch(e){hata('Kamera açılamadı: '+e.message)}};
+
+// --- düğmeler ---
+$('oynat').onclick=()=>calisiyor?dur():baslat();
+$('geri').onclick=()=>{dur();if(i>0)i--;ciz()};
+$('tekrar').onclick=async()=>{dur();await cek();ciz()};
+$('gorunum').onclick=()=>gorunum(document.body.dataset.g=='kamera'?'tahta':'kamera');
+$('kamkutu').onclick=()=>{if(document.body.dataset.g!='kamera')gorunum('kamera')};
+$('mini').onclick=()=>{if(document.body.dataset.g=='kamera')gorunum('tahta')};
+try{gorunum(localStorage.getItem('cekim-gorunum')||'tahta')}catch(e){gorunum('tahta')}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)dur()});
+
+(async()=>{
+ try{A=await (await fetch('/dizi.json')).json();const d=await (await fetch('/durum')).json();cekilen=new Set(d.cekilen);
+  if(i>=A.length)i=0;ciz()}catch(e){hata('Bilgisayara bağlanılamadı: '+e.message)}
+})();
+}
+</script></body></html>

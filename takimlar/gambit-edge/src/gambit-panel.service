@@ -1,0 +1,22 @@
+# Kart açılınca paneli (kamera + model + Stockfish oyunu + OLED) kendiliğinden başlatır. Bilgisayar gerekmez.
+# Kurulum:  sudo cp src/gambit-panel.service /etc/systemd/system/ && sudo systemctl enable --now gambit-panel
+# Jüri ölçümünden (olcum/calistir.py) önce durdurun:  sudo systemctl stop gambit-panel
+[Unit]
+Description=gambit-edge paneli (kamera, TIDL, Stockfish, OLED)
+After=multi-user.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/gemstone/challenge-01/takimlar/gambit-edge
+Environment=SUDO_USER=gemstone SUDO_UID=1000 SUDO_GID=1000
+# OLED'de açılış ekranı, sonra hızlandırıcı çekirdeklerinin açılışını bekle
+ExecStartPre=-/usr/bin/python3 src/oled_taslar.py --acilis
+ExecStartPre=/bin/sleep 12
+ExecStart=/usr/bin/python3 src/panel.py
+Restart=always
+RestartSec=5
+StandardOutput=append:/home/gemstone/panel.log
+StandardError=append:/home/gemstone/panel.log
+
+[Install]
+WantedBy=multi-user.target

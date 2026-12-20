@@ -1,0 +1,2 @@
+# Değerlendirme (degerlendir.sh) için ek sistem paketi gerekmez.
+# Canlı demo (src/canli.py) Stockfish kullanır; kartta ayrıca kurulur: sudo apt install stockfish=14.1-1

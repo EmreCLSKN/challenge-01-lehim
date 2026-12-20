@@ -1,0 +1,845 @@
+[
+{
+"no": 0,
+"fen": "8/8/8/8/8/8/8/8",
+"talimat": "Tahtayı tamamen boşalt (kalibrasyon fotoğrafı)"
+},
+{
+"no": 1,
+"fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR",
+"talimat": "Başlangıç dizilişini kur"
+},
+{
+"no": 2,
+"fen": "rnbqkbnr/pppppppp/8/8/8/N7/PPPPPPPP/R1BQKBNR",
+"talimat": "Beyaz: Na3",
+"from": "b1",
+"to": "a3"
+},
+{
+"no": 3,
+"fen": "rnbqkbnr/p1pppppp/1p6/8/8/N7/PPPPPPPP/R1BQKBNR",
+"talimat": "Siyah: b6",
+"from": "b7",
+"to": "b6"
+},
+{
+"no": 4,
+"fen": "rnbqkbnr/p1pppppp/1p6/8/4P3/N7/PPPP1PPP/R1BQKBNR",
+"talimat": "Beyaz: e4",
+"from": "e2",
+"to": "e4"
+},
+{
+"no": 5,
+"fen": "rnbqkbnr/p1ppp1pp/1p6/5p2/4P3/N7/PPPP1PPP/R1BQKBNR",
+"talimat": "Siyah: f5",
+"from": "f7",
+"to": "f5"
+},
+{
+"no": 6,
+"fen": "rnbqkbnr/p1ppp1pp/1p6/5p2/1P2P3/N7/P1PP1PPP/R1BQKBNR",
+"talimat": "Beyaz: b4",
+"from": "b2",
+"to": "b4"
+},
+{
+"no": 7,
+"fen": "rnbqkbnr/p1ppp1pp/1p6/8/1P2p3/N7/P1PP1PPP/R1BQKBNR",
+"talimat": "Siyah: fxe4",
+"from": "f5",
+"to": "e4"
+},
+{
+"no": 8,
+"fen": "rnbqkbnr/p1ppp1pp/1p6/8/1PP1p3/N7/P2P1PPP/R1BQKBNR",
+"talimat": "Beyaz: c4",
+"from": "c2",
+"to": "c4"
+},
+{
+"no": 9,
+"fen": "rnbqkbnr/p2pp1pp/1p6/2p5/1PP1p3/N7/P2P1PPP/R1BQKBNR",
+"talimat": "Siyah: c5",
+"from": "c7",
+"to": "c5"
+},
+{
+"no": 10,
+"fen": "rnbqkbnr/p2pp1pp/1p6/2p5/1PP1p3/NQ6/P2P1PPP/R1B1KBNR",
+"talimat": "Beyaz: Qb3",
+"from": "d1",
+"to": "b3"
+},
+{
+"no": 11,
+"fen": "rnbqkbnr/p2pp2p/1p6/2p3p1/1PP1p3/NQ6/P2P1PPP/R1B1KBNR",
+"talimat": "Siyah: g5",
+"from": "g7",
+"to": "g5"
+},
+{
+"no": 12,
+"fen": "rnbqkbnr/p2pp2p/1p6/2p3p1/1PP1pP2/NQ6/P2P2PP/R1B1KBNR",
+"talimat": "Beyaz: f4",
+"from": "f2",
+"to": "f4"
+},
+{
+"no": 13,
+"fen": "rnbqkbnr/p2pp2p/1p6/2p3p1/1PP2P2/NQ2p3/P2P2PP/R1B1KBNR",
+"talimat": "Siyah: e3",
+"from": "e4",
+"to": "e3"
+},
+{
+"no": 14,
+"fen": "rnbqkbnr/p2pp2p/1p6/2p3p1/1PP2P2/N3Q3/P2P2PP/R1B1KBNR",
+"talimat": "Beyaz: Qxe3",
+"from": "b3",
+"to": "e3"
+},
+{
+"no": 15,
+"fen": "rnbqk1nr/p2pp2p/1p5b/2p3p1/1PP2P2/N3Q3/P2P2PP/R1B1KBNR",
+"talimat": "Siyah: Bh6",
+"from": "f8",
+"to": "h6"
+},
+{
+"no": 16,
+"fen": "rnbqk1nr/p2pQ2p/1p5b/2p3p1/1PP2P2/N7/P2P2PP/R1B1KBNR",
+"talimat": "Beyaz: Qxe7+",
+"from": "e3",
+"to": "e7"
+},
+{
+"no": 17,
+"fen": "rnb1k1nr/p2pq2p/1p5b/2p3p1/1PP2P2/N7/P2P2PP/R1B1KBNR",
+"talimat": "Siyah: Qxe7+",
+"from": "d8",
+"to": "e7"
+},
+{
+"no": 18,
+"fen": "rnb1k1nr/p2pq2p/1p5b/2p3p1/1PP2P2/N7/P2PB1PP/R1B1K1NR",
+"talimat": "Beyaz: Be2",
+"from": "f1",
+"to": "e2"
+},
+{
+"no": 19,
+"fen": "r1b1k1nr/p2pq2p/1pn4b/2p3p1/1PP2P2/N7/P2PB1PP/R1B1K1NR",
+"talimat": "Siyah: Nc6",
+"from": "b8",
+"to": "c6"
+},
+{
+"no": 20,
+"fen": "r1b1k1nr/p2pq2p/1pn4b/2P3p1/2P2P2/N7/P2PB1PP/R1B1K1NR",
+"talimat": "Beyaz: bxc5",
+"from": "b4",
+"to": "c5"
+},
+{
+"no": 21,
+"fen": "rnb1k1nr/p2pq2p/1p5b/2P3p1/2P2P2/N7/P2PB1PP/R1B1K1NR",
+"talimat": "Siyah: Nb8",
+"from": "c6",
+"to": "b8"
+},
+{
+"no": 22,
+"fen": "rnb1k1nr/p2pq2p/1p5b/2P3p1/2P2P2/N2P4/P3B1PP/R1B1K1NR",
+"talimat": "Beyaz: d3",
+"from": "d2",
+"to": "d3"
+},
+{
+"no": 23,
+"fen": "rnb1k1nr/p2pq2p/1p5b/2P5/2P2p2/N2P4/P3B1PP/R1B1K1NR",
+"talimat": "Siyah: gxf4",
+"from": "g5",
+"to": "f4"
+},
+{
+"no": 24,
+"fen": "rnb1k1nr/p2pq2p/1P5b/8/2P2p2/N2P4/P3B1PP/R1B1K1NR",
+"talimat": "Beyaz: cxb6",
+"from": "c5",
+"to": "b6"
+},
+{
+"no": 25,
+"fen": "rnb1k1nr/p2p3p/1P5b/8/2P2p2/q2P4/P3B1PP/R1B1K1NR",
+"talimat": "Siyah: Qxa3",
+"from": "e7",
+"to": "a3"
+},
+{
+"no": 26,
+"fen": "rnb1k1nr/p2p3p/1P5b/8/2P2p2/q2P2P1/P3B2P/R1B1K1NR",
+"talimat": "Beyaz: g3",
+"from": "g2",
+"to": "g3"
+},
+{
+"no": 27,
+"fen": "rnb1k1nr/p2p3p/1P5b/8/1qP2p2/3P2P1/P3B2P/R1B1K1NR",
+"talimat": "Siyah: Qb4+",
+"from": "a3",
+"to": "b4"
+},
+{
+"no": 28,
+"fen": "rnb1k1nr/p2p3p/1P5b/8/1qP2p2/3P2P1/P3BK1P/R1B3NR",
+"talimat": "Beyaz: Kf2",
+"from": "e1",
+"to": "f2"
+},
+{
+"no": 29,
+"fen": "rnb1k1nr/p2p3p/1P5b/8/2P2p2/1q1P2P1/P3BK1P/R1B3NR",
+"talimat": "Siyah: Qb3",
+"from": "b4",
+"to": "b3"
+},
+{
+"no": 30,
+"fen": "rnb1k1nr/p2p3p/1P5b/8/2P2p2/1P1P2P1/4BK1P/R1B3NR",
+"talimat": "Beyaz: axb3",
+"from": "a2",
+"to": "b3"
+},
+{
+"no": 31,
+"fen": "rnb1k1nr/p2p3p/1P5b/8/2P5/1P1P2p1/4BK1P/R1B3NR",
+"talimat": "Siyah: fxg3+",
+"from": "f4",
+"to": "g3"
+},
+{
+"no": 32,
+"fen": "rnb1k1nr/p2p3p/1P5b/8/2P5/1P1P2p1/4B2P/R1B2KNR",
+"talimat": "Beyaz: Kf1",
+"from": "f2",
+"to": "f1"
+},
+{
+"no": 33,
+"fen": "rnb1k1nr/p2p3p/1P5b/8/2P5/1P1P4/4B2p/R1B2KNR",
+"talimat": "Siyah: gxh2",
+"from": "g3",
+"to": "h2"
+},
+{
+"no": 34,
+"fen": "rnb1k1nr/p2p3p/1P5b/8/2P2B2/1P1P4/4B2p/R4KNR",
+"talimat": "Beyaz: Bf4",
+"from": "c1",
+"to": "f4"
+},
+{
+"no": 35,
+"fen": "r1b1k1nr/p2p3p/1Pn4b/8/2P2B2/1P1P4/4B2p/R4KNR",
+"talimat": "Siyah: Nc6",
+"from": "b8",
+"to": "c6"
+},
+{
+"no": 36,
+"fen": "r1b1k1nr/p2p3p/1Pn4b/8/2P2B2/1P1P4/4B2p/1R3KNR",
+"talimat": "Beyaz: Rb1",
+"from": "a1",
+"to": "b1"
+},
+{
+"no": 37,
+"fen": "r1b1k1nr/p2p3p/1Pn5/8/2P2b2/1P1P4/4B2p/1R3KNR",
+"talimat": "Siyah: Bxf4",
+"from": "h6",
+"to": "f4"
+},
+{
+"no": 38,
+"fen": "r1b1k1nr/p2p3p/1Pn5/8/2P2b2/1P1P4/4B2R/1R3KN1",
+"talimat": "Beyaz: Rxh2",
+"from": "h1",
+"to": "h2"
+},
+{
+"no": 39,
+"fen": "r1b1k1nr/p6p/1Pn5/3p4/2P2b2/1P1P4/4B2R/1R3KN1",
+"talimat": "Siyah: d5",
+"from": "d7",
+"to": "d5"
+},
+{
+"no": 40,
+"fen": "r1b1k1nr/p6p/1Pn5/3p4/2P2b1R/1P1P4/4B3/1R3KN1",
+"talimat": "Beyaz: Rh4",
+"from": "h2",
+"to": "h4"
+},
+{
+"no": 41,
+"fen": "r1b1k1nr/p6p/1Pn5/3p2b1/2P4R/1P1P4/4B3/1R3KN1",
+"talimat": "Siyah: Bg5",
+"from": "f4",
+"to": "g5"
+},
+{
+"no": 42,
+"fen": "r1b1k1nr/P6p/2n5/3p2b1/2P4R/1P1P4/4B3/1R3KN1",
+"talimat": "Beyaz: bxa7",
+"from": "b6",
+"to": "a7"
+},
+{
+"no": 43,
+"fen": "r1b3nr/P2k3p/2n5/3p2b1/2P4R/1P1P4/4B3/1R3KN1",
+"talimat": "Siyah: Kd7",
+"from": "e8",
+"to": "d7"
+},
+{
+"no": 44,
+"fen": "r1b3nr/P2k3p/2n5/3p2b1/2P4R/1P1P3N/4B3/1R3K2",
+"talimat": "Beyaz: Nh3",
+"from": "g1",
+"to": "h3"
+},
+{
+"no": 45,
+"fen": "r1b3nr/n2k3p/8/3p2b1/2P4R/1P1P3N/4B3/1R3K2",
+"talimat": "Siyah: Nxa7",
+"from": "c6",
+"to": "a7"
+},
+{
+"no": 46,
+"fen": "r1b3nr/n2k3p/8/3P2b1/7R/1P1P3N/4B3/1R3K2",
+"talimat": "Beyaz: cxd5",
+"from": "c4",
+"to": "d5"
+},
+{
+"no": 47,
+"fen": "r1b3nr/n2k3p/8/3P4/7b/1P1P3N/4B3/1R3K2",
+"talimat": "Siyah: Bxh4",
+"from": "g5",
+"to": "h4"
+},
+{
+"no": 48,
+"fen": "r1b3nr/n2k3p/8/3P4/3P3b/1P5N/4B3/1R3K2",
+"talimat": "Beyaz: d4",
+"from": "d3",
+"to": "d4"
+},
+{
+"no": 49,
+"fen": "r1b3nr/n2k3p/5b2/3P4/3P4/1P5N/4B3/1R3K2",
+"talimat": "Siyah: Bf6",
+"from": "h4",
+"to": "f6"
+},
+{
+"no": 50,
+"fen": "r1b3nr/n2k3p/5b2/3P4/3P4/1P5N/4B1K1/1R6",
+"talimat": "Beyaz: Kg2",
+"from": "f1",
+"to": "g2"
+},
+{
+"no": 51,
+"fen": "r1b3nr/n2k3p/8/3P4/3b4/1P5N/4B1K1/1R6",
+"talimat": "Siyah: Bxd4",
+"from": "f6",
+"to": "d4"
+},
+{
+"no": 52,
+"fen": "r1b3nr/n2k3p/3P4/8/3b4/1P5N/4B1K1/1R6",
+"talimat": "Beyaz: d6",
+"from": "d5",
+"to": "d6"
+},
+{
+"no": 53,
+"fen": "r1b3nr/n6p/3k4/8/3b4/1P5N/4B1K1/1R6",
+"talimat": "Siyah: Kxd6",
+"from": "d7",
+"to": "d6"
+},
+{
+"no": 54,
+"fen": "r1b3nr/n6p/3k4/8/3b4/1P4KN/4B3/1R6",
+"talimat": "Beyaz: Kg3",
+"from": "g2",
+"to": "g3"
+},
+{
+"no": 55,
+"fen": "r1b3nr/n6p/3k4/8/8/1P4KN/1b2B3/1R6",
+"talimat": "Siyah: Bb2",
+"from": "d4",
+"to": "b2"
+},
+{
+"no": 56,
+"fen": "r1b3nr/n6p/3k4/8/8/1P3BKN/1b6/1R6",
+"talimat": "Beyaz: Bf3",
+"from": "e2",
+"to": "f3"
+},
+{
+"no": 57,
+"fen": "r5nr/n6p/3k4/8/8/1P3BKb/1b6/1R6",
+"talimat": "Siyah: Bxh3",
+"from": "c8",
+"to": "h3"
+},
+{
+"no": 58,
+"fen": "B5nr/n6p/3k4/8/8/1P4Kb/1b6/1R6",
+"talimat": "Beyaz: Bxa8",
+"from": "f3",
+"to": "a8"
+},
+{
+"no": 59,
+"fen": "B5nr/n6p/3kb3/8/8/1P4K1/1b6/1R6",
+"talimat": "Siyah: Be6",
+"from": "h3",
+"to": "e6"
+},
+{
+"no": 60,
+"fen": "B5nr/n6p/3kb3/8/8/1P4K1/1R6/8",
+"talimat": "Beyaz: Rxb2",
+"from": "b1",
+"to": "b2"
+},
+{
+"no": 61,
+"fen": "B5nr/n1k4p/4b3/8/8/1P4K1/1R6/8",
+"talimat": "Siyah: Kc7",
+"from": "d6",
+"to": "c7"
+},
+{
+"no": 62,
+"fen": "B5nr/n1k4p/4b3/8/1P6/6K1/1R6/8",
+"talimat": "Beyaz: b4",
+"from": "b3",
+"to": "b4"
+},
+{
+"no": 63,
+"fen": "B6r/n1k4p/4b2n/8/1P6/6K1/1R6/8",
+"talimat": "Siyah: Nh6",
+"from": "g8",
+"to": "h6"
+},
+{
+"no": 64,
+"fen": "B6r/n1k4p/4b2n/8/1P6/5K2/1R6/8",
+"talimat": "Beyaz: Kf3",
+"from": "g3",
+"to": "f3"
+},
+{
+"no": 65,
+"fen": "r7/n1k4p/4b2n/8/1P6/5K2/1R6/8",
+"talimat": "Siyah: Rxa8",
+"from": "h8",
+"to": "a8"
+},
+{
+"no": 66,
+"fen": "r7/n1k4p/4b2n/8/1P6/5K2/R7/8",
+"talimat": "Beyaz: Ra2",
+"from": "b2",
+"to": "a2"
+},
+{
+"no": 67,
+"fen": "r7/n1k4p/7n/8/1P6/5K2/b7/8",
+"talimat": "Siyah: Bxa2",
+"from": "e6",
+"to": "a2"
+},
+{
+"no": 68,
+"fen": "r7/n1k4p/7n/8/1P6/8/b5K1/8",
+"talimat": "Beyaz: Kg2",
+"from": "f3",
+"to": "g2"
+},
+{
+"no": 69,
+"fen": "r7/n6p/1k5n/8/1P6/8/b5K1/8",
+"talimat": "Siyah: Kb6",
+"from": "c7",
+"to": "b6"
+},
+{
+"no": 70,
+"fen": "r7/n6p/1k5n/8/1P6/5K2/b7/8",
+"talimat": "Beyaz: Kf3",
+"from": "g2",
+"to": "f3"
+},
+{
+"no": 71,
+"fen": "r7/n6p/1k6/8/1P4n1/5K2/b7/8",
+"talimat": "Siyah: Ng4",
+"from": "h6",
+"to": "g4"
+},
+{
+"no": 72,
+"fen": "r7/n6p/1k6/8/1P4n1/6K1/b7/8",
+"talimat": "Beyaz: Kg3",
+"from": "f3",
+"to": "g3"
+},
+{
+"no": 73,
+"fen": "5r2/n6p/1k6/8/1P4n1/6K1/b7/8",
+"talimat": "Siyah: Rf8",
+"from": "a8",
+"to": "f8"
+},
+{
+"no": 74,
+"fen": "5r2/n6p/1k6/8/1P4n1/8/b5K1/8",
+"talimat": "Beyaz: Kg2",
+"from": "g3",
+"to": "g2"
+},
+{
+"no": 75,
+"fen": "5r2/n6p/1k3n2/8/1P6/8/b5K1/8",
+"talimat": "Siyah: Nf6",
+"from": "g4",
+"to": "f6"
+},
+{
+"no": 76,
+"fen": "5r2/n6p/1k3n2/8/1P6/6K1/b7/8",
+"talimat": "Beyaz: Kg3",
+"from": "g2",
+"to": "g3"
+},
+{
+"no": 77,
+"fen": "4nr2/n6p/1k6/8/1P6/6K1/b7/8",
+"talimat": "Siyah: Ne8",
+"from": "f6",
+"to": "e8"
+},
+{
+"no": 78,
+"fen": "4nr2/n6p/1k6/1P6/8/6K1/b7/8",
+"talimat": "Beyaz: b5",
+"from": "b4",
+"to": "b5"
+},
+{
+"no": 79,
+"fen": "4n3/n6p/1k6/1P3r2/8/6K1/b7/8",
+"talimat": "Siyah: Rf5",
+"from": "f8",
+"to": "f5"
+},
+{
+"no": 80,
+"fen": "4n3/n6p/1k6/1P3r2/8/8/b6K/8",
+"talimat": "Beyaz: Kh2",
+"from": "g3",
+"to": "h2"
+},
+{
+"no": 81,
+"fen": "4n3/7p/1kn5/1P3r2/8/8/b6K/8",
+"talimat": "Siyah: Nc6",
+"from": "a7",
+"to": "c6"
+},
+{
+"no": 82,
+"fen": "4n3/7p/1kP5/5r2/8/8/b6K/8",
+"talimat": "Beyaz: bxc6",
+"from": "b5",
+"to": "c6"
+},
+{
+"no": 83,
+"fen": "4n3/5r1p/1kP5/8/8/8/b6K/8",
+"talimat": "Siyah: Rf7",
+"from": "f5",
+"to": "f7"
+},
+{
+"no": 84,
+"fen": "4n3/5r1p/1kP5/8/8/6K1/b7/8",
+"talimat": "Beyaz: Kg3",
+"from": "h2",
+"to": "g3"
+},
+{
+"no": 85,
+"fen": "4n3/5r1p/2k5/8/8/6K1/b7/8",
+"talimat": "Siyah: Kxc6",
+"from": "b6",
+"to": "c6"
+},
+{
+"no": 86,
+"fen": "4n3/5r1p/2k5/8/8/8/b5K1/8",
+"talimat": "Beyaz: Kg2",
+"from": "g3",
+"to": "g2"
+},
+{
+"no": 87,
+"fen": "4n3/3k1r1p/8/8/8/8/b5K1/8",
+"talimat": "Siyah: Kd7",
+"from": "c6",
+"to": "d7"
+},
+{
+"no": 88,
+"fen": "4n3/3k1r1p/8/8/8/8/b6K/8",
+"talimat": "Beyaz: Kh2",
+"from": "g2",
+"to": "h2"
+},
+{
+"no": 89,
+"fen": "4nr2/3k3p/8/8/8/8/b6K/8",
+"talimat": "Siyah: Rf8",
+"from": "f7",
+"to": "f8"
+},
+{
+"no": 90,
+"fen": "4nr2/3k3p/8/8/8/7K/b7/8",
+"talimat": "Beyaz: Kh3",
+"from": "h2",
+"to": "h3"
+},
+{
+"no": 91,
+"fen": "5r2/2nk3p/8/8/8/7K/b7/8",
+"talimat": "Siyah: Nc7",
+"from": "e8",
+"to": "c7"
+},
+{
+"no": 92,
+"fen": "5r2/2nk3p/8/8/8/8/b5K1/8",
+"talimat": "Beyaz: Kg2",
+"from": "h3",
+"to": "g2"
+},
+{
+"no": 93,
+"fen": "5r2/2nk3p/8/8/2b5/8/6K1/8",
+"talimat": "Siyah: Bc4",
+"from": "a2",
+"to": "c4"
+},
+{
+"no": 94,
+"fen": "5r2/2nk3p/8/8/2b5/6K1/8/8",
+"talimat": "Beyaz: Kg3",
+"from": "g2",
+"to": "g3"
+},
+{
+"no": 95,
+"fen": "5r2/2nk3p/8/8/8/1b4K1/8/8",
+"talimat": "Siyah: Bb3",
+"from": "c4",
+"to": "b3"
+},
+{
+"no": 96,
+"fen": "5r2/2nk3p/8/8/6K1/1b6/8/8",
+"talimat": "Beyaz: Kg4",
+"from": "g3",
+"to": "g4"
+},
+{
+"no": 97,
+"fen": "5r2/2nk3p/8/3b4/6K1/8/8/8",
+"talimat": "Siyah: Bd5",
+"from": "b3",
+"to": "d5"
+},
+{
+"no": 98,
+"fen": "5r2/2nk3p/8/3b4/8/6K1/8/8",
+"talimat": "Beyaz: Kg3",
+"from": "g4",
+"to": "g3"
+},
+{
+"no": 99,
+"fen": "8/2nk3p/5r2/3b4/8/6K1/8/8",
+"talimat": "Siyah: Rf6",
+"from": "f8",
+"to": "f6"
+},
+{
+"no": 100,
+"fen": "8/2nk3p/5r2/3b4/8/7K/8/8",
+"talimat": "Beyaz: Kh3",
+"from": "g3",
+"to": "h3"
+},
+{
+"no": 101,
+"fen": "8/2n4p/3k1r2/3b4/8/7K/8/8",
+"talimat": "Siyah: Kd6",
+"from": "d7",
+"to": "d6"
+},
+{
+"no": 102,
+"fen": "8/2n4p/3k1r2/3b4/8/8/7K/8",
+"talimat": "Beyaz: Kh2",
+"from": "h3",
+"to": "h2"
+},
+{
+"no": 103,
+"fen": "8/2n4p/3k4/3b1r2/8/8/7K/8",
+"talimat": "Siyah: Rf5",
+"from": "f6",
+"to": "f5"
+},
+{
+"no": 104,
+"fen": "8/2n4p/3k4/3b1r2/8/7K/8/8",
+"talimat": "Beyaz: Kh3",
+"from": "h2",
+"to": "h3"
+},
+{
+"no": 105,
+"fen": "8/2n4p/3k4/3b4/8/7K/5r2/8",
+"talimat": "Siyah: Rf2",
+"from": "f5",
+"to": "f2"
+},
+{
+"no": 106,
+"fen": "8/2n4p/3k4/3b4/8/6K1/5r2/8",
+"talimat": "Beyaz: Kg3",
+"from": "h3",
+"to": "g3"
+},
+{
+"no": 107,
+"fen": "8/2n4p/3k1r2/3b4/8/6K1/8/8",
+"talimat": "Siyah: Rf6",
+"from": "f2",
+"to": "f6"
+},
+{
+"no": 108,
+"fen": "8/2n4p/3k1r2/3b4/8/8/7K/8",
+"talimat": "Beyaz: Kh2",
+"from": "g3",
+"to": "h2"
+},
+{
+"no": 109,
+"fen": "8/2n4p/3kr3/3b4/8/8/7K/8",
+"talimat": "Siyah: Re6",
+"from": "f6",
+"to": "e6"
+},
+{
+"no": 110,
+"fen": "8/2n4p/3kr3/3b4/8/8/8/6K1",
+"talimat": "Beyaz: Kg1",
+"from": "h2",
+"to": "g1"
+},
+{
+"no": 111,
+"fen": "8/2n4p/3kr3/8/8/1b6/8/6K1",
+"talimat": "Siyah: Bb3",
+"from": "d5",
+"to": "b3"
+},
+{
+"no": 112,
+"fen": "8/2n4p/3kr3/8/8/1b6/6K1/8",
+"talimat": "Beyaz: Kg2",
+"from": "g1",
+"to": "g2"
+},
+{
+"no": 113,
+"fen": "8/2n4p/3k4/8/8/1b2r3/6K1/8",
+"talimat": "Siyah: Re3",
+"from": "e6",
+"to": "e3"
+},
+{
+"no": 114,
+"fen": "8/2n4p/3k4/8/8/1b2r3/7K/8",
+"talimat": "Beyaz: Kh2",
+"from": "g2",
+"to": "h2"
+},
+{
+"no": 115,
+"fen": "8/2n1k2p/8/8/8/1b2r3/7K/8",
+"talimat": "Siyah: Ke7",
+"from": "d6",
+"to": "e7"
+},
+{
+"no": 116,
+"fen": "8/2n1k2p/8/8/8/1b2r3/8/7K",
+"talimat": "Beyaz: Kh1",
+"from": "h2",
+"to": "h1"
+},
+{
+"no": 117,
+"fen": "8/2nk3p/8/8/8/1b2r3/8/7K",
+"talimat": "Siyah: Kd7",
+"from": "e7",
+"to": "d7"
+},
+{
+"no": 118,
+"fen": "8/2nk3p/8/8/8/1b2r3/7K/8",
+"talimat": "Beyaz: Kh2",
+"from": "h1",
+"to": "h2"
+},
+{
+"no": 119,
+"fen": "8/2nk3p/8/8/8/1br5/7K/8",
+"talimat": "Siyah: Rc3",
+"from": "e3",
+"to": "c3"
+},
+{
+"no": 120,
+"fen": "8/2nk3p/8/8/8/1br5/8/6K1",
+"talimat": "Beyaz: Kg1",
+"from": "h2",
+"to": "g1"
+}
+]

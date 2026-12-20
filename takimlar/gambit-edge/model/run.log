@@ -1,0 +1,1067 @@
+
+INFO:20261220-195402: starting - cl-6090
+
+INFO:20261220-195402: running - cl-6090
+
+INFO:20261220-195402: pipeline_config - {'task_type': 'classification', 'dataset_category': 'imagenet', 'calibration_dataset': <edgeai_benchmark.datasets.modelmaker_datasets.ModelMakerClassificationDataset object at 0x7a4d74508e80>, 'input_dataset': <edgeai_benchmark.datasets.modelmaker_datasets.ModelMakerClassificationDataset object at 0x7a4d74508f10>, 'postprocess': <edgeai_benchmark.postprocess.PostProcessTransforms object at 0x7a4d74508fa0>, 'preprocess': <edgeai_benchmark.preprocess.PreProcessTransforms object at 0x7a4d7437da20>, 'session': <edgeai_benchmark.sessions.onnxrt_session.ONNXRTSession object at 0x7a4d261adde0>, 'model_info': {'metric_reference': {'accuracy_top1%': None}, 'model_shortlist': 20, 'compact_name': 'mobileNetV2-tv', 'shortlisted': True}, 'metric': {'label_offset_pred': 1}}
+
+INFO:20261220-195402: import  - cl-6090 - this may take some time...
+INFO:20261220-195402: model_path - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/training/model.onnx
+INFO:20261220-195402: model_file - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/model/model.onnx
+INFO:20261220-195402: quant_file - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/model/model_qparams.prototxt
+Downloading 1/1: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/training/model.onnx
+Download done for /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/training/model.onnx
+Downloading 1/1: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/training/model.onnx
+Download done for /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/training/model.onnx
+running tidl_onnx_model_optimizer on the model
+[INFO]:[1/53] Replace_einsum_with_basic_ops optimization (bucket: None) : Disabled
+[INFO]:[2/53] Replace_tile_gatherelements_with_reshape_gather optimization (bucket: None) : Disabled
+[INFO]:[3/53] Convert_reducemax_width_to_height optimization (bucket: None) : Disabled
+[INFO]:[4/53] Eliminate_unsqueeze optimization (bucket: None) : Disabled
+[INFO]:[5/53] Eliminate_noop_slice optimization (bucket: BASIC_ALL) : Disabled
+[INFO]:[6/53] Convert_tr_conv_stride_n_tr_to_matmul optimization (bucket: None) : Disabled
+[INFO]:[7/53] Remove_where_layer optimization (bucket: None) : Disabled
+[INFO]:[8/53] Convert_tanhgelu_to_erfgelu optimization (bucket: None) : Disabled
+[INFO]:[9/53] Break_gelu_to_components optimization (bucket: None) : Disabled
+[INFO]:[10/53] Convert_space2depth_to_reshp_tr_reshp optimization (bucket: None) : Disabled
+[INFO]:[11/53] Convert_depth2space_to_reshp_tr_reshp optimization (bucket: LAYOUT_ALL) : Disabled
+[INFO]:[12/53] Optimize_reshp_tr_reshp optimization (bucket: None) : Disabled
+[INFO]:[13/53] Insert_1x1_conv_before_depthtospace optimization (bucket: None) : Disabled
+[INFO]:[14/53] Remove_unity_resize optimization (bucket: None) : Disabled
+[INFO]:[15/53] Remove_duplicates optimization (bucket: BASIC_ALL) : Disabled
+[INFO]:[16/53] Convert_conv_even_filter_to_odd optimization (bucket: None) : Disabled
+[INFO]:[17/53] Replace_sub_with_neg_add optimization (bucket: None) : Disabled
+[INFO]:[18/53] Support_broadcast_ops_constant_input optimization (bucket: None) : Disabled
+[INFO]:[19/53] Replace_mean_with_eltwise optimization (bucket: None) : Disabled
+[INFO]:[20/53] Convert_resize_params_size_to_scale_dynamic_batch optimization (bucket: None) : Disabled
+[INFO]:[21/53] Convert_reducesum_to_matmul optimization (bucket: None) : Disabled
+[INFO]:[22/53] Convert_2_dimension_slice_to_maxpool optimization (bucket: None) : Disabled
+[INFO]:[23/53] Change_argmax_keepdims_to_1 optimization (bucket: None) : Disabled
+[INFO]:[24/53] Convert_expand_to_reshape_and_concat optimization (bucket: None) : Disabled
+[INFO]:[25/53] Convert_single_concat_to_consecutive_concats optimization (bucket: None) : Disabled
+[INFO]:[26/53] Convert_neg_to_mul optimization (bucket: None) : Disabled
+[INFO]:[27/53] Remove_duplicate_quantize_dequantize optimization (bucket: None) : Disabled
+[INFO]:[28/53] Remove_quantize_initializer optimization (bucket: None) : Disabled
+[INFO]:[29/53] Add_bias_qdq optimization (bucket: None) : Disabled
+[INFO]:[30/53] Convert_unsqueeze_to_reshape optimization (bucket: None) : Disabled
+[INFO]:[31/53] Convert_instancenorm_to_layernorm optimization (bucket: None) : Disabled
+[INFO]:[32/53] Expand_slice_across_multiple_axis optimization (bucket: EXTENDED_ALL) : Disabled
+[INFO]:[33/53] Convert_conv_7x7_stride4_to_stride1 optimization (bucket: None) : Disabled
+[INFO]:[34/53] Convert_conv_large_pad_to_smaller_kernel optimization (bucket: None) : Disabled
+[INFO]:[35/53] Push_large_channel_dim_to_height_for_width_wise_softmax optimization (bucket: None) : Disabled
+[INFO]:[36/53] Convert_softmax_axis_height_to_width optimization (bucket: None) : Disabled
+[INFO]:[37/53] Convert_softmax_axis_channel_to_width optimization (bucket: None) : Disabled
+[INFO]:[38/53] Convert_batchnorm_input_to_4d optimization (bucket: None) : Disabled
+[INFO]:[39/53] Convert_gather_with_single_index_to_slice optimization (bucket: None) : Disabled
+[INFO]:[40/53] Convert_matmul_to_conv_1x1s1 optimization (bucket: None) : Disabled
+[INFO]:[41/53] Convert_gemm_to_matmul_and_add optimization (bucket: None) : Disabled
+[INFO]:[42/53] Convert_large_global_avg_pooling_to_matmul optimization (bucket: None) : Disabled
+[INFO]:[43/53] Push_matmul_channel_in_height optimization (bucket: None) : Disabled
+[INFO]:[44/53] Convert_reducemean_to_matmul optimization (bucket: None) : Disabled
+[INFO]:[45/53] Expand_layernorm_to_component_ops optimization (bucket: None) : Disabled
+[INFO]:[46/53] Convert_maxpool_to_cascaded_maxpool optimization (bucket: EXTENDED_ALL) : Disabled
+[INFO]:[47/53] Split_batch_dim_to_parallel_input_branches optimization (bucket: None) : Disabled
+[INFO]:[48/53] Convert_concat_axis_width_to_channel optimization (bucket: None) : Disabled
+[INFO]:[49/53] Hf_attention_block_optimization optimization (bucket: None) : Disabled
+[INFO]:[50/53] Hf_detr_attention_block_optimization optimization (bucket: None) : Disabled
+[INFO]:[51/53] Attention_block_optimization optimization (bucket: None) : Disabled
+[INFO]:[52/53] Convert_resize_params_size_to_scale optimization (bucket: BASIC_ALL) : Disabled
+[INFO]:[53/53] Add_input_normalization optimization (bucket: None) : Enabled
+[INFO]:Adding input normalization for input input.1
+[INFO]:After optimization, node count table:
+╒═══════════════════╤══════════════════╤═══════════════════╕
+│ Operation         │   Original Model │   Optimized Model │
+╞═══════════════════╪══════════════════╪═══════════════════╡
+│ Add               │               10 │                11 │
+├───────────────────┼──────────────────┼───────────────────┤
+│ Cast              │                0 │                 1 │
+├───────────────────┼──────────────────┼───────────────────┤
+│ Conv              │               52 │                52 │
+├───────────────────┼──────────────────┼───────────────────┤
+│ Flatten           │                1 │                 1 │
+├───────────────────┼──────────────────┼───────────────────┤
+│ Gemm              │                1 │                 1 │
+├───────────────────┼──────────────────┼───────────────────┤
+│ GlobalAveragePool │                1 │                 1 │
+├───────────────────┼──────────────────┼───────────────────┤
+│ Mul               │                0 │                 1 │
+├───────────────────┼──────────────────┼───────────────────┤
+│ Relu              │               35 │                35 │
+╘═══════════════════╧══════════════════╧═══════════════════╛
+
+[INFO]:Saved modified model at /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/model/_model.onnx
+========================= [Model Compilation Started] =========================
+
+Model compilation will perform the following stages:
+1. Parsing
+2. Graph Optimization
+3. Quantization & Calibration
+4. Memory Planning
+
+============================== [Version Summary] ==============================
+
+-------------------------------------------------------------------------------
+|          TIDL Tools Version          |              11_00_00_00             |
+-------------------------------------------------------------------------------
+|         C7x Firmware Version         |              11_00_00_00             |
+-------------------------------------------------------------------------------
+|            Runtime Version           |                1.15.0                |
+-------------------------------------------------------------------------------
+|          Model Opset Version         |                  17                  |
+-------------------------------------------------------------------------------
+
+============================== [Parsing Started] ==============================
+
+[TIDL Import] [PARSER] WARNING: Network not identified as Object Detection network : (1) Ignore if network is not Object Detection network (2) If network is Object Detection network, please specify "model_type":"OD" as part of OSRT compilation options
+
+------------------------- Subgraph Information Summary -------------------------
+-------------------------------------------------------------------------------
+|          Core           |      No. of Nodes       |   Number of Subgraphs   |
+-------------------------------------------------------------------------------
+| C7x                     |                     103 |                       1 |
+| CPU                     |                       0 |                       x |
+-------------------------------------------------------------------------------
+============================= [Parsing Completed] =============================
+
+==================== [Optimization for subgraph_0 Started] ====================
+
+----------------------------- Optimization Summary -----------------------------
+---------------------------------------------------------------------------------
+|          Layer         | Nodes before optimization | Nodes after optimization |
+---------------------------------------------------------------------------------
+| TIDL_BatchNormLayer    |                         0 |                        1 |
+| TIDL_InnerProductLayer |                         1 |                        1 |
+| TIDL_ReLULayer         |                        35 |                        0 |
+| TIDL_FlattenLayer      |                         1 |                        0 |
+| TIDL_ConvolutionLayer  |                        52 |                       52 |
+| TIDL_EltWiseLayer      |                        12 |                       10 |
+| TIDL_PatchMergeLayer   |                         1 |                        0 |
+| TIDL_PoolingLayer      |                         1 |                        1 |
+---------------------------------------------------------------------------------
+
+=================== [Optimization for subgraph_0 Completed] ===================
+
+The soft limit is 10240
+The hard limit is 10240
+MEM: Init ... !!!
+MEM: Init ... Done !!!
+ 0.0s:  VX_ZONE_INFO: Globally Enabled VX_ZONE_INFO
+ 0.9s:  VX_ZONE_INFO: Globally Enabled VX_ZONE_ERROR
+ 0.10s:  VX_ZONE_INFO: Globally Enabled VX_ZONE_WARNING
+ 0.962s:  VX_ZONE_INFO: [ownAddTargetKernelInternal:189] registered kernel vx_tutorial_graph.phase_rgb on target DSP_C7-1
+ 0.976s:  VX_ZONE_INFO: [ownAddTargetKernelInternal:189] registered kernel vx_tutorial_graph.phase_rgb on target DSP_C7-2
+ 0.1667s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-0 
+ 0.1694s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-1 
+ 0.1717s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-2 
+ 0.1735s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-3 
+ 0.1751s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1 
+ 0.1767s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_2 
+ 0.1784s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_3 
+ 0.1801s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_4 
+ 0.1819s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_5 
+ 0.1837s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_6 
+ 0.1852s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_7 
+ 0.1866s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_8 
+ 0.1883s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2 
+ 0.1899s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_2 
+ 0.1915s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_3 
+ 0.1928s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_4 
+ 0.1941s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_5 
+ 0.1955s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_6 
+ 0.1969s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_7 
+ 0.1982s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_8 
+ 0.1999s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MCU2-0 
+ 0.2012s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_LDC1 
+ 0.2024s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_MSC1 
+ 0.2037s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_MSC2 
+ 0.2051s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_VISS1 
+ 0.2065s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE1 
+ 0.2078s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE2 
+ 0.2090s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE3 
+ 0.2105s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE4 
+ 0.2118s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DISPLAY1 
+ 0.2129s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DISPLAY2 
+ 0.2142s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CSITX 
+ 0.2155s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CSITX2 
+ 0.2168s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DMPAC_SDE 
+ 0.2179s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DMPAC_DOF 
+ 0.2192s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_FC 
+ 0.2207s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MCU1-0 
+ 0.2213s:  VX_ZONE_INFO: [tivxInit:152] Initialization Done !!!
+ 0.2215s:  VX_ZONE_INFO: Globally Disabled VX_ZONE_INFO
+============= [Quantization & Calibration for subgraph_0 Started] =============
+
+[TIDL Import] [QUANTIZATION] WARNING: Could not open /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/model/model_qparams.prototxt for importing mixed precision info.
+This will be generated after model compilation.
+Parameters unavailable, running calibration
+
+-------- Running Calibration in Float Mode to Collect Tensor Statistics --------
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [1 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [2 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [3 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [4 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [5 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [6 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [7 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [8 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [9 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [10 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [11 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [12 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [13 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [14 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [15 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [16 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [17 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [18 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [19 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [20 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [21 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [22 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [23 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [24 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+----------------- Fixed-point Calibration Iteration [25 / 25]: -----------------
+Parameters unavailable, running calibration
+[===>                                                                         ] 3 %
+[======>                                                                      ] 7 %
+[=========>                                                                   ] 11 %
+[============>                                                                ] 15 %
+[===============>                                                             ] 20 %
+[==================>                                                          ] 23 %
+[=====================>                                                       ] 28 %
+[========================>                                                    ] 31 %
+[===========================>                                                 ] 36 %
+[==============================>                                              ] 40 %
+[=================================>                                           ] 43 %
+[====================================>                                        ] 47 %
+[========================================>                                    ] 51 %
+[===========================================>                                 ] 56 %
+[==============================================>                              ] 60 %
+[=================================================>                           ] 63 %
+[====================================================>                        ] 68 %
+[=======================================================>                     ] 72 %
+[==========================================================>                  ] 75 %
+[=============================================================>               ] 80 %
+[================================================================>            ] 83 %
+[===================================================================>         ] 87 %
+[======================================================================>      ] 92 %
+[=========================================================================>   ] 95 %
+[=============================================================================] 100 %
+
+Parameters unavailable, running calibration
+Output network quant params prototxt file path: /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/artifacts/tempDir/subgraph_0_tidl_net_quant_params.prototxt
+Calibrated quant parameters stored in protoTxt format
+==================== [Quantization & Calibration Completed] ====================
+
+========================== [Memory Planning Started] ==========================
+
+
+------------------------- Network Compiler Traces ------------------------------
+Successful Memory Allocation
+Successful Workload Creation
+
+========================= [Memory Planning Completed] =========================
+
+Rerunning network compiler...
+========================== [Memory Planning Started] ==========================
+
+
+------------------------- Network Compiler Traces ------------------------------
+Successful Memory Allocation
+Successful Workload Creation
+
+========================= [Memory Planning Completed] =========================
+
+======================== Subgraph Compiled Successfully ========================
+
+
+
+MEM: Deinit ... !!!
+MEM: Alloc's: 26 alloc's of 59299665 bytes 
+MEM: Free's : 26 free's  of 59299665 bytes 
+MEM: Open's : 0 allocs  of 0 bytes 
+MEM: Deinit ... Done !!!
+
+INFO:20261220-195458: import completed  - cl-6090 - 55 sec
+
+
+SUCCESS:20261220-195458: benchmark results - {}
+
+
+INFO:20261220-195500: starting - cl-6090
+
+INFO:20261220-195500: running - cl-6090
+
+INFO:20261220-195500: pipeline_config - {'task_type': 'classification', 'dataset_category': 'imagenet', 'calibration_dataset': <edgeai_benchmark.datasets.modelmaker_datasets.ModelMakerClassificationDataset object at 0x7c0198760eb0>, 'input_dataset': <edgeai_benchmark.datasets.modelmaker_datasets.ModelMakerClassificationDataset object at 0x7c0198760f40>, 'postprocess': <edgeai_benchmark.postprocess.PostProcessTransforms object at 0x7c0198760fd0>, 'preprocess': <edgeai_benchmark.preprocess.PreProcessTransforms object at 0x7c01985d5a50>, 'session': <edgeai_benchmark.sessions.onnxrt_session.ONNXRTSession object at 0x7c014a3b9de0>, 'model_info': {'metric_reference': {'accuracy_top1%': None}, 'model_shortlist': 20, 'compact_name': 'mobileNetV2-tv', 'shortlisted': True}, 'metric': {'label_offset_pred': 1}}
+
+INFO:20261220-195500: infer  - cl-6090 - this may take some time...
+INFO:20261220-195500: model_path - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/training/model.onnx
+INFO:20261220-195500: model_file - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/model/model.onnx
+INFO:20261220-195500: quant_file - /home/workdir/edgeai-modelmaker/data/projects/satranc/run/20261220-190934/mobilenet_v2_lite/compilation/work/cl-6090/model/model_qparams.prototxt
+libtidl_onnxrt_EP loaded 0x5cdfe5bc0300 
+Final number of subgraphs created are : 1, - Offloaded Nodes - 103, Total Nodes - 103 
+The soft limit is 10240
+The hard limit is 10240
+MEM: Init ... !!!
+MEM: Init ... Done !!!
+ 0.0s:  VX_ZONE_INFO: Globally Enabled VX_ZONE_INFO
+ 0.5s:  VX_ZONE_INFO: Globally Enabled VX_ZONE_ERROR
+ 0.6s:  VX_ZONE_INFO: Globally Enabled VX_ZONE_WARNING
+ 0.119s:  VX_ZONE_INFO: [ownAddTargetKernelInternal:189] registered kernel vx_tutorial_graph.phase_rgb on target DSP_C7-1
+ 0.137s:  VX_ZONE_INFO: [ownAddTargetKernelInternal:189] registered kernel vx_tutorial_graph.phase_rgb on target DSP_C7-2
+ 0.887s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-0 
+ 0.916s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-1 
+ 0.934s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-2 
+ 0.954s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MPU-3 
+ 0.977s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1 
+ 0.1003s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_2 
+ 0.1027s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_3 
+ 0.1045s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_4 
+ 0.1062s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_5 
+ 0.1081s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_6 
+ 0.1100s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_7 
+ 0.1116s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-1_PRI_8 
+ 0.1139s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2 
+ 0.1159s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_2 
+ 0.1177s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_3 
+ 0.1193s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_4 
+ 0.1211s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_5 
+ 0.1228s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_6 
+ 0.1249s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_7 
+ 0.1265s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DSP_C7-2_PRI_8 
+ 0.1292s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MCU2-0 
+ 0.1308s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_LDC1 
+ 0.1324s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_MSC1 
+ 0.1348s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_MSC2 
+ 0.1368s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_VISS1 
+ 0.1390s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE1 
+ 0.1408s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE2 
+ 0.1426s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE3 
+ 0.1441s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CAPTURE4 
+ 0.1459s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DISPLAY1 
+ 0.1475s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DISPLAY2 
+ 0.1492s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CSITX 
+ 0.1510s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target CSITX2 
+ 0.1528s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DMPAC_SDE 
+ 0.1552s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target DMPAC_DOF 
+ 0.1570s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target VPAC_FC 
+ 0.1592s:  VX_ZONE_INFO: [tivxPlatformCreateTargetId:169] Added target MCU1-0 
+ 0.1593s:  VX_ZONE_INFO: [tivxInit:152] Initialization Done !!!
+ 0.1596s:  VX_ZONE_INFO: Globally Disabled VX_ZONE_INFO
+
+infer : cl-6090                                             |   0%|          || 0/3943 [00:00<?, ?it/s]
+infer : cl-6090                                             |          |     0% 0/3943| [< ]
+infer : cl-6090                                             |   3%|▎         || 131/3943 [00:10<04:51, 13.07it/s]
+infer : cl-6090                                             |   7%|▋         || 262/3943 [00:20<04:48, 12.76it/s]
+infer : cl-6090                                             |  10%|▉         || 388/3943 [00:30<04:40, 12.67it/s]
+infer : cl-6090                                             |  13%|█▎        || 522/3943 [00:40<04:24, 12.93it/s]
+infer : cl-6090                                             |  17%|█▋        || 657/3943 [00:50<04:10, 13.13it/s]
+infer : cl-6090                                             |  20%|██        || 793/3943 [01:00<03:57, 13.28it/s]
+infer : cl-6090                                             |  24%|██▎       || 930/3943 [01:10<03:44, 13.39it/s]
+infer : cl-6090                                             |  27%|██▋       || 1067/3943 [01:20<03:34, 13.44it/s]
+infer : cl-6090                                             |  31%|███       || 1203/3943 [01:30<03:24, 13.40it/s]
+infer : cl-6090                                             |  34%|███▍      || 1337/3943 [01:41<03:15, 13.34it/s]
+infer : cl-6090                                             |  37%|███▋      || 1473/3943 [01:51<03:04, 13.40it/s]
+infer : cl-6090                                             |  41%|████      || 1609/3943 [02:01<02:53, 13.43it/s]
+infer : cl-6090                                             |  44%|████▍     || 1747/3943 [02:11<02:42, 13.54it/s]
+infer : cl-6090                                             |  48%|████▊     || 1885/3943 [02:21<02:31, 13.56it/s]
+infer : cl-6090                                             |  51%|█████▏    || 2021/3943 [02:31<02:23, 13.38it/s]
+infer : cl-6090                                             |  55%|█████▍    || 2159/3943 [02:41<02:12, 13.48it/s]
+infer : cl-6090                                             |  58%|█████▊    || 2297/3943 [02:51<02:01, 13.55it/s]
+infer : cl-6090                                             |  62%|██████▏   || 2435/3943 [03:02<01:50, 13.59it/s]
+infer : cl-6090                                             |  65%|██████▌   || 2574/3943 [03:12<01:40, 13.66it/s]
+infer : cl-6090                                             |  69%|██████▉   || 2715/3943 [03:22<01:29, 13.77it/s]
+infer : cl-6090                                             |  72%|███████▏  || 2857/3943 [03:32<01:18, 13.90it/s]
+infer : cl-6090                                             |  76%|███████▌  || 2999/3943 [03:42<01:07, 13.98it/s]
+infer : cl-6090                                             |  80%|███████▉  || 3141/3943 [03:52<00:57, 14.03it/s]
+infer : cl-6090                                             |  83%|████████▎ || 3284/3943 [04:02<00:46, 14.08it/s]
+infer : cl-6090                                             |  87%|████████▋ || 3427/3943 [04:12<00:36, 14.11it/s]
+infer : cl-6090                                             |  91%|█████████ || 3571/3943 [04:22<00:26, 14.17it/s]
+infer : cl-6090                                             |  94%|█████████▍|| 3715/3943 [04:32<00:16, 14.12it/s]
+infer : cl-6090                                             |  98%|█████████▊|| 3857/3943 [04:42<00:06, 14.14it/s]
+infer : cl-6090                                             | 100%|██████████|| 3943/3943 [04:48<00:00, 13.65it/s]
+MEM: Deinit ... !!!
+MEM: Alloc's: 26 alloc's of 22623488 bytes 
+MEM: Free's : 26 free's  of 22623488 bytes 
+MEM: Open's : 0 allocs  of 0 bytes 
+MEM: Deinit ... Done !!!
+
+INFO:20261220-195949: infer completed  - cl-6090 - 289 sec
+
+
+SUCCESS:20261220-195949: benchmark results - {'infer_path': 'cl-6090', 'accuracy_top1%': 98.985544, 'num_subgraphs': 1, 'perfsim_time_ms': 1.30455, 'perfsim_ddr_transfer_mb': 2.24, 'perfsim_gmacs': 0.098}
+
