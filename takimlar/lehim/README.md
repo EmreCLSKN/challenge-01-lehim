@@ -172,8 +172,8 @@ Geliştirme sırasında yapay zekâ destekli kodlama asistanları kullanıldı: 
 ## Takım ve lisans
 
 - **Takım:** Lehim
-- **Takım Kaptanı:** [GitHub kullanıcı adı]
-- **Üyeler:** [GitHub kullanıcı adları]
+- **Takım Kaptanı:** [EmreCLSKN](https://github.com/EmreCLSKN)
+- **Üyeler:** [EmreCLSKN](https://github.com/EmreCLSKN), [oddself](https://github.com/oddself)
 - **Danışman:** [var / yok]
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
 - **Üçüncü taraf model, veri seti ve kütüphaneler:**
