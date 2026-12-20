@@ -4,13 +4,24 @@ Her karede tespitleri (sinif, skor, kutu, merkez) bir JSON satiri olarak yazar; 
 import argparse, gc, json, sys, time
 from tespit import Tespit
 import cv2
-def boru(a):      # T3 examples/ai ile ayni ISP hatti (tiovxisp -> tiovxmultiscaler)
+def _var(*yollar):
+    import os
+    return next((y for y in yollar if os.path.exists(y)), yollar[0])
+
+
+def boru(a):      # T3 robot-kol ornegiyle denenmis ISP hatti (tiovxisp -> tiovxmultiscaler)
     if a.kaynak == 'usb': return f'v4l2src device={a.aygit} ! videoconvert ! video/x-raw,format=BGR ! appsink drop=true max-buffers=1 sync=false'
-    return (f'v4l2src device={a.aygit} ! video/x-bayer,width=1920,height=1080,format=rggb ! tiovxisp sink_0::device={a.subdev} sensor-name=SENSOR_SONY_IMX219_RPI '
-            'dcc-isp-file=/opt/imaging/imx219/linear/dcc_viss_1920x1080.bin sink_0::dcc-2a-file=/opt/imaging/imx219/linear/dcc_2a_1920x1080.bin format-msb=7 ! '
-            'tiovxmultiscaler ! video/x-raw,format=NV12,width=1280,height=720 ! videoconvert ! video/x-raw,format=BGR ! appsink drop=true max-buffers=1 sync=false')
+    aygit = a.aygit if a.aygit != 'auto' else _var('/dev/video-imx219-cam0', '/dev/video0')
+    subdev = a.subdev if a.subdev != 'auto' else _var('/dev/v4l-imx219-subdev0', '/dev/v4l-subdev2')
+    print(f'[bilgi] kamera aygiti: {aygit}, alt aygit: {subdev}', file=sys.stderr)
+    return (f'v4l2src device={aygit} io-mode=5 ! queue leaky=2 ! video/x-bayer,width=1920,height=1080,format=rggb ! '
+            f'tiovxisp sensor-name=SENSOR_SONY_IMX219_RPI dcc-isp-file=/opt/imaging/imx219/linear/dcc_viss.bin format-msb=7 name=isp '
+            f'sink_0::dcc-2a-file=/opt/imaging/imx219/linear/dcc_2a.bin sink_0::device={subdev} ! video/x-raw,format=NV12 ! '
+            'tiovxmultiscaler ! video/x-raw,width=1280,height=720 ! videoconvert ! video/x-raw,format=BGR ! appsink drop=true max-buffers=1 sync=false')
+
+
 def main():
-    p = argparse.ArgumentParser(); p.add_argument('--model', required=True); p.add_argument('--kaynak', default='imx219'); p.add_argument('--aygit', default='/dev/video-imx219-cam0'); p.add_argument('--subdev', default='/dev/v4l-subdev2')
+    p = argparse.ArgumentParser(); p.add_argument('--model', required=True); p.add_argument('--kaynak', default='imx219'); p.add_argument('--aygit', default='auto'); p.add_argument('--subdev', default='auto')
     p.add_argument('--esik', type=float, default=.35); p.add_argument('--kaydet'); p.add_argument('--sure', type=float); p.add_argument('--cihaz', default='c7x'); a = p.parse_args()
     t = Tespit(a.model, a.cihaz); k = cv2.VideoCapture(boru(a), cv2.CAP_GSTREAMER) if a.kaynak in ('imx219', 'usb') else cv2.VideoCapture(a.kaynak)
     if not k.isOpened(): sys.exit('Kamera/video acilamadi: ' + a.kaynak)
