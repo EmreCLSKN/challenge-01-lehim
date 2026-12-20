@@ -12,8 +12,77 @@ import tahta
 KALIBRASYON = Path(__file__).resolve().parent.parent / "ayarlar" / "kalibrasyon.json"
 
 
-def kamera_ac(kaynak: str, genislik: int = 1280, yukseklik: int = 720) -> cv2.VideoCapture:
-    """kaynak: '0', '/dev/video2' ya da GStreamer boru hattı (ör. CSI IMX219 için)."""
+class HikrobotKamera:
+    """USB3 Vision kamera (Hikrobot MV-CU020-90UC) için cv2.VideoCapture benzeri sarmalayıcı.
+
+    Kamera UVC değildir, /dev/video* olarak görünmez; görüntü Aravis ile alınır
+    (apt: aravis-tools gir1.2-aravis-0.8 python3-gi). Ham Bayer (BayerGB8) görüntü
+    OpenCV ile BGR'ye çevrilir. GenICam ve OpenCV Bayer adları bir satır kaydığı için
+    GenICam BayerGB8 -> cv2.COLOR_BayerGR2BGR.
+    """
+
+    BAYER = {"BayerGB8": cv2.COLOR_BayerGR2BGR, "BayerRG8": cv2.COLOR_BayerBG2BGR,
+             "BayerGR8": cv2.COLOR_BayerGB2BGR, "BayerBG8": cv2.COLOR_BayerRG2BGR}
+
+    def __init__(self, pozlama_us: float = 20000, fps: float = 10):
+        import gi
+        gi.require_version("Aravis", "0.8")
+        from gi.repository import Aravis
+        self._A = Aravis
+        self.cam = Aravis.Camera.new(None)
+        for ayar in (lambda: self.cam.set_exposure_time_auto(Aravis.Auto.OFF),
+                     lambda: self.cam.set_exposure_time(pozlama_us),
+                     lambda: self.cam.set_gain_auto(Aravis.Auto.CONTINUOUS),
+                     lambda: self.cam.set_string("BalanceWhiteAuto", "Continuous"),
+                     lambda: self.cam.set_frame_rate(fps)):
+            try:
+                ayar()
+            except Exception:  # bazı modellerde bazı ayarlar yok
+                pass
+        self.donusum = self.BAYER.get(self.cam.get_pixel_format_as_string())
+        self.akis = self.cam.create_stream(None, None)
+        for _ in range(4):
+            self.akis.push_buffer(Aravis.Buffer.new_allocate(self.cam.get_payload()))
+        self.cam.start_acquisition()
+        self._acik = True
+
+    def isOpened(self) -> bool:
+        return self._acik
+
+    def grab(self) -> bool:
+        return True  # read() zaten kuyruktaki en güncel kareyi döndürür
+
+    def set(self, *_):
+        return False
+
+    def read(self):
+        A = self._A
+        son = None
+        while True:  # kuyruktakileri boşalt, en günceli al
+            b = self.akis.try_pop_buffer() if son is not None else self.akis.timeout_pop_buffer(2_000_000)
+            if b is None:
+                break
+            if b.get_status() == A.BufferStatus.SUCCESS:
+                h, w = b.get_image_height(), b.get_image_width()
+                son = np.frombuffer(b.get_data(), np.uint8).reshape(h, w).copy()
+            self.akis.push_buffer(b)
+            if son is None:
+                continue
+        if son is None:
+            return False, None
+        img = cv2.cvtColor(son, self.donusum) if self.donusum is not None else cv2.cvtColor(son, cv2.COLOR_GRAY2BGR)
+        return True, img
+
+    def release(self):
+        if self._acik:
+            self.cam.stop_acquisition()
+            self._acik = False
+
+
+def kamera_ac(kaynak: str, genislik: int = 1280, yukseklik: int = 720):
+    """kaynak: 'hikrobot' (USB3 Vision, Aravis), '0', '/dev/video2' ya da GStreamer boru hattı."""
+    if kaynak in ("hikrobot", "aravis"):
+        return HikrobotKamera()
     if kaynak.isdigit():
         cap = cv2.VideoCapture(int(kaynak), cv2.CAP_V4L2)
     elif "!" in kaynak:

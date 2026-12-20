@@ -1,0 +1,490 @@
+#!/usr/bin/env python3
+"""Kartta çalışan web paneli: canlı görüntü, köşe kalibrasyonu, 64 karenin model tahmini.
+
+Tarayıcıdan http://<kart>:8080 açılır. Panelden:
+  - köşeler görüntüye tıklanarak (a8, h8, h1, a1 sırasıyla) ya da boş tahtada otomatik bulunur,
+  - beklenen pozisyon (FEN) yazılırsa her karenin doğru/yanlış okunduğu gösterilir,
+  - "Kaydet" o anki fotoğrafı ve FEN'i ~/veri/kamera/<oturum>/ altına yazar (test/eğitim verisi),
+  - rehberli toplama: panel her adımda 2-3 taşın nereye konacağını düzeltilmiş tahtada mavi okla
+    gösterir. Tahtadaki boş/dolu ve renk dağılımı hedefle aynı olup 5 sn öyle kalınca fotoğraf
+    kendiliğinden çekilir (bip)
+    ve hedef FEN ile etiketlenir. Taş türünü model henüz iyi ayırmadığı için tür kontrol edilmez.
+
+TIDL için root gerekir:  sudo python3 src/panel.py --kamera hikrobot
+(/opt/t3-edgeai-env kendiliğinden yüklenir; "sudo su; source ..." gerekmez.)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+ORTAM = Path("/opt/t3-edgeai-env")
+
+
+def edgeai_ortamini_yukle():
+    """sudo ortam değişkenlerini sildiği için /opt/t3-edgeai-env'i yükleyip süreci yeniden başlatır."""
+    if os.environ.get("PANEL_ORTAM") or not ORTAM.exists():
+        return
+    try:
+        cikti = subprocess.run(["bash", "-c", 'source "$1" >/dev/null 2>&1 && env -0', "bash", str(ORTAM)],
+                               capture_output=True, check=True).stdout
+    except subprocess.CalledProcessError:
+        return
+    ortam = dict(os.environ)
+    for satir in cikti.split(b"\0"):
+        if b"=" in satir:
+            a, d = satir.split(b"=", 1)
+            ortam[os.fsdecode(a)] = os.fsdecode(d)
+    ortam["PANEL_ORTAM"] = "1"
+    os.execve(sys.executable, [sys.executable, *sys.argv], ortam)
+
+
+edgeai_ortamini_yukle()
+
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kamera  # noqa: E402
+import tahta  # noqa: E402
+from model import KareSiniflandirici  # noqa: E402
+
+BASLANGIC = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"
+KAYIT = Path(os.environ.get("SUDO_USER") and f"/home/{os.environ['SUDO_USER']}" or str(Path.home())) / "veri" / "kamera"
+
+
+class Durum:
+    def __init__(self):
+        self.kilit = threading.Lock()
+        self.goruntu = None          # son kamera karesi (BGR)
+        self.goruntu_zaman = 0.0
+        self.koseler = None          # a8,h8,h1,a1
+        self.tahminler = None        # 64 sınıf adı
+        self.guven = None            # 64 olasılık
+        self.duz = None              # düzeltilmiş tahta görüntüsü
+        self.sure_ms = 0.0
+        self.beklenen = BASLANGIC
+        self.mesaj = ""
+        self.kayit_sayisi = 0
+
+
+D = Durum()
+
+SEMBOL_AD = {"P": "piyon", "N": "at", "B": "fil", "R": "kale", "Q": "vezir", "K": "şah"}
+# Türkçe ek: rakamın okunuşuna göre ('den/'ten, 'e/'ye/'ya)
+EK_DEN = {"1": "'den", "2": "'den", "3": "'ten", "4": "'ten", "5": "'ten", "6": "'dan", "7": "'den", "8": "'den"}
+EK_E = {"1": "'e", "2": "'ye", "3": "'e", "4": "'e", "5": "'e", "6": "'ya", "7": "'ye", "8": "'e"}
+
+
+def renk_deseni(etiketler) -> list[str]:
+    return ["bos" if e == "bos" else e.split("_")[0] for e in etiketler]
+
+
+def tahtadan_fen(t: dict[str, str]) -> str:
+    return tahta.etiketlerden_fen([tahta.SEMBOL_SINIF.get(t.get(tahta.kare_adi(i), ""), "bos") for i in range(64)])
+
+
+def dizi_uret(adim_sayisi: int, tohum: int, baslangic: str = BASLANGIC) -> list[dict]:
+    """Başlangıç dizilişinden her adımda 2-3 taşı rastgele boş karelere taşıyan dizi.
+
+    Satranç kuralı aranmaz: amaç her taş türünü tahtanın farklı yerlerinde, açık ve koyu
+    karelerde görmektir. Piyon dışındaki taşlar (modelin zorlandığı türler) daha sık seçilir.
+    """
+    import random
+    rng = random.Random(tohum)
+    t = tahta.fen_tahta(baslangic)
+    dizi = [{"fen": tahtadan_fen(t), "hamleler": [], "talimat": "Başlangıç dizilişini kur."}]
+    hareket = {k: 0 for k in t}  # karedeki taş kaç kez taşındı (taşla birlikte taşınır)
+    temel = {"P": 1, "N": 4, "B": 4, "R": 4, "Q": 10, "K": 10}  # vezir/şah tek: daha sık
+    kare_rengi = lambda k: (ord(k[0]) + int(k[1])) % 2  # noqa: E731
+    for _ in range(adim_sayisi - 1):
+        kareler = list(t)
+        agirlik = [temel[t[k].upper()] / (1 + hareket[k]) ** 2 for k in kareler]
+        secilen = []
+        for _ in range(rng.choice((2, 3))):
+            k = rng.choices(kareler, agirlik)[0]
+            if k not in secilen:
+                secilen.append(k)
+        hamleler, yazilar = [], []
+        for k in secilen:
+            bos = [tahta.kare_adi(i) for i in range(64) if tahta.kare_adi(i) not in t]
+            karsi = [b for b in bos if kare_rengi(b) != kare_rengi(k)]
+            hedef = rng.choice(karsi if karsi and rng.random() < 0.8 else bos)  # çoğunlukla öbür renk kare
+            sembol = t.pop(k)
+            t[hedef] = sembol
+            hareket[hedef] = hareket.pop(k) + 1
+            renk = "Beyaz" if sembol.isupper() else "Siyah"
+            hamleler.append([k, hedef])
+            yazilar.append(f"{renk} {SEMBOL_AD[sembol.upper()]}, {k}{EK_DEN[k[1]]} {hedef}{EK_E[hedef[1]]}.")
+        dizi.append({"fen": tahtadan_fen(t), "hamleler": hamleler, "talimat": " ".join(yazilar)})
+    return dizi
+
+
+class Toplama:
+    def __init__(self):
+        self.aktif = False
+        self.dizi: list[dict] = []
+        self.adim = 0
+        self.klasor: Path | None = None
+        self.eslesme = 0.0        # desenin hedefe uymaya başladığı an (0: uymuyor)
+        self.kayit_no = 0         # her kayıtta artar (tarayıcı ses için izler)
+        self.duraklat = False
+
+
+T = Toplama()
+BEKLEME_SN = 5.0  # desen hedefe bu kadar süre uyunca çek (el çekilsin, taşlar otursun)
+
+
+def kamera_dongusu(kaynak: str):
+    cap = kamera.kamera_ac(kaynak)
+    while True:
+        ok, img = cap.read()
+        if ok:
+            with D.kilit:
+                D.goruntu, D.goruntu_zaman = img, time.time()
+        else:
+            time.sleep(0.05)
+
+
+def model_dongusu(model: KareSiniflandirici):
+    while True:
+        with D.kilit:
+            img, koseler = D.goruntu, D.koseler
+        if img is None or koseler is None:
+            time.sleep(0.1)
+            continue
+        duz = tahta.duzlestir(img, koseler)
+        kesitler = tahta.kare_kesitleri(duz)
+        t0 = time.perf_counter()
+        p = model.olasiliklar(kesitler)
+        sure = (time.perf_counter() - t0) * 1000
+        tahmin = [tahta.SINIFLAR[i] for i in p.argmax(1)]
+        with D.kilit:
+            D.duz = duz
+            D.tahminler = tahmin
+            D.guven = p.max(1).tolist()
+            D.sure_ms = sure
+        if T.aktif and not T.duraklat and T.adim < len(T.dizi):
+            hedef = tahta.fen_etiketleri(T.dizi[T.adim]["fen"])
+            if renk_deseni(hedef) == renk_deseni(tahmin):
+                if not T.eslesme:
+                    T.eslesme = time.time()
+                elif time.time() - T.eslesme >= BEKLEME_SN:
+                    toplama_kaydet(img, koseler)
+            else:
+                T.eslesme = 0.0
+        time.sleep(0.05)
+
+
+def toplama_kaydet(img, koseler):
+    adim = T.dizi[T.adim]
+    ad = f"adim-{T.adim:03d}"
+    cv2.imwrite(str(T.klasor / f"{ad}.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    (T.klasor / f"{ad}.json").write_text(json.dumps(
+        {"fen": adim["fen"], "koseler": np.asarray(koseler).tolist(), "sira": "a8,h8,h1,a1"}, indent=1))
+    sahiplik(T.klasor / f"{ad}.jpg", T.klasor / f"{ad}.json")
+    T.adim += 1
+    T.eslesme = 0
+    T.kayit_no += 1
+    if T.adim >= len(T.dizi):
+        T.aktif = False
+    with D.kilit:
+        D.kayit_sayisi += 1
+        if T.adim < len(T.dizi):
+            D.beklenen = T.dizi[T.adim]["fen"]
+
+
+def sahiplik(*yollar):
+    """sudo ile çalışırken dosyalar root'a değil asıl kullanıcıya ait olsun."""
+    if os.environ.get("SUDO_UID"):
+        for f in yollar:
+            os.chown(f, int(os.environ["SUDO_UID"]), int(os.environ["SUDO_GID"]))
+
+
+def toplama_basla(adim_sayisi: int, tohum: int) -> str:
+    oturum = KAYIT / time.strftime("toplama-%Y%m%d-%H%M%S")
+    oturum.mkdir(parents=True, exist_ok=True)
+    sahiplik(oturum.parent, oturum)
+    T.dizi = dizi_uret(adim_sayisi, tohum)
+    (oturum / "dizi.json").write_text(json.dumps({"tohum": tohum, "dizi": T.dizi}, ensure_ascii=False, indent=1))
+    sahiplik(oturum / "dizi.json")
+    T.klasor, T.adim, T.eslesme, T.aktif, T.duraklat = oturum, 0, 0, True, False
+    with D.kilit:
+        D.beklenen = T.dizi[0]["fen"]
+    return f"Toplama başladı: {adim_sayisi} adım, {oturum}"
+
+
+def canli_jpg(genislik=1024) -> bytes:
+    with D.kilit:
+        img, koseler = D.goruntu, D.koseler
+    if img is None:
+        img = np.zeros((600, 1024, 3), np.uint8)
+    img = img.copy()
+    if koseler is not None:
+        p = np.int32(koseler)
+        cv2.polylines(img, [p], True, (0, 255, 0), 3)
+        for ad, (x, y) in zip(("a8", "h8", "h1", "a1"), p):
+            cv2.circle(img, (int(x), int(y)), 10, (0, 0, 255), -1)
+            cv2.putText(img, ad, (int(x) + 12, int(y) - 12), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 0, 255), 3)
+    o = genislik / img.shape[1]
+    img = cv2.resize(img, None, fx=o, fy=o, interpolation=cv2.INTER_AREA)
+    return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
+
+
+def duz_jpg() -> bytes:
+    with D.kilit:
+        duz, tah, beklenen = D.duz, D.tahminler, D.beklenen
+    if duz is None:
+        duz = np.zeros((512, 512, 3), np.uint8)
+    img = duz.copy()
+    if tah is not None:
+        n = img.shape[0]
+        k = tahta.KENAR * tahta.KARE_PX
+        kare = (n - 2 * k) / 8
+        try:
+            dogru_etiket = tahta.fen_etiketleri(beklenen) if beklenen else None
+        except Exception:
+            dogru_etiket = None
+        for i, s in enumerate(tah):
+            r, c = divmod(i, 8)
+            x0, y0 = int(k + c * kare), int(k + r * kare)
+            if dogru_etiket is not None and dogru_etiket[i] != s:
+                cv2.rectangle(img, (x0 + 2, y0 + 2), (int(x0 + kare) - 2, int(y0 + kare) - 2), (0, 0, 255), 3)
+            sembol = tahta.SINIF_SEMBOL.get(s, "")
+            if sembol:
+                renk = (255, 255, 255) if sembol.isupper() else (0, 0, 0)
+                kenar_renk = (0, 0, 0) if sembol.isupper() else (255, 255, 255)
+                for kalin, rr in ((4, kenar_renk), (2, renk)):
+                    cv2.putText(img, sembol, (x0 + 4, int(y0 + kare) - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.7, rr, kalin)
+    if T.aktif and T.adim < len(T.dizi):
+        n = img.shape[0]
+        k = tahta.KENAR * tahta.KARE_PX
+        kare = (n - 2 * k) / 8
+
+        def merkez(ad):
+            return (int(k + ("abcdefgh".index(ad[0]) + 0.5) * kare), int(k + (8 - int(ad[1]) + 0.5) * kare))
+        for kaynak, hedef in T.dizi[T.adim]["hamleler"]:
+            a, b = merkez(kaynak), merkez(hedef)
+            cv2.circle(img, a, int(kare * 0.42), (255, 140, 0), 3)
+            cv2.rectangle(img, (b[0] - int(kare / 2) + 3, b[1] - int(kare / 2) + 3),
+                          (b[0] + int(kare / 2) - 3, b[1] + int(kare / 2) - 3), (255, 140, 0), 4)
+            cv2.arrowedLine(img, a, b, (255, 255, 255), 9, tipLength=0.08)
+            cv2.arrowedLine(img, a, b, (255, 140, 0), 5, tipLength=0.08)
+    return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()
+
+
+def bilgi() -> dict:
+    with D.kilit:
+        tah, guven, beklenen = D.tahminler, D.guven, D.beklenen
+        d = {"saglayici": MODEL.saglayici, "sure_ms": round(D.sure_ms, 1), "kalibre": D.koseler is not None,
+             "beklenen": beklenen, "mesaj": D.mesaj, "kayit_sayisi": D.kayit_sayisi,
+             "kamera_yasi": round(time.time() - D.goruntu_zaman, 1) if D.goruntu_zaman else None}
+    if T.dizi:
+        d["toplama"] = {"aktif": T.aktif, "adim": T.adim, "toplam": len(T.dizi), "kayit_no": T.kayit_no,
+                        "duraklat": T.duraklat,
+                        "kalan": round(max(0.0, BEKLEME_SN - (time.time() - T.eslesme)), 1) if T.eslesme else None,
+                        "talimat": T.dizi[T.adim]["talimat"] if T.adim < len(T.dizi) else "Toplama bitti.",
+                        "hamleler": T.dizi[T.adim]["hamleler"] if T.adim < len(T.dizi) else [],
+                        "klasor": str(T.klasor)}
+    if tah is not None:
+        d["okunan_fen"] = tahta.etiketlerden_fen(tah)
+        d["en_dusuk_guven"] = round(min(guven), 3)
+        try:
+            dogru = tahta.fen_etiketleri(beklenen)
+            hata = [tahta.kare_adi(i) + f": {dogru[i]} -> {tah[i]}" for i in range(64) if dogru[i] != tah[i]]
+            d["dogru"] = 64 - len(hata)
+            d["hatalar"] = hata
+            dd, tt = renk_deseni(dogru), renk_deseni(tah)
+            d["desen_farki"] = [tahta.kare_adi(i) for i in range(64) if dd[i] != tt[i]]
+        except Exception:
+            pass
+    return d
+
+
+def kaydet() -> str:
+    with D.kilit:
+        img, koseler, beklenen = D.goruntu, D.koseler, D.beklenen
+    if img is None or koseler is None:
+        return "Kaydedilemedi: görüntü ya da kalibrasyon yok"
+    oturum = KAYIT / time.strftime("%Y%m%d")
+    oturum.mkdir(parents=True, exist_ok=True)
+    ad = time.strftime("%H%M%S")
+    cv2.imwrite(str(oturum / f"{ad}.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    (oturum / f"{ad}.json").write_text(json.dumps(
+        {"fen": beklenen, "koseler": np.asarray(koseler).tolist(), "sira": "a8,h8,h1,a1"}, indent=1))
+    if os.environ.get("SUDO_UID"):
+        for f in [oturum.parent, oturum, oturum / f"{ad}.jpg", oturum / f"{ad}.json"]:
+            os.chown(f, int(os.environ["SUDO_UID"]), int(os.environ["SUDO_GID"]))
+    with D.kilit:
+        D.kayit_sayisi += 1
+    return f"Kaydedildi: {oturum / ad}.jpg"
+
+
+SAYFA = """<!doctype html><html lang=tr><head><meta charset=utf-8><title>gambit-edge paneli</title>
+<style>
+body{background:#14161a;color:#e8e8e8;font-family:system-ui,sans-serif;margin:0;padding:12px}
+h1{font-size:20px;margin:0 0 8px}.satir{display:flex;gap:12px;flex-wrap:wrap}
+.kutu{background:#1e2127;border-radius:8px;padding:10px}
+#canli{max-width:62vw;cursor:crosshair}#duz{width:30vw;max-width:520px}
+button{background:#2f6fde;color:#fff;border:0;border-radius:6px;padding:8px 12px;margin:2px;cursor:pointer}
+button.gri{background:#444}input{width:100%;padding:6px;background:#111;color:#eee;border:1px solid #444;border-radius:4px}
+.buyuk{font-size:28px;font-weight:600}.iyi{color:#5fd068}.kotu{color:#ff6b6b}small{color:#999}
+</style></head><body>
+<h1>gambit-edge · kamera ve model paneli</h1>
+<div class=satir>
+ <div class=kutu><img id=canli src="/canli.jpg"><br>
+  <small id=ipucu></small><br>
+  <button onclick="tiklamaBasla()">Köşeleri tıklayarak seç</button>
+  <button class=gri onclick="komut('/otomatik')">Otomatik bul (boş tahta)</button>
+ </div>
+ <div class=kutu><img id=duz src="/duz.jpg"><br>
+  <div class=buyuk id=skor>–</div>
+  <div id=durum></div>
+  <p><small>Beklenen pozisyon (FEN, yalnız taş dizilişi):</small>
+  <input id=fen onchange="komut('/beklenen?fen='+encodeURIComponent(this.value))">
+  <button class=gri onclick="fenAyarla('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR')">Başlangıç</button>
+  <button class=gri onclick="fenAyarla('8/8/8/8/8/8/8/8')">Boş tahta</button>
+  <button onclick="komut('/kaydet')">Kaydet (fotoğraf + FEN)</button></p>
+  <div id=mesaj></div><div id=hatalar style="font-size:13px;color:#ff9b9b"></div>
+ </div>
+ <div class=kutu style="min-width:320px;max-width:420px">
+  <div style="font-size:18px;font-weight:600">Rehberli veri toplama</div>
+  <small>Her adımda 2-3 taşın yeri değişir: sağdaki tahtada mavi oklarla gösterilir. Taşları koyup
+  elini çekince, boş/dolu ve renkler hedefle aynıysa 5 sn sonra fotoğraf çekilir ve bip sesi gelir.</small><br>
+  Adım sayısı: <input id=adimsay value=30 style="width:60px">
+  <button onclick="toplamaBasla()">Başlat</button>
+  <button class=gri onclick="komut('/toplama/duraklat')">Duraklat / devam</button>
+  <button class=gri onclick="komut('/toplama/atla')">Elle çek</button>
+  <div id=adim class=buyuk style="margin-top:8px">–</div>
+  <div id=talimat style="font-size:22px;line-height:1.35;margin:6px 0"></div>
+  <div id=bekleme></div>
+ </div>
+</div>
+<script>
+let noktalar=null;const adlar=["a8","h8","h1","a1"];
+function tiklamaBasla(){noktalar=[];ipucu()}
+function ipucu(){document.getElementById('ipucu').textContent=noktalar&&noktalar.length<4?
+ 'Şimdi '+adlar[noktalar.length]+' köşesine tıkla (tahtanın dış köşesi, kareli alanın köşesi)':''}
+document.getElementById('canli').onclick=e=>{if(!noktalar)return;const im=e.target,r=im.getBoundingClientRect();
+ noktalar.push([(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]);ipucu();
+ if(noktalar.length==4){komut('/koseler?n='+encodeURIComponent(JSON.stringify(noktalar)));noktalar=null;ipucu()}}
+function fenAyarla(f){document.getElementById('fen').value=f;komut('/beklenen?fen='+encodeURIComponent(f))}
+let sonKayit=null;
+function bip(){try{const c=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.frequency.value=880;
+ g.gain.value=0.2;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+0.15)}catch(e){}}
+function toplamaBasla(){bip();
+ komut('/toplama/basla?n='+document.getElementById('adimsay').value)}
+function komut(u){fetch(u).then(r=>r.text()).then(t=>document.getElementById('mesaj').textContent=t)}
+let ilk=true;
+setInterval(()=>{const t=Date.now();document.getElementById('canli').src='/canli.jpg?'+t;
+ document.getElementById('duz').src='/duz.jpg?'+t;
+ fetch('/bilgi').then(r=>r.json()).then(d=>{
+  if(ilk){document.getElementById('fen').value=d.beklenen;ilk=false}
+  const s=document.getElementById('skor');
+  if(d.dogru!==undefined){s.textContent=d.dogru+' / 64 kare doğru';s.className='buyuk '+(d.dogru==64?'iyi':'kotu')}
+  else s.textContent=d.kalibre?'okunuyor…':'Önce köşeleri seç';
+  document.getElementById('durum').innerHTML='Hızlandırıcı: <b>'+d.saglayici+'</b> · 64 kare: <b>'+d.sure_ms+
+   ' ms</b> · en düşük güven: '+(d.en_dusuk_guven??'–')+' · kayıt: '+d.kayit_sayisi+
+   (d.kamera_yasi>2?' · <span class=kotu>kamera görüntüsü gelmiyor</span>':'');
+  document.getElementById('hatalar').innerHTML=(d.hatalar||[]).join('<br>');
+  const t=d.toplama;if(t){
+   document.getElementById('adim').textContent='Adım '+Math.min(t.adim+1,t.toplam)+' / '+t.toplam+(t.duraklat?' (duraklatıldı)':'');
+   document.getElementById('talimat').textContent=t.talimat;
+   const fark=d.desen_farki||[];
+   document.getElementById('bekleme').innerHTML=!t.aktif?'':fark.length?
+    '<span class=kotu>Henüz uymayan kareler: '+fark.join(', ')+'</span>':
+    '<span class=iyi>Uyuyor, elini çek: '+(t.kalan??'…')+' sn</span>';
+   if(sonKayit!==null&&t.kayit_no!==sonKayit)bip();sonKayit=t.kayit_no;}
+ })},500);
+</script></body></html>"""
+
+
+class Isleyici(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def gonder(self, govde: bytes, tur: str):
+        self.send_response(200)
+        self.send_header("Content-Type", tur)
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(govde)
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        if u.path == "/canli.jpg":
+            return self.gonder(canli_jpg(), "image/jpeg")
+        if u.path == "/duz.jpg":
+            return self.gonder(duz_jpg(), "image/jpeg")
+        if u.path == "/bilgi":
+            return self.gonder(json.dumps(bilgi(), ensure_ascii=False).encode(), "application/json")
+        if u.path == "/koseler":
+            with D.kilit:
+                h, w = D.goruntu.shape[:2]
+            n = np.float32(json.loads(q["n"][0])) * [w, h]
+            with D.kilit:
+                D.koseler = n
+            kamera.kalibrasyon_yaz(n)
+            return self.gonder("Köşeler kaydedildi".encode(), "text/plain; charset=utf-8")
+        if u.path == "/otomatik":
+            with D.kilit:
+                img = D.goruntu
+            k = kamera.otomatik_koseler(img) if img is not None else None
+            if k is None:
+                return self.gonder("Bulunamadı: tahta boş ve tamamı görünür olmalı".encode(), "text/plain; charset=utf-8")
+            with D.kilit:
+                D.koseler = np.float32(k)
+            kamera.kalibrasyon_yaz(k)
+            return self.gonder("Köşeler otomatik bulundu (beyaz taraf altta varsayıldı)".encode(),
+                               "text/plain; charset=utf-8")
+        if u.path == "/beklenen":
+            with D.kilit:
+                D.beklenen = q.get("fen", [""])[0].split(" ")[0]
+            return self.gonder("Beklenen pozisyon ayarlandı".encode(), "text/plain; charset=utf-8")
+        if u.path == "/toplama/basla":
+            n = int(q.get("n", ["30"])[0])
+            tohum = int(q.get("tohum", [str(int(time.time()))])[0])
+            return self.gonder(toplama_basla(n, tohum).encode(), "text/plain; charset=utf-8")
+        if u.path == "/toplama/duraklat":
+            T.duraklat = not T.duraklat
+            T.eslesme = 0
+            return self.gonder(("Duraklatıldı" if T.duraklat else "Devam").encode(), "text/plain; charset=utf-8")
+        if u.path == "/toplama/atla":
+            if T.aktif and T.adim < len(T.dizi):
+                with D.kilit:
+                    img, koseler = D.goruntu, D.koseler
+                toplama_kaydet(img, koseler)
+            return self.gonder("Elle kaydedildi".encode(), "text/plain; charset=utf-8")
+        if u.path == "/kaydet":
+            return self.gonder(kaydet().encode(), "text/plain; charset=utf-8")
+        return self.gonder(SAYFA.encode(), "text/html; charset=utf-8")
+
+
+def main():
+    global MODEL
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--kamera", default="hikrobot")
+    ap.add_argument("--port", type=int, default=8080)
+    ap.add_argument("--cpu", action="store_true")
+    a = ap.parse_args()
+    MODEL = KareSiniflandirici(cpu=a.cpu)
+    print(f"Model: {MODEL.saglayici}", flush=True)
+    if kamera.KALIBRASYON.exists():
+        D.koseler = kamera.kalibrasyon_oku()
+    threading.Thread(target=kamera_dongusu, args=(a.kamera,), daemon=True).start()
+    threading.Thread(target=model_dongusu, args=(MODEL,), daemon=True).start()
+    print(f"Panel: http://0.0.0.0:{a.port}", flush=True)
+    ThreadingHTTPServer(("0.0.0.0", a.port), Isleyici).serve_forever()
+
+
+if __name__ == "__main__":
+    main()
