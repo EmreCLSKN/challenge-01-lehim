@@ -71,7 +71,7 @@ Sınıf başına AP50 (emülasyon): teneke 0,47, pet şişe 0,58, kağıt 0,35, 
 
 ## Demo videosu
 
-Demo, kartta C7x üzerinde `src/kamera.py` ile test-seti görüntülerinden (kayıtlı görüntü, canlı kamera değil) çekilmiştir. Bağlantı eklenecek.
+Demo, kartta C7x üzerinde `src/kamera.py` ile test-seti görüntülerinden (kayıtlı görüntü, canlı kamera değil) çekilmiştir. Video: https://youtu.be/HUxRaWlkAH8
 
 ## Bu yarışmadaki katkı
 
@@ -83,9 +83,14 @@ Claude Code: model ve veri seti araştırması, veri hazırlama, eğitim, derlem
 
 ## Takım ve lisans
 
-- **Takım:** sifir-atik-tespiti
-- **Takım Kaptanı:** Mustafaisa027
-- **Üyeler:** Mustafaisa027
+- **Takım:** Sıfır Atık Tespiti ([takım tanıtımı](TAKIM.md))
+- **Takım Kaptanı:** Mustafa İsa Oruçtutan
+- **Üyeler:**
+  - Mustafa İsa Oruçtutan: takım kaptanı
+  - Umut Zaif: gömülü yazılım
+  - Muhammed Soysal: görüntü işleme
+  - Şeymus Elik: model eğitimi
+  - Bedirhan Şakalar: donanım entegrasyonu
 - **Danışman:** yok
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
 - **Üçüncü taraf model, veri seti ve kütüphaneler:**
