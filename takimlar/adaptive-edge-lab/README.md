@@ -49,7 +49,7 @@ Bu komut kart demosunu tekrarlar; iki komut demo klibindeki 7. ve 120. örnek ka
 
 ## Demo videosu
 
-[T3 Gemstone O1 demo videosu (YouTube)](https://youtu.be/yPrwqgURhRU)
+[T3 Gemstone O1 kesintisiz, sessiz ekran kaydı (YouTube)](https://youtu.be/1mjx-Fm2TYs)
 
 ## Bu yarışmadaki katkı
 
