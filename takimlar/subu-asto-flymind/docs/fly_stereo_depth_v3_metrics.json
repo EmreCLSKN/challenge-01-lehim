@@ -1,0 +1,89 @@
+{
+  "train_time_sec": 149.78,
+  "input_hw": [
+    72,
+    128
+  ],
+  "ommatidia_grid_hw": [
+    36,
+    128
+  ],
+  "edge_params": 4361,
+  "onnx_size_kb": 223.03,
+  "onnx_ops": [
+    "Add",
+    "AveragePool",
+    "Clip",
+    "Concat",
+    "Constant",
+    "Conv",
+    "Div",
+    "Exp",
+    "Log",
+    "Mul",
+    "Neg",
+    "ReduceMean",
+    "ReduceSum",
+    "Relu",
+    "Slice",
+    "Softmax",
+    "Sqrt",
+    "Squeeze",
+    "Sub",
+    "Unsqueeze"
+  ],
+  "cpu_1thread_latency_ms": 2.897,
+  "cpu_1thread_fps": 345.2,
+  "folded_max_diff": 0.0,
+  "ort_max_diff": 8.940696716308594e-08,
+  "connectome_zero_leak_max": 0.0,
+  "dale_law_violation_ratio": 0.0,
+  "training_samples": 150,
+  "holdout_samples": 50,
+  "holdout_mae_m": 1.4246,
+  "holdout_abs_rel_pct": 47.64,
+  "holdout_pearson_r": 0.6137,
+  "constant_mean_baseline_mae_m": 2.358,
+  "mono_shift_diff_m": 3.1456,
+  "bands": {
+    "0.4-1.2m": {
+      "count": 9,
+      "truth_mean_m": 0.782,
+      "pred_mean_m": 1.527,
+      "mae_m": 0.765,
+      "abs_rel_pct": 94.7
+    },
+    "1.2-2.5m": {
+      "count": 11,
+      "truth_mean_m": 1.8,
+      "pred_mean_m": 0.988,
+      "mae_m": 0.812,
+      "abs_rel_pct": 46.2
+    },
+    "2.5-4.5m": {
+      "count": 4,
+      "truth_mean_m": 3.244,
+      "pred_mean_m": 3.423,
+      "mae_m": 1.345,
+      "abs_rel_pct": 40.4
+    },
+    "4.5-7.5m": {
+      "count": 26,
+      "truth_mean_m": 5.615,
+      "pred_mean_m": 3.891,
+      "mae_m": 1.924,
+      "abs_rel_pct": 33.1
+    }
+  },
+  "synthetic_sweep": {
+    "0.55m": 0.546,
+    "0.80m": 0.794,
+    "1.20m": 1.19,
+    "1.80m": 1.788,
+    "2.50m": 2.506,
+    "3.50m": 3.587,
+    "5.00m": 5.314,
+    "6.50m": 6.526
+  },
+  "truth_source": "StereoSGBM pseudo-label across 3 live capture sessions"
+}
