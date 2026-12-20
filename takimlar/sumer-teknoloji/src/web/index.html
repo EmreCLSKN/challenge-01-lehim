@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WireGuardia</title>
+<link rel="icon" href="/assets/img/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/css/panel.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- top status bar -->
+  <header class="topbar">
+    <div class="brand">
+      <img src="/assets/img/logo.svg" alt="">
+      <div><b>WIREGUARDIA</b><span>IDS · T3-GEM-O1</span></div>
+    </div>
+    <div class="top-items">
+      <div class="top-item"><span class="dot" id="tConn"></span>
+        <div><small>Source</small><div class="value" id="tSource">connecting…</div></div></div>
+      <div class="top-item"><canvas id="tSpark" width="96" height="26"></canvas>
+        <div><small>Traffic</small><div class="value" id="tTraffic">–</div></div></div>
+      <div class="top-item"><span class="alarm-badge" id="tAlerts">0</span>
+        <div><small>Active alerts</small><div class="value" id="tAlertsSub">last 60 s</div></div></div>
+      <div class="top-item"><div><small>Model</small><div class="value" id="tModel">–</div></div></div>
+      <div class="top-item"><div><small>SoC temperature</small><div class="value" id="tTemp">–</div></div></div>
+    </div>
+    <div class="top-right">
+      <span class="mono muted" id="tClock">--:--:--</span>
+      <span class="user" id="tUser"></span>
+      <button class="btn" id="logout" type="button">Sign out</button>
+    </div>
+  </header>
+
+  <!-- side navigation -->
+  <aside class="side">
+    <nav>
+      <div class="section-title">Monitoring</div>
+      <a data-go="overview" class="selected"><svg viewBox="0 0 16 16"><path d="M2 2h5v5H2zM9 2h5v3H9zM9 7h5v7H9zM2 9h5v5H2z"/></svg>Overview</a>
+      <a data-go="alerts"><svg viewBox="0 0 16 16"><path d="M8 1.5 1.5 13.5h13L8 1.5zM8 6v3.5M8 11.3v.2"/></svg>Alerts<span class="count" id="nAlerts">0</span></a>
+      <a data-go="devices"><svg viewBox="0 0 16 16"><path d="M2 3h12v7H2zM5.5 13h5M8 10v3"/></svg>Devices<span class="count" id="nDevices">0</span></a>
+      <a data-go="packets"><svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h8"/></svg>Live packets</a>
+      <div class="section-title">Administration</div>
+      <a data-go="recording"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2"/></svg>Data capture</a>
+      <a data-go="system"><svg viewBox="0 0 16 16"><path d="M5 1.5v2M11 1.5v2M5 12.5v2M11 12.5v2M1.5 5h2M1.5 11h2M12.5 5h2M12.5 11h2M3.5 3.5h9v9h-9z"/></svg>System &amp; model</a>
+    </nav>
+    <div class="side-foot">
+      <div>Uptime: <span class="mono" id="sUptime">–</span></div>
+      <div>Decision: per source IP, every 1 s</div>
+    </div>
+  </aside>
+
+  <main class="content">
+    <div class="error-banner hidden" id="errorBanner"></div>
+
+    <!-- OVERVIEW -->
+    <section class="view" data-view="overview">
+      <div class="page-head"><div><h1>Overview</h1><p id="ovSub">Network traffic and detection status</p></div></div>
+      <div class="kpis">
+        <div class="kpi"><small>Packets / s</small><div class="v" id="kPps">–</div><div class="sub">last window</div></div>
+        <div class="kpi"><small>Bandwidth</small><div class="v" id="kBw">–</div><div class="sub" id="kTotal">–</div></div>
+        <div class="kpi"><small>Active hosts</small><div class="v" id="kHosts">–</div><div class="sub">sending traffic in last window</div></div>
+        <div class="kpi"><small>Active alerts</small><div class="v" id="kAlerts">–</div><div class="sub" id="kAlertsSub">last 60 s</div></div>
+        <div class="kpi"><small>Inference latency</small><div class="v" id="kLat">–</div><div class="sub" id="kLatSub">–</div></div>
+        <div class="kpi"><small>Total inferences</small><div class="v" id="kInf">–</div><div class="sub" id="kBackend">–</div></div>
+      </div>
+      <div class="grid two-one">
+        <div class="panel">
+          <div class="panel-head"><h2>Traffic</h2><div class="extra">packets/s · last 2 min · <span class="sev s-high"></span>seconds with alerts</div></div>
+          <div class="panel-body"><canvas class="chart" id="ovTraffic" height="210" style="height:210px"></canvas></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Threat summary</h2><div class="extra">last 10 min</div></div>
+          <div class="table-wrap"><table class="table compact"><thead><tr><th>Type</th><th>Severity</th><th class="n">Sources</th><th class="n">Windows</th><th class="n">Last</th></tr></thead>
+            <tbody id="ovSummary"></tbody></table></div>
+        </div>
+      </div>
+      <div class="grid halves">
+        <div class="panel">
+          <div class="panel-head"><h2>Recent alerts</h2><div class="extra"><a class="muted" data-go="alerts" href="#">view all →</a></div></div>
+          <div class="table-wrap"><table class="table"><thead><tr><th>Time</th><th>Type</th><th>Source</th><th class="n">Confidence</th></tr></thead>
+            <tbody id="ovRecent"></tbody></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Top talkers</h2><div class="extra">last window</div></div>
+          <div class="table-wrap"><table class="table"><thead><tr><th>Source</th><th class="n">Packets</th><th class="n">Bytes</th><th class="n">Dst ports</th><th>Model verdict</th></tr></thead>
+            <tbody id="ovTop"></tbody></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ALERTS -->
+    <section class="view hidden" data-view="alerts">
+      <div class="page-head"><div><h1>Alerts</h1><p>Consecutive alerts of the same type from the same source IP are grouped into one entry.</p></div>
+        <div class="tools">
+          <div class="tabs" id="alTabs">
+            <button data-tab="open" class="selected">Open<b id="alNOpen">0</b></button>
+            <button data-tab="acked">Acknowledged<b id="alNAcked">0</b></button>
+            <button data-tab="all">All<b id="alNAll">0</b></button>
+          </div>
+          <button class="btn" id="alAckAll" type="button">Acknowledge visible</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="table-wrap" style="max-height: 46vh"><table class="table"><thead><tr>
+          <th>Status</th><th>Severity</th><th>Type</th><th>Source IP</th><th>First seen</th><th>Last seen</th>
+          <th class="n">Windows</th><th class="n">Peak confidence</th><th></th></tr></thead>
+          <tbody id="alList"></tbody></table></div>
+      </div>
+      <div class="panel" id="alDetail">
+        <div class="panel-head"><h2>Alert details</h2></div>
+        <div class="empty">Select an alert from the list to see its details.</div>
+      </div>
+    </section>
+
+    <!-- DEVICES -->
+    <section class="view hidden" data-view="devices">
+      <div class="page-head"><div><h1>Devices</h1><p>Source IPs active in the last second and the model's verdict for each.</p></div>
+        <div class="tools"><input class="input" id="devFilter" placeholder="Filter by IP…" style="width:200px"></div></div>
+      <div class="panel">
+        <div class="panel-head"><h2>Source IPs</h2><div class="extra legend" id="devLegend"></div></div>
+        <div class="table-wrap"><table class="table"><thead><tr>
+          <th>Source IP</th><th>Model verdict</th><th class="n">Confidence</th><th>Class probabilities</th>
+          <th class="n">Packets</th><th class="n">Bytes</th><th class="n">Dst IPs</th><th class="n">Dst ports</th>
+          <th class="n">SYN</th><th class="n">RST in</th><th class="n">ICMP req/rep</th><th class="n">ARP</th></tr></thead>
+          <tbody id="devList"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- LIVE PACKETS -->
+    <section class="view hidden" data-view="packets">
+      <div class="page-head"><div><h1>Live packets</h1><p>Only headers are parsed; payloads are never stored.</p></div>
+        <div class="tools"><div class="chips" id="pkChips">
+            <button class="chip selected" data-proto="">ALL</button><button class="chip" data-proto="TCP">TCP</button>
+            <button class="chip" data-proto="UDP">UDP</button><button class="chip" data-proto="ICMP">ICMP</button>
+            <button class="chip" data-proto="ARP">ARP</button></div>
+          <button class="btn" id="pkPause" type="button">Pause</button></div></div>
+      <div class="panel">
+        <div class="table-wrap" style="max-height: 72vh"><table class="table mono"><thead><tr>
+          <th>Time</th><th>Protocol</th><th>Source</th><th>Destination</th><th>Flags</th><th class="n">Length</th></tr></thead>
+          <tbody id="pkList"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- DATA CAPTURE -->
+    <section class="view hidden" data-view="recording">
+      <div class="page-head"><div><h1>Data capture</h1><p>Labelled pcap recording for training data (headers only, first 128 bytes).</p></div></div>
+      <div class="panel">
+        <div class="panel-head"><h2>New recording</h2></div>
+        <div class="panel-body" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+          <select class="input" id="recLabel">
+            <option value="normal">normal</option><option value="port_scan">port_scan</option>
+            <option value="syn_flood">syn_flood</option><option value="udp_flood">udp_flood</option>
+            <option value="icmp_flood">icmp_flood</option><option value="brute_force">brute_force</option>
+            <option value="__custom">custom label…</option>
+          </select>
+          <input class="input hidden" id="recCustom" placeholder="custom_label" style="width:160px">
+          <button class="btn danger" id="recBtn" type="button">Start recording</button>
+          <div class="rec-status" id="recStatus">Not recording.</div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Recordings</h2><div class="extra">on the board: src/recordings/</div></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th>File</th><th>Label</th><th class="n">Size</th></tr></thead>
+          <tbody id="recList"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- SYSTEM -->
+    <section class="view hidden" data-view="system">
+      <div class="page-head"><div><h1>System &amp; model</h1><p>Detection model, accelerator and board health.</p></div></div>
+      <div class="grid halves">
+        <div class="panel">
+          <div class="panel-head"><h2>Detection model</h2></div>
+          <div class="panel-body"><div class="kv" id="sysModel"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Classes</h2><div class="extra">severity</div></div>
+          <div class="table-wrap"><table class="table"><thead><tr><th>Class</th><th>Severity</th><th>Description</th></tr></thead>
+            <tbody id="sysClasses"></tbody></table></div>
+        </div>
+      </div>
+      <div class="grid two-one">
+        <div class="panel">
+          <div class="panel-head"><h2>Temperature</h2><div class="extra legend" id="sysLegend"></div></div>
+          <div class="panel-body"><canvas class="chart" id="sysChart" height="190" style="height:190px"></canvas></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Sensors</h2><div class="extra" id="sysCrit"></div></div>
+          <div class="panel-body" id="sysZones"><div class="muted">No temperature sensor found.</div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="/assets/js/chart.js"></script>
+<script src="/assets/js/panel.js"></script>
+</body>
+</html>

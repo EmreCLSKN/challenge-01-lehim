@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · WireGuardia</title>
+<link rel="icon" href="/assets/img/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/css/panel.css">
+</head>
+<body class="login-body">
+<main class="login-box">
+  <div class="login-head">
+    <img src="/assets/img/logo.svg" alt="">
+    <div><b>WireGuardia</b><span>Network intrusion detection · T3-GEM-O1</span></div>
+  </div>
+  <form class="login-form" id="form" autocomplete="on">
+    <label>Username
+      <input class="input" id="user" name="username" autocomplete="username" required autofocus>
+    </label>
+    <label>Password
+      <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <div class="login-error" id="error" role="alert"></div>
+    <button class="btn primary" id="submit" type="submit">Sign in</button>
+  </form>
+  <div class="login-foot">
+    <span>Authorized administrators only.</span>
+    <span>Sign-ins are logged.</span>
+  </div>
+</main>
+<script src="/assets/js/login.js"></script>
+</body>
+</html>

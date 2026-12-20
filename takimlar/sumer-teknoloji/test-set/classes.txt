@@ -1,0 +1,6 @@
+normal
+port_scan
+syn_flood
+udp_flood
+icmp_flood
+brute_force
