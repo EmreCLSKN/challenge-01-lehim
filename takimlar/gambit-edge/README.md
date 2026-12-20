@@ -182,3 +182,4 @@ Claude (Anthropic) ve Claude Code kullanıldı. Kodun yazılmasında, eğitim or
   - [python-chess](https://github.com/niklasf/python-chess), GPL-3.0
   - [Stockfish](https://stockfishchess.org), GPL-3.0 (apt paketi, ayrı süreç olarak UCI ile kullanılır)
   - OpenCV (Apache-2.0), NumPy (BSD-3-Clause), ONNX Runtime (MIT)
+  - Web panelindeki taş görselleri (`src/taslar/`): RhosGFX taş seti, [lichess](https://github.com/lichess-org/lila/tree/master/public/piece/rhosgfx) deposundan, CC0 1.0

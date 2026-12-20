@@ -567,9 +567,9 @@ body{background:#14161a;color:#e8e8e8;font-family:system-ui,sans-serif;margin:0;
 h1{font-size:20px;margin:0 0 12px;color:#bbb}.ana{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
 .kutu{display:flex;flex-direction:column;gap:6px}.etiket{font-size:14px;color:#999}
 #duz{width:min(40vw,72vh);border-radius:8px}
-.tahta{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border:3px solid #555;border-radius:4px}
+.tahta{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;border:3px solid #555;border-radius:4px}
 #dijital{width:min(40vw,72vh)}#ham{width:200px}
-.tahta div{display:flex;align-items:center;justify-content:center;position:relative;line-height:1}
+.tahta div{display:flex;align-items:center;justify-content:center;position:relative;line-height:1;aspect-ratio:1;min-width:0;min-height:0;overflow:hidden}
 #dijital div{font-size:min(4vw,7vh)}#ham div{font-size:19px}
 .a{background:#dee3e6}.k{background:#8ca2ad}
 .w{color:#fff;-webkit-text-stroke:1.5px #000}.b{color:#000;-webkit-text-stroke:1px #fff}
@@ -598,17 +598,7 @@ button.ikincil{background:#3a3d44}a{color:#7fb0ff}
  </div>
 </div>
 <script>
-const SEKIL={
-P:'<path d="M15 37 L18.5 25 L26.5 25 L30 37 Z"/><path d="M16.5 25 h12 v-3.5 h-12 z"/><circle cx="22.5" cy="15" r="5.5"/>',
-R:'<path d="M13 37 L15.5 19 L29.5 19 L32 37 Z"/><path d="M12 19 V10 h4.5 v3.5 h3.8 v-3.5 h4.4 v3.5 h3.8 v-3.5 h4.5 v9 Z"/>',
-B:'<path d="M15.5 37 L19 27 L26 27 L29.5 37 Z"/><path d="M22.5 9.5 C16.5 13.5 15 20 17.5 27 H27.5 C30 20 28.5 13.5 22.5 9.5 Z"/><circle cx="22.5" cy="7.5" r="2.6"/><path class="ic" d="M25 14.5 L20.5 20" fill="none"/>',
-N:'<path d="M14 37 C14 30 18 26.5 20.5 23 C17 23.5 13 24.5 11.5 21.5 C10.5 19 14 14 18 11.5 L18.5 7 L22 10 C30.5 10 34.5 17 33 37 Z"/><circle class="ic" cx="18.5" cy="15.5" r="1.3"/>',
-Q:'<path d="M12.5 37 L10 15 L16.5 25 L16.5 12 L21 24 L22.5 10 L24 24 L28.5 12 L28.5 25 L35 15 L32.5 37 Z"/><circle cx="10" cy="13.5" r="2.2"/><circle cx="16.5" cy="10.5" r="2.2"/><circle cx="22.5" cy="8.5" r="2.2"/><circle cx="28.5" cy="10.5" r="2.2"/><circle cx="35" cy="13.5" r="2.2"/>',
-K:'<path d="M14 37 C12 29 13 21.5 22.5 21.5 C32 21.5 33 29 31 37 Z"/><path d="M19 21.5 L20 16.5 h5 l1 5 z"/><path d="M21.2 5 h2.6 v3.2 h3.2 v2.6 h-3.2 v5 h-2.6 v-5 h-3.2 v-2.6 h3.2 z"/>'};
-function TAS(ch){const b=ch==ch.toUpperCase();const f=b?'#fafafa':'#2a2a2a',ic=b?'#222':'#eee';
- return '<svg viewBox="0 0 45 45" style="width:86%;height:86%"><g fill="'+f+'" stroke="#111" stroke-width="1.5" stroke-linejoin="round">'+
- SEKIL[ch.toUpperCase()].split('class="ic"').join('stroke="'+ic+'" fill="'+ic+'"')+
- '<rect x="10.5" y="37" width="24" height="4" rx="1.5"/></g></svg>'}
+function TAS(ch){return '<img src="/taslar/'+(ch==ch.toUpperCase()?'w':'b')+ch.toUpperCase()+'.svg" style="width:90%;height:90%">'}
 const onceki={};
 function ciz(id,fen,isaret){const anahtar=fen+JSON.stringify(isaret);if(onceki[id]==anahtar)return;onceki[id]=anahtar;
  let h='',r=0;for(const satir of fen.split('/')){let c=0;for(const ch of satir){if(ch>='1'&&ch<='8'){for(let i=0;i<+ch;i++){h+=kare(r,c,'');c++}}else{h+=kare(r,c,ch);c++}}r++}
@@ -650,8 +640,8 @@ body{background:#14161a;color:#e8e8e8;font-family:system-ui,sans-serif;margin:0;
 button{font-size:17px;background:#2f6fde;color:#fff;border:0;border-radius:8px;padding:12px 16px;cursor:pointer}
 button.ikincil{background:#3a3d44}.tuslar{display:flex;gap:8px;flex-wrap:wrap}
 #canli{width:100%;border-radius:6px;opacity:.85}small{color:#888}a{color:#7fb0ff}
-#hedef{display:grid;grid-template-columns:repeat(8,1fr);width:100%;max-width:420px;aspect-ratio:1;border:3px solid #555;border-radius:4px}
-#hedef div{display:flex;align-items:center;justify-content:center;font-size:clamp(20px,3.6vw,44px);position:relative;line-height:1}
+#hedef{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;max-width:420px;aspect-ratio:1;border:3px solid #555;border-radius:4px}
+#hedef div{aspect-ratio:1;min-width:0;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:clamp(20px,3.6vw,44px);position:relative;line-height:1}
 #hedef .a{background:#dee3e6}#hedef .k{background:#8ca2ad}
 #hedef .w{color:#fff;-webkit-text-stroke:1.5px #000}#hedef .b{color:#000;-webkit-text-stroke:1px #fff}
 #hedef .yeni{outline:4px solid #2f8cff;outline-offset:-4px}#hedef .eski{outline:3px dashed #ff9a2f;outline-offset:-4px}
@@ -681,17 +671,7 @@ function bip(){try{const c=new AudioContext(),o=c.createOscillator(),g=c.createG
  g.gain.value=0.2;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+0.15)}catch(e){}}
 function komut(u){fetch(u).then(r=>r.text()).then(t=>document.getElementById('mesaj').textContent=t)}
 function basla(){if(!confirm('Yeni toplama başlasın mı? (30 adım, başlangıç dizilişinden)'))return;bip();komut('/toplama/basla?n=30')}
-const SEKIL={
-P:'<path d="M15 37 L18.5 25 L26.5 25 L30 37 Z"/><path d="M16.5 25 h12 v-3.5 h-12 z"/><circle cx="22.5" cy="15" r="5.5"/>',
-R:'<path d="M13 37 L15.5 19 L29.5 19 L32 37 Z"/><path d="M12 19 V10 h4.5 v3.5 h3.8 v-3.5 h4.4 v3.5 h3.8 v-3.5 h4.5 v9 Z"/>',
-B:'<path d="M15.5 37 L19 27 L26 27 L29.5 37 Z"/><path d="M22.5 9.5 C16.5 13.5 15 20 17.5 27 H27.5 C30 20 28.5 13.5 22.5 9.5 Z"/><circle cx="22.5" cy="7.5" r="2.6"/><path class="ic" d="M25 14.5 L20.5 20" fill="none"/>',
-N:'<path d="M14 37 C14 30 18 26.5 20.5 23 C17 23.5 13 24.5 11.5 21.5 C10.5 19 14 14 18 11.5 L18.5 7 L22 10 C30.5 10 34.5 17 33 37 Z"/><circle class="ic" cx="18.5" cy="15.5" r="1.3"/>',
-Q:'<path d="M12.5 37 L10 15 L16.5 25 L16.5 12 L21 24 L22.5 10 L24 24 L28.5 12 L28.5 25 L35 15 L32.5 37 Z"/><circle cx="10" cy="13.5" r="2.2"/><circle cx="16.5" cy="10.5" r="2.2"/><circle cx="22.5" cy="8.5" r="2.2"/><circle cx="28.5" cy="10.5" r="2.2"/><circle cx="35" cy="13.5" r="2.2"/>',
-K:'<path d="M14 37 C12 29 13 21.5 22.5 21.5 C32 21.5 33 29 31 37 Z"/><path d="M19 21.5 L20 16.5 h5 l1 5 z"/><path d="M21.2 5 h2.6 v3.2 h3.2 v2.6 h-3.2 v5 h-2.6 v-5 h-3.2 v-2.6 h3.2 z"/>'};
-function TAS(ch){const b=ch==ch.toUpperCase();const f=b?'#fafafa':'#2a2a2a',ic=b?'#222':'#eee';
- return '<svg viewBox="0 0 45 45" style="width:86%;height:86%"><g fill="'+f+'" stroke="#111" stroke-width="1.5" stroke-linejoin="round">'+
- SEKIL[ch.toUpperCase()].split('class="ic"').join('stroke="'+ic+'" fill="'+ic+'"')+
- '<rect x="10.5" y="37" width="24" height="4" rx="1.5"/></g></svg>'}
+function TAS(ch){return '<img src="/taslar/'+(ch==ch.toUpperCase()?'w':'b')+ch.toUpperCase()+'.svg" style="width:90%;height:90%">'}
 let sonHedef='';
 function hedefCiz(fen,hamleler){const anahtar=fen+JSON.stringify(hamleler);if(anahtar==sonHedef)return;sonHedef=anahtar;
  const yeni=new Set(hamleler.map(h=>h[1])),eski=new Set(hamleler.map(h=>h[0]));let h='';
@@ -743,6 +723,15 @@ class Isleyici(BaseHTTPRequestHandler):
         if u.path == "/duz.jpg":
             mod = q.get("mod", [""])[0]
             return self.gonder(duz_jpg(mod == "toplama", mod == "sade"), "image/jpeg")
+        if u.path.startswith("/taslar/"):
+            f = Path(__file__).resolve().parent / "taslar" / Path(u.path).name
+            if f.suffix == ".svg" and f.is_file():
+                self.send_response(200)
+                self.send_header("Content-Type", "image/svg+xml")
+                self.send_header("Cache-Control", "max-age=86400")
+                self.end_headers()
+                self.wfile.write(f.read_bytes())
+                return
         if u.path == "/oyun":
             return self.gonder(OYUN_SAYFA.encode(), "text/html; charset=utf-8")
         if u.path == "/oyun/bilgi":
