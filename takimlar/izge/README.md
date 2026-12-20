@@ -1,12 +1,19 @@
 # İZGE | T3 Gemstone O1 üzerinde sığır duruşu ve takibi
 
-İZGE, bir sığırın **ayakta** mı yoksa **yatıyor** mu olduğunu kart üzerinde sınıflandırır. Jüri betiği, tek hayvan içeren hazır kırpımları değerlendirir. Tam kare gösteriminde O1 ayrıca hayvanları bulur, kısa süre izler ve seçilen hayvanların sınırlarını çıkarır.
+İZGE, kaydedilmiş ahır görüntülerinde sığırları bulur, kareler arasında izler ve her doğrulanmış iz için duruş tahmini üretir. O1 üzerindeki **D3** sistemi, örtüşen hayvanlara öncelik vererek kare başına en çok altı bölgenin maskesini çıkarır.
 
-[Kurulum](#kurulum-ve-çalıştırma) · [Jüri sonuçları](#sonuçlar) · [O1 performansı](#kayıtlı-o1-gösterimi) · [Deneyler](#araştırma-bulguları) · [Demo videosu](#demo-videosu) (henüz yayımlanmadı)
+[Tam kare çalıştırma](#d3-ile-tam-kare-işleme) · [Jüri testi](#resmî-jüri-testi) · [O1 performansı](#kayıtlı-o1-gösterimi) · [Deneyler](#araştırma-bulguları) · [Demo videosu](#demo-videosu) (henüz yayımlanmadı)
 
-> **O1 CPU · 500 kırpım · %81,758 dengeli doğruluk**
->
-> 418 doğru tahmin · 0,82450 makro F1 · 14,68 ms P95 / kırpım
+| | Ana gösterim · D3 | Jüri ölçümü · Conv4 |
+|---|---|---|
+| Soru | Görüntüde hangi hayvanlar var ve nasıl duruyorlar? | Konumu bilinen hayvan ayakta mı, yatıyor mu? |
+| Girdi | 7 kesitten 76 tam kare, 960 × 540 | 500 tek hayvan kırpımı |
+| Mimari | E22 → IoU takibi → C5W ve seçili bölgelerde SEG18 | Conv4 → iki duruş sınıfı |
+| O1 CPU · P95 | [597,632 ms / kare](#kayıtlı-o1-gösterimi) | [14,684678 ms / kırpım](#sonuçlar) |
+| Bulgular | 1.111 iz gözlemi, 488 belirsiz duruş. Uçtan uca doğruluk ölçülmedi. | 418 doğru · **%81,758 dengeli doğruluk** · 0,82450 makro F1 |
+| Depodan doğrulama | [Çıkarım kodu](tools/d3/run.py), sentetik test ve toplu ölçümler. Gerçek çıkarım için ayrıca izinli ağırlıklar gerekir. | Model, test kümesi ve değerlendirme betiği dahildir. |
+
+**Jüri betiği neden Conv4 çalıştırıyor?** [Resmî çalıştırıcı](../../olcum/README.md) takımın değerlendirme betiğini çağırır. İZGE için tek hayvan kırpımlarını biz seçtik. Böylece her tahmini bilinen bir duruş etiketiyle karşılaştırabiliyoruz. D3’te dedektörün kaçırdığı hayvan sınıflandırıcıya hiç ulaşmaz. Conv4 puanı bu kayıpları, iz sürekliliğini veya maske kalitesini kapsamaz. İki sütundaki süreler farklı işleri ölçer.
 
 ## Problem ve kullanım senaryosu
 
@@ -56,9 +63,31 @@ Tam kare girdisi kayıtlı ahır görüntülerinden alınan PNG dosyalarıdır. 
 
 ## Kurulum ve çalıştırma
 
+### D3 ile tam kare işleme
+
+Bu isteğe bağlı araç, tek bir kayıt kesitini sırayla işler. [E22 çözümleyicisi](tools/d3/detector.py) ve [takip, duruş ve maske kodu](tools/d3/run.py) CPU üzerinde çalışır. Jüri ortamı ayrı kalır. Aşağıdaki komutları bu sürümün depo kökünde, Python 3.10 veya 3.11 ile çalıştırın.
+
+**Ağırlık olmadan doğrulama.** İlk komut kayıtlı deneylerin tutarlılığını denetler. Ardından [sentetik test](tools/d3/test_run.py) iki isabetle iz doğrulamayı, belirsiz duruş kararını ve altı maske sınırını kontrol eder. Bu test doğruluk veya hız ölçmez.
+
+```bash
+python3 -B takimlar/izge/tools/rc1_audit/audit.py
+python3 -m venv .venv-d3
+.venv-d3/bin/python -m pip install numpy==1.26.4 onnxruntime==1.22.0 opencv-python-headless==4.11.0.86
+.venv-d3/bin/python -B takimlar/izge/tools/d3/test_run.py
+```
+
+**İzinli modellerle çıkarım.** Yerel model dizinine E22 (`student.onnx`, eşik üstverisi 0,30), C5W (`durus_c5w.onnx`) ve SEG18 (`mask.onnx`) dosyalarını koyun. Tek kesitten 0,5 saniye aralıklarla alınmış en az iki 960 × 540 PNG kullanın. Dosyaları `000000.png`, `000001.png` şeklinde kesintisiz numaralandırın. Her kesit için komutu yeniden başlatın.
+
+```bash
+.venv-d3/bin/python -B takimlar/izge/tools/d3/run.py \
+  --models "$HOME/izge-yerel/modeller" --frames "$HOME/izge-yerel/kareler"
+```
+
+Her satır bir JSON kaydıdır. `detections` bastırma sonrası kutu sayısını, `objects` o karede eşleşmiş doğrulanmış izleri verir. İlk karede iz listesi boştur. Kutular normalize edilmiş köşe koordinatlarıdır. `posture` alanı `standing`, `lying` veya `unknown` değerini alır. `mask_status` seçilmeyen, çok küçük, reddedilen ve kabul edilen bölgeleri ayırır. Çıktıları yerelde tutun. Bu komut ekran çizimini ve kart ölçüm düzenini yeniden oluşturmaz.
+
 ### Resmî jüri testi
 
-Referans O1 ortamında depo köküne geçip [takım denetimini](../../olcum/README.md) çalıştırın.
+Temiz kurulum için referans O1 ortamında depoyu klonlayıp [takım denetimini](../../olcum/README.md) çalıştırın.
 
 ```bash
 git clone https://github.com/sevketugurel/challenge-01.git
@@ -166,6 +195,8 @@ Süre, PNG dosyasının okunmasından sınıf seçimine kadar ölçülür. Model
 
 ### Kayıtlı O1 gösterimi
 
+**İki O1 kaydının kapsamı farklı.** [Önceki video deneyinde](https://github.com/sevketugurel/challenge-01/blob/9d889e4120df100e7f0309d45c6fbae5e62e6b01/takimlar/izge/README.md) kart 280 kareyi işledi, 499 kaynak karesini atladı. P95 yalnızca işlenen karelerde 332,74 ms idi. Aşağıdaki deneyde her iki sistem aynı 76 PNG’yi işledi ve süreye maske üretimi de dahil edildi. İki deney arasındaki süre farkını tek başına model değişikliğine bağlayamayız.
+
 Yedi kayıtlı kesitten aynı sırayla seçilmiş **76 tam kare** üzerinde iki yapılandırma karşılaştırıldı. D3, E22 dedektörünü 0,30 eşiğinde kullanır. Alternatif sistem WS5, 640 × 384 RGB girdiyle 0,25 eşiğinde çalışır. İki koşuda da kart her uygun iz için duruşu yeniden hesapladı.
 
 ![O1 üzerinde D3 ve WS5 aşamalarının P95 işlem süreleri](https://raw.githubusercontent.com/sevketugurel/challenge-01/8d92575a2292502c8da2def5a66f5bdd261ef1da/takimlar/izge/figures/rc1-o1.svg)
@@ -202,6 +233,14 @@ python3 -B takimlar/izge/tools/rc1_audit/audit.py
 </details>
 
 ### Araştırma bulguları
+
+**Etiket kalitesi ve model seçimi.** Aynı hayvana ait iki kutunun eşleşmesi, duruş kararının da doğru olduğunu göstermez. Bu nedenle aşağıdaki iki kontrolü başarı puanlarından ayrı tutuyoruz.
+
+| Deney | Gözlem | Mühendislik kararı |
+|---|---|---|
+| [Kör kalibrasyon · PR #13](tools/calibration18/README.md) | Dört kontrolde eşleşen 59 çiftin 55’inde bütün işaretler aynıydı. İlk turda 4, kör turda 11 kutu karşılıksız kaldı. | Eşleşmeyen alanları arka plan saymadık. Bu kontrollerden üretim kümesine kare eklemedik. |
+| [Duruş karşılaştırması](tools/posture_pairs/README.md) · [PR #3 deney kaydı](https://github.com/sevketugurel/challenge-01/blob/984b610ca931ab19e80645e8b767ba8449d2a2df/takimlar/izge/tools/posture_pairs/README.md) | 3.147 eğitim kırpımının 1.952’sinde RegNetX ve RegNetY iki eğitim sırasında da B0’dan farklı karar verdi. | Hangi modelin doğru olduğunu belirleyen bağımsız etiket yoktu. Bu deneyde B0’ı koruduk. |
+
 
 **Dedektör seçimi.** 482 karedeki 2.685 kutu kısmi öğretmen referansıdır. Eşleşmeyen tahminler arasında etiketi eksik gerçek hayvanlar da bulunabilir. Aşağıdaki sayılar bağımsız saha doğruluğunu ölçmez.
 
@@ -249,6 +288,10 @@ Her aday için [aynı asgari oranı sağlayan eşik](tools/rc1_audit/README.md) 
 </details>
 
 ### Takip, segmentasyon ve davranış
+
+**Ardışık karelerde duruş tutarlılığı.** Yedi kesitin her birinde, 0,5 saniye arayla aynı iz numarasını taşıyan gözlemleri eşleştirdik. 916 çiftin 496’sında iki karar da belirliydi ve aynı duruşu gösterdi. Diğer 420 çiftte en az bir karar belirsizdi. Yanlış bir tahmin de tekrarlanabilir. Bu sayılar duruş doğruluğunu veya kimlik değişimlerini ölçmez.
+
+İnsan onaylı tam kare referansı olmadan tespit kesinliği, duyarlılık, F1, IDF1, kimlik değişimi sayısı, maske IoU ve tam kare duruş hata oranı bu 76 kare için raporlanamıyor.
 
 D3’te 1.111 iz gözleminin 389’u ayakta, 234’ü yatıyor, 488’i belirsiz olarak işaretlendi. Bir hayvan birçok karede gözlenebilir. 69 karede altışar maske üretildi. **414 / 1.111 = %37,26** maske kapsamıdır. İnsan referansı olmadan maske IoU’su veya kimlik takibi için IDF1 ve HOTA puanı raporlamıyoruz.
 
@@ -300,6 +343,7 @@ OpenAI Codex ve Anthropic Claude kod geliştirme, test, deney kayıtlarını inc
 | [Zenodo · süt sığırı davranış veri kümesi](https://doi.org/10.5281/zenodo.20426189) | Eğitim ve jüri kırpımları · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Atıf ve dönüşümler](test-seti/README.md) |
 | [NumPy 1.26.4](https://github.com/numpy/numpy/blob/v1.26.4/LICENSE.txt) ve [ONNX Runtime 1.18.1](https://github.com/microsoft/onnxruntime/blob/v1.18.1/LICENSE) | Jüri çalışma ortamı · sırasıyla BSD-3-Clause ve MIT. Ek bileşen bildirimleri dağıtım paketlerindedir. |
 | [PyTorch 2.7.1](https://github.com/pytorch/pytorch/blob/v2.7.1/LICENSE) ve [ONNX](https://github.com/onnx/onnx/blob/main/LICENSE) | Eğitim ve model aktarımı · sırasıyla BSD-3-Clause ve Apache-2.0 |
-| [OpenCV 4.10](https://github.com/opencv/opencv/blob/4.10.0/LICENSE) | Tam kare görüntü işleme · Apache-2.0 |
+| [OpenCV 4.10](https://github.com/opencv/opencv/blob/4.10.0/LICENSE) | Kartta görüntü işleme · Apache-2.0 |
+| Yerel D3 aracı | NumPy 1.26.4 (BSD-3-Clause), ONNX Runtime 1.22.0 (MIT), OpenCV 4.11 (Apache-2.0) · Jüri paketinden ayrı kurulur. |
 | [TI Edge AI Model Zoo](https://github.com/TexasInstruments/edgeai-modelzoo) · YOLOX-S Lite | İsteğe bağlı [A0 referansı](model/README.md). ONR-OD-8220 ağırlıklarının yeniden dağıtım izni doğrulanmadı. |
 | [Ultralytics YOLO11](https://www.ultralytics.com/license) | Araştırma ve otomatik maske önerileri · AGPL-3.0 veya ticari lisans. Özel model ağırlıkları için dağıtım izni bu depoda belgelenmiş değildir. |
