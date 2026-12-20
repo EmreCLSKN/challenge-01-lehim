@@ -1,17 +1,27 @@
 """IMX219 ile canli cop tespiti. Kurulum: kamera overlay'i + 'sudo /usr/local/bin/gem-camera-setup'.
 kamera.py --model M [--kaynak imx219|usb|dosya] [--aygit /dev/video-imx219-cam0] [--subdev /dev/v4l-subdev2] [--kaydet cikti.mp4] [--sure sn]
 Her karede tespitleri (sinif, skor, kutu, merkez) bir JSON satiri olarak yazar; robot kol bu ciktiyi okuyabilir."""
-import argparse, gc, json, sys, time
+import argparse, gc, json, os, sys, time
 from tespit import Tespit
 import cv2
 def _var(*yollar):
     import os
-    return next((y for y in yollar if os.path.exists(y)), yollar[0])
+    return next((y for y in yollar if y and os.path.exists(y)), yollar[0])
+
+
+def _capture_bul():
+    """/dev/video* arasinda gercek video yakalama dugumunu (CSI/imx219) bulur."""
+    import glob, subprocess
+    for d in sorted(glob.glob('/dev/video*')):
+        try: c = subprocess.run(['v4l2-ctl', '-d', d, '--all'], capture_output=True, text=True, timeout=5).stdout
+        except Exception: continue
+        if ('Video Capture' in c) and ('imx219' in c.lower() or 'csi' in c.lower() or 'ticsi2rx' in c.lower()): return d
+    return None
 
 
 def boru(a):      # T3 robot-kol ornegiyle denenmis ISP hatti (tiovxisp -> tiovxmultiscaler)
     if a.kaynak == 'usb': return f'v4l2src device={a.aygit} ! videoconvert ! video/x-raw,format=BGR ! appsink drop=true max-buffers=1 sync=false'
-    aygit = a.aygit if a.aygit != 'auto' else _var('/dev/video-imx219-cam0', '/dev/video0')
+    aygit = a.aygit if a.aygit != 'auto' else ('/dev/video-imx219-cam0' if os.path.exists('/dev/video-imx219-cam0') else (_capture_bul() or '/dev/video0'))
     subdev = a.subdev if a.subdev != 'auto' else _var('/dev/v4l-imx219-subdev0', '/dev/v4l-subdev2')
     print(f'[bilgi] kamera aygiti: {aygit}, alt aygit: {subdev}', file=sys.stderr)
     return (f'v4l2src device={aygit} io-mode=5 ! queue leaky=2 ! video/x-bayer,width=1920,height=1080,format=rggb ! '
