@@ -116,6 +116,23 @@ The board timer starts before advancing the video reader and ends when the frame
 
 Follow a numbered box as animals overlap. Check the selected track's posture and its age, then compare the processing time with the skipped-frame counter. The test signal was disabled and no alert fired. This clip has no verified positive emergency events. It cannot estimate emergency recall, false alarms per hour or time to intervention.
 
+### Earlier O1 demonstration and failed jury run · 18 December 2026
+
+The earlier development run processed **314 frames in 80.18 seconds** on the O1 CPU. The student detector fed a tracker. C5W classified each new confirmed track and refreshed its posture every third processing step. The student and C5W weights are not distributed here. One synthetic TEST signal exercised the alert path. No other alert fired. This run and the 19 December D3 replay above used separate recordings of the processing output.
+
+| Timing summary on 18 December | Sample | P50 | P95 | P99 |
+|---|---:|---:|---:|---:|
+| Nearest rank, sorted index `ceil(p × n) − 1` | All 314 frame times | 251.1 ms | 297.0 ms | 324.6 ms |
+| Board summary, linear interpolation | Final 200 frame times | 250.7 ms | 291.5 ms | 311.7 ms |
+
+The original whole-millisecond report used sorted index `round(p × (n − 1))` with zero-based indexing and ties rounded to even. It gave P50 251 ms, P95 294 ms, P99 325 ms, maximum 445 ms. Its P95 sample was 294.5 ms. The board kept a rolling history of 200 measurements. Compare the two dates with the full-run nearest ranks and account for the different processing paths. The 500 ms line was the historical 2 Hz reference.
+
+**Component costs.** In a separate four-thread CPU benchmark, detector medians over 20 frames were 113.4 ms for the student, 1,315.7 ms for YOLOX INT8 and 2,487.2 ms for YOLOX FP32. Posture medians were 16.71 ms per crop for C5W and 4.78 ms for B0. Crop and frame timings have different denominators.
+
+**Reference quality.** Two AI labeling passes agreed on 90.01% of categories for 951 candidate boxes from 40 frames. On that AI reference, A0 precision and recall were 0.8830 and 0.5768. The student scored 0.7951 and 0.4275. On 559 reference crops, C5W and B0 achieved 0.7441 and 0.4742 balanced accuracy. No human-reviewed field accuracy follows from these comparisons.
+
+**Failure and recovery.** The 18 December jury attempt failed with `calistirma_hatasi` because OpenCV was missing on the board. The later offline evaluator uses the bundled runtime and a separate Conv4 classifier. [Both boards reproduced the same score](#offline-evaluation-on-two-boards) on the 500 public crops. The optional A0 path still requires OpenCV.
+
 ## Bu yarışmadaki katkı
 
 The team built the Merkez proposal path, the box fusion rule, the Conv4 classifier and the offline measurement package. The deployment work separates inference from the recording surface and keeps frame skips visible. See the [architecture history](docs/README.md) for earlier CPU designs and trade-offs.
