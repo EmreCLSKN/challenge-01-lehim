@@ -1,0 +1,41 @@
+{
+  "metrics": {
+    "metrics": {
+      "accuracy": 0.836,
+      "balanced": 0.81758,
+      "confusion": [
+        [
+          273,
+          5
+        ],
+        [
+          77,
+          145
+        ]
+      ],
+      "macro_f1": 0.8245,
+      "n": 500,
+      "tidl": {
+        "calls": 500,
+        "p50_ms": 0.476772,
+        "p95_ms": 0.5088599999999999
+      }
+    },
+    "providers": [
+      "TIDLExecutionProvider",
+      "CPUExecutionProvider"
+    ]
+  },
+  "public": {
+    "ek_metrikler": {
+      "dogruluk": 0.836,
+      "makro_f1": 0.8245
+    },
+    "fps": 79.307,
+    "gecikme_ort_ms": 12.54173,
+    "gecikme_p95_ms": 12.76633,
+    "metrik_adi": "Kırpılmış sığır duruşu dengeli doğruluk",
+    "metrik_degeri": 0.81758,
+    "ornek_sayisi": 500
+  }
+}

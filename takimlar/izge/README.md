@@ -12,7 +12,7 @@ Bir sığır başka bir hayvanın arkasına geçtiğinde üç ayrı hata oluşab
 |---|---|---|
 | **Tam kare gösterimi · WS24** | Kayıtlı görüntü → kutular, kısa süreli kimlikler, duruşlar ve konturlar | 67 karede 634 iz gözlemi ve 634 kabul edilen maske |
 | **Karşılaştırma · D3** | Aynı kaynak zamanları → E22, takip, C5W ve en çok altı SEG18 çağrısı | 981 iz gözlemi ve 366 kabul edilen maske |
-| **Jüri testi · Conv4** | Konumu bilinen tek hayvan → ayakta veya yatıyor | 500 kırpımda **%81,758 dengeli doğruluk** |
+| **Jüri testi · Conv4** | Konumu bilinen tek hayvan → ayakta veya yatıyor | 500 kırpımda **%81,758 dengeli doğruluk** · C7x INT16 ve CPU |
 
 Bir iz gözlemi tek karedeki bir kayıttır. Aynı hayvan birçok kez sayılabilir. Jüri puanı yalnızca Conv4’e aittir.
 
@@ -160,6 +160,23 @@ Dosya okuma ve çözme, tespit, takip, duruş, maske ve sonuç hazırlama sürey
 **Maske kapsamı.** WS24 kendi 634 iz gözleminin tamamında maske üretti. Ancak D3’e göre 347 daha az iz gözlemi var. 634/634 oranı görünür tüm hayvanların bulunduğu anlamına gelmez. Dedektör, duruş ağı ve maske bütçesi birlikte değişti. 268 ek maske WS24 koşusunun kendi içindeki sayımdır.
 
 **Duruş ve kimlik.** P28 çıktılarının 413’ü ayakta, 183’ü yatıyor ve 38’i belirsizdi. Bağımsız insan referansı olmadan tespit duyarlılığı, maske IoU, kimlik değişimi ve duruş doğruluğu hesaplanamadı. D3 daha hızlıdır. WS24’ün doğruluk üstünlüğü gösterilmedi.
+
+### Conv4 · O1 üzerinde C7x hızlandırma
+
+20 Aralık 2026’da O1-02 üzerinde ağ erişimi kapalıyken takımın `degerlendir.sh` betiğini çalıştırdık. TI ONNX Runtime 1.15.0 ve AM67A araçları 11_00_06_00 kullanıldı. Conv4’ün **11 işlemi tek TIDL alt grafına** derlendi. Her kırpımda artan zaman damgasını ve sıfırdan büyük alt grafik süresini denetledik. [Ölçüm özeti](docs/conv4-o1.json)
+
+| Çalışma biçimi | Dengeli doğruluk | Doğru | P95 · PNG okumadan karara | P95 · TIDL alt grafı |
+|---|---:|---:|---:|---:|
+| CPU · önceki jüri koşusu | %81,758 | 418/500 | 14,685 ms | — |
+| C7x · INT16 | %81,758 | 418/500 | 12,766 ms | 0,509 ms |
+
+[Resmî çalıştırıcıyla ayrı kontrol](docs/conv4-jury.json) · O1-02 üzerinde `olcum/calistir.py --takim izge` sonucu **basarili**. 500 TIDL çağrısında 79,739 kırpım/sn, uçtan uca P95 12,676 ms, alt grafik P95 0,535 ms. TI bileşenleri kartın sistem paketleri değiştirilmeden geçici dizinden yüklendi. Çalıştırıcı Edge AI paket kaydı ve `/opt/t3-edgeai-env` bulunamadığı uyarılarını verdi. Bu koşu referans imajla birebir eşdeğerlik garantisi vermez.
+
+CPU ve C7x ölçümleri ayrı oturumlarda alındı. İki koşuda da hata matrisi aynıydı. Alt grafik süresi görüntü okumayı, CPU ön işlemesini ve sınıf seçimini dışarıda bırakır. Bu sonuç yalnızca **tek hayvan duruşu** için geçerlidir. WS24 videosu CPU üzerinde çalıştı.
+
+**Derleme ve seçim.** Orijinal ONNX ağırlıkları korundu. Derleme kopyasında ara tensör boyutları ONNX ile çıkarıldı. Kalibrasyon için yalnız eğitim kümesinden 32 kırpım kullanıldı. İlk INT8 emülasyonu 500 kırpımda 417 doğru verdi. Bu sonucu gördükten sonra daha yüksek hassasiyetli INT16’yı denedik. Ayrı 399 doğrulama örneğinde CPU ile INT16 emülasyonunun hata matrisleri eşleşti. Bu nedenle 500 örneklik karşılaştırma kör bir model seçimi deneyi değildir.
+
+**Çalıştırma.** Jüri komutu değişmedi. Sistem Python’unda TI sağlayıcısı ve süre sayaçları varsa betik önce INT16 yolunu dener. Donanım yolu çalışmazsa test baştan CPU’da çalışır. `denetim.json` içindeki `providers` ve `metrics.tidl.calls` alanlarıyla gerçekten kullanılan yolu kontrol edin. 500 donanım çağrısı beklenir. TI çalışma ortamı ve firmware repoya dahil değildir.
 
 ### Jüri testi · 500 tek hayvan kırpımı
 

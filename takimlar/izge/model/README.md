@@ -1,6 +1,6 @@
 # İZGE model dosyaları
 
-Jüri betiği, [açık veri kümesiyle eğitilen](../training/README.md) İZGE Conv4 modelini kullanır. Depoda yalnızca duruş sınıflandırıcısının ağırlıkları bulunur. Jüri testini çalıştırmak için `durus.onnx` yeterlidir. Tek görüntüde hayvanları da bulan isteğe bağlı A0 deneyinde iki ek dedektör gerekir.
+Jüri betiği, [açık veri kümesiyle eğitilen](../training/README.md) İZGE Conv4 modelini kullanır. Depoda yalnızca duruş sınıflandırıcısının ağırlıkları bulunur. İsteğe bağlı `tidl/` klasörü aynı Conv4 ağının TI AM67A için derlenmiş INT16 çıktısını içerir. `izge.json` içindeki `build_hash` ara tensör boyutları eklenmiş derleme kopyasına, `onnx_sha256` ise çalışma anındaki asıl ONNX dosyasına aittir. `indices` yalnızca açık eğitim kümesindeki kalibrasyon dizinleridir. CPU ile jüri testini çalıştırmak için `durus.onnx` yeterlidir. Tek görüntüde hayvanları da bulan isteğe bağlı A0 deneyinde iki ek dedektör gerekir.
 
 | Dosya | İşlev | SHA-256 |
 |---|---|---|

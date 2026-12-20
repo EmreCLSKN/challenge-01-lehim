@@ -62,6 +62,12 @@ def evaluate(folder, model, artifacts=None):
             latency.append((time.perf_counter_ns() - tic) / 1e6)
     seconds = time.perf_counter() - start
     m = scores(truth, pred)
+    if runtime.profile is not None:
+        times = runtime.profile.times
+        if len(times) != len(pred):
+            raise RuntimeError("Incomplete hardware trace")
+        m["tidl"] = dict(calls=len(times), p50_ms=float(np.median(times)),
+                         p95_ms=float(np.percentile(times, 95)))
     return (
         dict(
             metrik_adi="Kırpılmış sığır duruşu dengeli doğruluk",

@@ -17,8 +17,8 @@ def verify(model, root):
     data = json.loads(manifest.read_text())
     if data.get("onnx_sha256") != fingerprint(model) or not data.get("compiled"):
         raise ValueError("Incomplete build or mismatched model")
-    if data.get("soc") != "am67a" or data.get("tensor_bits") != 8:
-        raise ValueError("Expected AM67A INT8 artifacts")
+    if data.get("soc") != "am67a" or data.get("tensor_bits") != 16:
+        raise ValueError("Expected AM67A INT16 artifacts")
     actual = {}
     for f in sorted(root.rglob("*.bin")):
         if (
@@ -40,6 +40,7 @@ def session(ort, options, model, root):
         raise RuntimeError("TIDL provider unavailable")
     verify(model, root)
     args = dict(tidl_tools_path="/usr", artifacts_folder=str(Path(root).resolve()), debug_level=0)
+    options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
     runtime = ort.InferenceSession(
         str(model),
         sess_options=options,
@@ -56,6 +57,7 @@ class Profile:
     def __init__(self):
         self.last = None
         self.calls = 0
+        self.times = []
 
     def read(self, runtime):
         row = runtime.get_TI_benchmark_data()
@@ -75,4 +77,5 @@ class Profile:
             raise RuntimeError("No fresh TI subgraph execution detected")
         self.last = stamps
         self.calls += 1
-        return sum(durations) / 1e6
+        self.times.append(sum(durations) / 1e6)
+        return self.times[-1]
