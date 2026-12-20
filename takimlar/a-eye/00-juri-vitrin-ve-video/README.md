@@ -9,7 +9,7 @@ Bu klasör, **Jüri Heyeti'nin** repo içinde alt klasörlerde kaybolmadan **dem
 
 ## 1. Demo Videosu (Canlı Çalışma · T3 Gemstone O1)
 
-- **YouTube bağlantısı:** *(Yükleme tamamlandığında liste dışı / herkese açık YouTube bağlantısı buraya ve [`../README.md#demo-videosu`](../README.md#demo-videosu) bölümüne eklenecektir.)*
+- **YouTube bağlantısı:** https://youtu.be/R-3bVWCJnTg
 - **Kapsam (30–90 sn, şartname md. 5):**
   - T3 Gemstone O1 kartı, 3B baskı kasa, aktif soğutucu ve Raspberry Pi Camera Module 3 (IMX708) düzeneği.
   - Eğitim ve test setinde yer almayan gerçek yemek tepsisi üzerinde **kesintisiz ve kurgusuz** canlı çalışma kaydı (solda telefon çekimi, sağda kartın eş zamanlı canlı web arayüzü; kesme veya hızlandırma yok).

@@ -197,9 +197,9 @@ T3 Gemstone O1 kartında TIDL (C7x/MMA, 8-bit) ile `test-seti/` (37 gerçek teps
 
 ## Demo videosu
 
-- **YouTube bağlantısı:** *(30–90 sn, kesintisiz canlı çalışma çekimini içeren demo videosu yüklendikten sonra buraya eklenecektir.)*
+- **YouTube bağlantısı:** https://youtu.be/R-3bVWCJnTg
 
-Videoda T3 Gemstone O1 kartı, kamera düzeneği, modelin `TIDLExecutionProvider` ile internetsiz olarak kart üzerinde çalıştığı ve eğitim/test setinde yer almayan gerçek bir tepsi üzerinde canlı göz bazlı artık ölçümü gösterilir.
+Videoda T3 Gemstone O1 kartı, kamera düzeneği, modelin `TIDLExecutionProvider` ile internetsiz olarak kart üzerinde çalıştığı (`192.168.7.2:8090` yerel arayüzü) ve eğitim/test setinde yer almayan gerçek bir tepsi üzerinde kesintisiz canlı göz bazlı artık ölçümü gösterilir.
 
 ---
 
