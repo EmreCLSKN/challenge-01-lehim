@@ -155,6 +155,13 @@ def yaz(img, metin, x, taban, boy, kalin=True, hiza="orta"):
         cv2.putText(img, metin, (int(x0), taban), cv2.FONT_HERSHEY_SIMPLEX, o, (255, 255, 255), 1)
 
 
+def sigdir(metin, en, boy, kalin=True):
+    f = _ft(kalin)
+    while boy > 10 and f is not None and f.getTextSize(metin, boy, -1)[0][0] > en:
+        boy -= 1
+    return boy
+
+
 def _maske_metin(s: str, n: int) -> np.ndarray:
     s = "".join(s.split())
     return (np.array([c == "#" for c in s[:n * n]], bool)).reshape(n, n)
@@ -223,21 +230,23 @@ def ekran(durum: str, set_adi: str = "piksel", tas: str = "", hamle: str = "", k
     yaz(img, ust, 2, 13, 12, hiza="sol")
     if durum in ("dusun", "hamle", "okunuyor"):
         cember(img, (G - 8, 7), 5, aci)
-    if durum == "hamle":           # ikon + büyük hedef kare + küçük kaynak→hedef
-        _koy(img, ikon(tas, set_adi, 40), 2, SARI + 4)
-        yaz(img, hamle, 88, SARI + 30, 26)
-        yaz(img, kucuk, 88, Y - 2, 12, kalin=False)
-    elif durum == "sira":
-        tik(img, (22, SARI + 24), 16)
+    if durum == "hamle":           # ikon + büyük notasyon (bilgisayarın hamlesi) + altta son hamle
+        _koy(img, ikon(tas, set_adi, 40), 1, SARI + 4)
+        yaz(img, hamle, 86, SARI + 27, sigdir(hamle, 84, 26))
+        yaz(img, kucuk, 86, Y - 1, sigdir(kucuk, 84, 12, False), kalin=False)
+    elif durum == "sira":          # tik + bilgisayarın son hamlesi (ikon + notasyon)
+        tik(img, (18, SARI + 24), 15)
         if tas:
-            _koy(img, ikon(tas, set_adi, 24), 50, SARI + 12)
-        yaz(img, hamle or "hamleni yap", 100 if tas else 84, SARI + 30, 16 if tas else 13, kalin=bool(tas))
+            _koy(img, ikon(tas, set_adi, 26), 38, SARI + 11)
+            yaz(img, hamle, 98, SARI + 30, sigdir(hamle, 58, 20))
+        else:
+            yaz(img, "hamleni yap", 82, SARI + 30, 13, kalin=False)
     elif durum == "tik":
         tik(img, (G // 2, SARI + 24), 18)
     elif durum in ("dusun", "okunuyor"):
         if tas:
-            _koy(img, ikon(tas, set_adi, 32), 20, SARI + 8)
-            yaz(img, hamle, 88, SARI + 30, 22)
+            _koy(img, ikon(tas, set_adi, 32), 14, SARI + 8)
+            yaz(img, hamle, 86, SARI + 30, sigdir(hamle, 76, 22))
         else:
             cember(img, (G // 2, SARI + 24), 16, aci)
     elif durum == "bitti":
@@ -272,8 +281,8 @@ def oled_renkli(g: np.ndarray, olcek: int = 4) -> np.ndarray:
 def onizleme(klasor: Path):
     klasor.mkdir(parents=True, exist_ok=True)
     for s in ("piksel", "siluet", "harf"):
-        ekranlar = [taslar_ekrani(s), ekran("hamle", s, "n", "f6", "g8 → f6", 0.3),
-                    ekran("sira", s, "P", "e4"), ekran("hamle", s, "q", "h4", "d8 → h4  MAT!", 0.7)]
+        ekranlar = [taslar_ekrani(s), ekran("hamle", s, "n", "Nf6", "son: e4", 0.3),
+                    ekran("sira", s, "n", "Nf6"), ekran("hamle", s, "q", "Qxf2#", "son: Nc3", 0.7)]
         satir = [oled_renkli(e, 3) for e in ekranlar]
         ust = np.hstack(satir[:2])
         alt = np.hstack(satir[2:])

@@ -476,6 +476,7 @@ class Oyun:
         self.durum = "kapali"
         self.durum_zaman = 0.0
         self.sessiz_kadar = 0.0   # bu zamana kadar yeni hamle aranmaz (taşlar otursun)
+        self.coban = True         # gösterim: bilgisayar önce çoban matı düzenini kurmaya çalışır
 
 
 O = Oyun()
@@ -502,9 +503,32 @@ def oyun_yeni(renk: str = "beyaz"):
     oyun_durum("tahta_bekleniyor", "Taşları başlangıç dizilişine koy; tahta eşleşince oyun başlar.")
 
 
+COBAN = {False: ["e7e5", "f8c5", "d8h4", "d8f6"],   # bilgisayar siyahken: ...e5, ...Fc5, ...Vh4/Vf6, ...Vxf2#
+         True: ["e2e4", "f1c4", "d1h5", "d1f3"]}    # bilgisayar beyazken: e4, Fc4, Vh5/Vf3, Vxf7#
+
+
+def coban_hamlesi(b):
+    """Gösterim modu: mat varsa matı, yoksa çoban matı düzeninin sıradaki hamlesini döndürür."""
+    import chess
+    for m in b.legal_moves:
+        b.push(m)
+        mat = b.is_checkmate()
+        b.pop()
+        if mat:
+            return m
+    if b.fullmove_number > 6:
+        return None
+    for u in COBAN[b.turn == chess.WHITE]:
+        m = chess.Move.from_uci(u)
+        tas = b.piece_at(m.from_square)
+        if m in b.legal_moves and tas and not b.is_attacked_by(not b.turn, m.to_square):
+            return m
+    return None
+
+
 def oyun_motor_oynasin():
     oyun_durum("dusunuyor", "Bilgisayar düşünüyor…")
-    m = O.motor.hamle(O.board)
+    m = (coban_hamlesi(O.board) if O.coban else None) or O.motor.hamle(O.board)
     O.beklenen = m
     oyun_durum("motor_hamlesi", f"Bilgisayar: {O.board.san(m)}. Tahtada bu hamleyi yap.")
 
@@ -643,6 +667,14 @@ def otomatik_baslat(tahmin):
         oyun_yeni("beyaz")
 
 
+def son_san(b) -> str:
+    if not b.move_stack:
+        return ""
+    t = b.copy()
+    m = t.pop()
+    return t.san(m)
+
+
 def oled_dongusu():
     try:
         import chess
@@ -664,24 +696,21 @@ def oled_dongusu():
                 img = ot.ekran("bekle", SET, kucuk=f"uymayan kare: {n}" if n else "başlangıç dizilişi")
             elif d == "motor_hamlesi" and O.beklenen is not None:
                 m = O.beklenen
-                sonra = b.copy()
-                sonra.push(m)
-                ek = "  MAT" if sonra.is_checkmate() else "  +" if sonra.is_check() else ""
-                img = ot.ekran("hamle", SET, b.piece_at(m.from_square).symbol(), ad(m.to_square),
-                               f"{ad(m.from_square)} → {ad(m.to_square)}{ek}")
+                img = ot.ekran("hamle", SET, b.piece_at(m.from_square).symbol(), b.san(m),
+                               f"son: {son_san(b)}" if b.move_stack else f"{ad(m.from_square)} → {ad(m.to_square)}")
             elif d in ("dusunuyor", "okunuyor"):
                 m = O.son_hamle if d == "dusunuyor" else None
                 tas = b.piece_at(m.to_square).symbol() if m and b.piece_at(m.to_square) else ""
-                img = ot.ekran("dusun" if d == "dusunuyor" else "okunuyor", SET, tas, ad(m.to_square) if m else "")
+                img = ot.ekran("dusun" if d == "dusunuyor" else "okunuyor", SET, tas, son_san(b) if m else "")
             elif d == "onay":
                 img = ot.ekran("tik", SET)
             elif d == "bitti":
                 img = ot.ekran("bitti", SET, hamle="MAT" if b.is_checkmate() else "BERABERE",
-                               kucuk=b.result() + " · yeniden diz")
+                               kucuk=f"{son_san(b)}  {b.result()}")
             else:
                 m = O.son_hamle
                 tas = b.piece_at(m.to_square).symbol() if m and b.piece_at(m.to_square) else ""
-                img = ot.ekran("sira", SET, tas, ad(m.to_square) if m else "")
+                img = ot.ekran("sira", SET, tas, son_san(b) if m else "")
             ekran.goster(img)
         except Exception as e:
             print(f"OLED hatası: {e}", flush=True)
