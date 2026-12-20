@@ -51,6 +51,8 @@ Relay’i AM67A’ya taşırken SiLU’nun **Conv → Sigmoid → Mul** örünt�
 | **FPS ve gecikme** | Uçtan uca örnek-kare işleme hızı ile belirli aşamaların gecikmesi ayrı raporlanır. Aşağıdaki FPS önizleme, çizim ve video yazımı olmadan ölçüldü. |
 | **TIDL kapsaması** | Kart logundaki atanan/toplam detektör düğümü; doğruluk ölçüsü değildir. |
 
+Jüri için ayrı [Open Images doğrulama alt kümesi](test-seti/README.md) repoda: **8 görüntü, 12 insan etiketli kutu**, dört sınıf. Küçük ve ağırlıklı olarak yer kamerası görüntüleridir; takip metriği veya geniş drone genellemesi değildir. Bu setle E30 CPU tanı çalışması 24 gerçek ONNX çağrısını tamamladı; **çevrimdışı O1 jüri AP skoru henüz ölçülmedi**.
+
 ## Sonuçlar
 
 | Fiziksel O1, aynı klip ve aynı iki komut | Şablon kapalı | Şablon açık |
