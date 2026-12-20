@@ -83,9 +83,14 @@ Claude Code: model ve veri seti araştırması, veri hazırlama, eğitim, derlem
 
 ## Takım ve lisans
 
-- **Takım:** sifir-atik-tespiti
-- **Takım Kaptanı:** Mustafaisa027
-- **Üyeler:** Mustafaisa027
+- **Takım:** Sıfır Atık Tespiti ([takım tanıtımı](TAKIM.md))
+- **Takım Kaptanı:** Mustafa İsa Oruçtutan
+- **Üyeler:**
+  - Mustafa İsa Oruçtutan: takım kaptanı
+  - Dümenden Umut Zaif: gömülü yazılım
+  - Muhammed Soysal: görüntü işleme
+  - Şeymus Elik: model eğitimi
+  - Bedirhan Şakalar: donanım entegrasyonu
 - **Danışman:** yok
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
 - **Üçüncü taraf model, veri seti ve kütüphaneler:**
