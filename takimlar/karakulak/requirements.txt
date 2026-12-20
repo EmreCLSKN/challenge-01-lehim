@@ -1,0 +1,2 @@
+# Referans t3-gem-o1-edgeai ortamındaki (numpy, opencv, pillow, t3-onnxruntime/TIDL) paketler
+# sistem paketlerinden miras alınır (--system-site-packages). Ek pip bağımlılığı gerekmemektedir.
