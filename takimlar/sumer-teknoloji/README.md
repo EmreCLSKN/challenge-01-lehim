@@ -2,7 +2,7 @@
 
 T3-GEM-O1 bir Wi-Fi erişim noktası olarak çalışır, bağlı istemcilerin tüm trafiğini kendi üzerinden yönlendirir ve kaynak IP başına 1 saniyelik trafik özniteliklerinden oluşan 10 saniyelik dizileri C7x/MMA hızlandırıcısında çalışan bir 1B CNN ile sınıflandırır. Port taramalarını, SYN/UDP/ICMP sel (flood) saldırılarını ve kaba kuvvet (brute force) denemelerini canlı olarak tespit eder; sonuçlar kartın kendi web panelinden izlenir.
 
-## Problem ve Kullanım Senaryosu
+## Problem ve kullanım senaryosu
 
 Ev, küçük ofis ve laboratuvar ağları saldırı tespiti için genellikle ya pahalı kurumsal cihazlara ya da trafiği dışarıya yansıtan bulut servislerine dayanır. Trafiği dışarı göndermek gizlilik sorunları doğurur, sürekli bant genişliği tüketir ve internet bağlantısı koptuğunda ağı korumasız bırakır. Bu projede tespitin tamamı kart üzerinde çalışır:
 
@@ -15,7 +15,7 @@ Tespit edilen sınıflar: `normal`, `port_scan` (dikey/yatay; SYN, TCP connect, 
 
 Kararlar **kaynak IP başına** verilir: saldırıya yanıt veren kurban cihaz (ör. SYN-ACK/RST, echo reply veya ICMP unreachable gönderen) saldırgan olarak işaretlenmez.
 
-## Donanım Kurulumu
+## Donanım düzeneği
 
 - **Kart:** T3-GEM-O1 (TI AM67A/J722S): 4x Cortex-A53, 2x C7x DSP + MMA, 4 GB RAM.
 - **Ağ:** Kartın dahili Wi-Fi'si (Realtek RTL8822CS, SDIO, `rtw88` sürücüsü) erişim noktası olarak çalışır (`src/network/ap_up.sh`, NetworkManager `shared` modu, 10.42.0.0/24). Dahili gigabit Ethernet (`am65-cpsw`) üst bağlantı/internet çıkışı olarak kullanılır.
@@ -31,7 +31,7 @@ Kararlar **kaynak IP başına** verilir: saldırıya yanıt veren kurban cihaz (
                             1B CNN (TIDL, C7x/MMA)  →  web paneli (SSE)
 ```
 
-## Kurulum ve Çalıştırma
+## Kurulum ve çalıştırma
 
 Referans ortam: T3 Gemstone OS Minimal v2026.1 (Ubuntu 22.04) + t3-gem-o1-edgeai 11.0.
 
@@ -174,13 +174,13 @@ Hızlandırıcı tekli çıkarımı tek iş parçacıklı CPU'dan 1,8 kat daha h
 
 Çok küçük bir modelde (32 kanal, 3 blok) TIDL çağrı ek yükü (~1 ms) baskın geliyordu ve tek iş parçacıklı CPU 0,24 ms'de bitiriyordu. Bu nedenle model, doğruluktan ödün vermeden hızlandırıcının avantajlı olduğu bir genişliğe (96 kanal, 5 blok) büyütüldü.
 
-## Demo Videosu
+## Demo videosu
 
 [[YouTube bağlantısı]](https://youtu.be/puXW_maFrec)
 
 Video hem kart üzerindeki laboratuvar demosunu (`demo/attack_demo.sh`) hem de gerçek bir düzeneği gösterir: kart, AP'ye bağlı bir telefon (normal gezinti ve video) ve AP'ye bağlı ayrı bir dizüstü bilgisayar. Port taramaları ve flood saldırıları dizüstü bilgisayardan yalnızca kendi cihazlarımıza (kart ve telefonumuz) karşı başlatılır. Panel, saldırganın IP'si için uyarının birkaç saniye içinde belirdiğini ve saldırı durunca kaybolduğunu gösterir. Test seti kullanılmaz; canlı trafik eğitim ve test verilerinden bağımsızdır.
 
-## Yarışma Sürecinde Yapılan Katkılar
+## Bu yarışmadaki katkı
 
 Bu yarışma için geliştirilmiştir. Geliştirme sırasında kart yazılımında bulunan sorunlar düzeltildi ve upstream ile paylaşıldı:
 
@@ -189,11 +189,11 @@ Bu yarışma için geliştirilmiştir. Geliştirme sırasında kart yazılımın
 - **Eksik TUN/TAP modülü:** Kernel yapılandırmasında `CONFIG_TUN=m` olmasına rağmen `tun.ko` imaja dahil edilmemişti; bu da VPN yazılımlarını (ZeroTier, WireGuard-go, OpenVPN) "could not open TUN/TAP device" hatasıyla bozuyordu. Kartın yapılandırmasına göre çapraz derlendi ve `updates/` altına kuruldu.
 - **TIDL/TIOVX kilitlenmesi:** Hızlandırıcıyı kullanan bir süreci SIGTERM ile sonlandırmak (ör. `systemctl stop`) TIOVX'in süreçler arası semaforunu (`/dev/shm/sem.tiovxsem*`) kilitli bırakıyor, hızlandırıcıyı açan sonraki her süreç yeniden başlatmaya kadar `futex` içinde süresiz takılıyordu. `src/server.py` ve `src/evaluate.py`, SIGTERM'i yakalayıp devam eden çıkarımı bitirdikten sonra düzgünce çıkacak şekilde düzeltildi.
 
-## Kullanılan Yapay Zekâ Araçları
+## Kullanılan yapay zekâ araçları
 
 Kodlama, kernel ve sürücü sorunlarının ayıklanması, TIDL derleme sorunlarının teşhisi ve dokümantasyon yazımında Claude Code (Anthropic) kullanıldı.
 
-## Takım ve Lisans
+## Takım ve lisans
 
 - **Takım:** Sümer Teknoloji 
 - **Takım Kaptanı:** @EnesErdogans
