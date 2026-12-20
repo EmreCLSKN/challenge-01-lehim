@@ -1,0 +1,24 @@
+# EdgeAI-ModelMaker (t3gemstone/edgeai-tensorlab r11.0) için YOLOX-S-lite nesne tespiti yapılandırması.
+# Kullanım (Colab, py3.10 ortamı etkin): ./run_modelmaker.sh AM67A /content/modelmaker_config.yaml
+common:
+    target_module: 'vision'
+    task_type: 'detection'
+    target_device: 'AM67A'
+    run_name: '{date-time}/{model_name}'
+
+dataset:
+    enable: True
+    dataset_name: sifir_atik
+    input_data_path: '/content/dataset/sifir_atik'   # images/ ve annotations/instances.json içerir
+
+training:
+    enable: True
+    model_name: 'yolox_s_lite'
+    training_epochs: 60
+    batch_size: 16
+    learning_rate: 0.005
+    num_gpus: 1
+
+compilation:
+    enable: True
+    tensor_bits: 8

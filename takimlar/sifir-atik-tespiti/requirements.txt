@@ -1,0 +1,1 @@
+# Ek paket gerekmez: referans ortamdaki (t3-gem-o1-edgeai 11.0) numpy, onnxruntime (TIDL) ve opencv kullanilir.
