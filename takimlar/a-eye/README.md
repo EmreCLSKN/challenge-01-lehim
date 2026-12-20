@@ -158,7 +158,7 @@ Bu yarışma kapsamında yapılanlar:
 
 - **Takım:** A-Eye
 - **Takım Kaptanı:** mhdkr2012-ai
-- **Üyeler:** emirselahattindemirci78-max *(diğer takım üyelerinin GitHub kullanıcı adları PR öncesinde eklenecektir)*
+- **Üyeler:** MrUnknown77777, Mensar10, PlanckOasis
 - **Danışman:** var (lise takımı)
 - **Etik ve kişisel veriler:** Bu repodaki kod, model, belge ve test görüntülerinde kişisel veri, yüz görüntüsü, 18 yaş altı bireylere ait görüntü, konum (EXIF) ya da gizli anahtar bulunmamaktadır.
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın (MIT).
