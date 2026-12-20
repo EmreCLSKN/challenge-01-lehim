@@ -5,7 +5,7 @@ T3 Gemstone Challenge Edge AI başvurusu. Proje: T3 Gemstone O1 üzerinde çöp 
 | Ad Soyad | Rol |
 |---|---|
 | Mustafa İsa Oruçtutan | Takım kaptanı |
-| Dümenden Umut Zaif | Gömülü yazılım |
+| Umut Zaif | Gömülü yazılım |
 | Muhammed Soysal | Görüntü işleme |
 | Şeymus Elik | Model eğitimi |
 | Bedirhan Şakalar | Donanım entegrasyonu |

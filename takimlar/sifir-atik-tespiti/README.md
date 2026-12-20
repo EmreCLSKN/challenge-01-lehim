@@ -87,7 +87,7 @@ Claude Code: model ve veri seti araştırması, veri hazırlama, eğitim, derlem
 - **Takım Kaptanı:** Mustafa İsa Oruçtutan
 - **Üyeler:**
   - Mustafa İsa Oruçtutan: takım kaptanı
-  - Dümenden Umut Zaif: gömülü yazılım
+  - Umut Zaif: gömülü yazılım
   - Muhammed Soysal: görüntü işleme
   - Şeymus Elik: model eğitimi
   - Bedirhan Şakalar: donanım entegrasyonu
