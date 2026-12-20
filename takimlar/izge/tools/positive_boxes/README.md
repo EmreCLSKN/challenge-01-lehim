@@ -1,15 +1,15 @@
-# Check positive-only box loss under incomplete annotations
+# Eksik etiketlerde yalnız pozitif kutuların kaybı
 
-Use positive_loss(rows) with (state, four coordinate residuals) pairs from an already assigned grid. This reference computes mean Smooth L1 with beta one over selected coordinates. Unlabeled and excluded cells contribute to neither term. Resolve conflicts before assignment. The function does not train objectness or implement a detector.
+`positive_loss(rows)` işlevine, ataması tamamlanmış bir ızgaradan durum ve dört koordinat hatasını içeren çiftler verin. İşlev, seçili koordinatlar üzerinde beta değeri bir olan Smooth L1 kaybının ortalamasını hesaplar. Etiketsiz ve kapsam dışı hücreler paya da paydaya da katılmaz. Atamadan önce çakışmaları giderin. İşlev nesne varlığı puanını eğitmez ve tek başına bir nesne dedektörü olarak çalışmaz.
 
-MEDIGNORE-17 found zero change in the original loss when perturbing ignored cells on six synthetic grids. MEDBOX-18-01 trained box regression with frozen backbone and score output on 136 frames and 818 targets. Recorded training loss fell from 0.329986 to 0.243568 over three epochs. This gives no detection accuracy estimate.
+MEDIGNORE-17 deneyinde altı sentetik ızgarada yok sayılan hücreler değiştirildiğinde ilk kayıp değeri değişmedi. MEDBOX-18-01 deneyinde omurga ve puan çıkışı sabit tutuldu. Kutu regresyonu 136 kare ve 818 hedefle eğitildi. Eğitim kaybı üç dönemde 0,329986’dan 0,243568’e düştü. Bu ölçümden tespit doğruluğu hesaplanamaz.
 
-## Reproduce the method checks
+## Yöntemi doğrulama
 
-Run from the repository root with Python 3.10 or newer. Only the standard library is required. Tests use synthetic inputs. Historical measurements are provided separately from the test fixtures.
+Komutu deponun kök dizininde Python 3.10 veya daha yeni bir sürümle çalıştırın. Standart kütüphane yeterlidir. Testler sentetik girdiler kullanır. Yukarıdaki deney ölçümleri test girdilerinden ayrı kaydedilmiştir.
 
 ```sh
 python3 -B -m unittest discover -s takimlar/izge/tools/positive_boxes -v
 ```
 
-MIT. No data or model files are included.
+Araç MIT lisanslıdır. Veri veya model dosyası içermez.

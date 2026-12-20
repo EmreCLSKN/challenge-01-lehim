@@ -1,15 +1,15 @@
-# Audit split leakage before counting training frames
+# Eğitim karelerini saymadan önce veri bölümleri arasında sızıntı denetimi
 
-Use audit(rows) on normalized metadata. Each original needs a split, a stable source key, a dependency group and an explicit acceptance flag. Reviews and revisions add no frames. Resolve superseded records upstream. Mixed splits fail closed, including related sources with different keys.
+`audit(rows)` işlevine ortak biçime getirilmiş üst verileri verin. Her özgün kayıt için veri bölümü, değişmeyen kaynak anahtarı, bağımlılık grubu ve açık bir kabul işareti gerekir. İncelemeler ve düzeltmeler kare sayısını artırmaz. Geçerliliğini yitirmiş kayıtları denetimden önce ayıklayın. İlişkili kaynaklar farklı anahtarlar taşısa bile birden fazla veri bölümüne dağılıyorsa denetim kabulü durdurur.
 
-MED-SCOPE-18 counted 198 originals plus 42 new sources and 2,484 boxes. Zero frames had full acceptance at that checkpoint. Task-specific positive-box training has separate criteria. The counter cannot grant rights or detect unrecorded near duplicates.
+MED-SCOPE-18 denetiminde 198 özgün kayda ek olarak 42 yeni kaynak ve toplam 2.484 kutu sayıldı. O aşamada hiçbir kare tam kabul koşullarını karşılamıyordu. Yalnız pozitif kutularla yapılan göreve özgü eğitimde ayrı ölçütler kullanılır. Bu araç kullanım hakkı vermez ve kayıtlarda ilişkisi belirtilmeyen çok benzer görüntüleri saptayamaz.
 
-## Reproduce the method checks
+## Yöntemi doğrulama
 
-Run from the repository root with Python 3.10 or newer. Only the standard library is required. Tests use synthetic inputs. Historical measurements are provided separately from the test fixtures.
+Komutu deponun kök dizininde Python 3.10 veya daha yeni bir sürümle çalıştırın. Standart kütüphane yeterlidir. Testler sentetik girdiler kullanır. Yukarıdaki deney ölçümleri test girdilerinden ayrı kaydedilmiştir.
 
 ```sh
 python3 -B -m unittest discover -s takimlar/izge/tools/split_audit -v
 ```
 
-MIT. No data or model files are included.
+Araç MIT lisanslıdır. Veri veya model dosyası içermez.

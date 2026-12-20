@@ -1,15 +1,15 @@
-# Separate persistent posture disagreement from order effects
+# Duruş kararlarında kalıcı farkları eğitim sırasının etkisinden ayırma
 
-Pass five mappings keyed by the same crop IDs to compare(baseline, x1, y1, x2, y2). Each maps an ID to a binary decision. Subscripts denote two training orders. Persistent opposition requires all four candidate decisions to differ from B0.
+`compare(baseline, x1, y1, x2, y2)` işlevine aynı kırpım kimliklerini anahtar olarak kullanan beş sözlük verin. Her sözlük bir kimliği ikili bir kararla eşleştirir. Parametre adlarının sonundaki rakamlar iki ayrı eğitim sırasını gösterir. Farkın kalıcı sayılması için adayların dört kararının da B0 kararından farklı olması gerekir.
 
-BARN-PERSIST-17 used 3,147 training crops. B0, RegNetX and RegNetY disagreed on 1,975 and 1,972 crops in the two orders. Both candidates opposed B0 in both orders on 1,952 crops. These training diagnostics cannot rank field accuracy. Preserve B0 pending independent labels.
+BARN-PERSIST-17 deneyinde 3.147 eğitim kırpımı kullanıldı. B0, RegNetX ve RegNetY modelleri ilk sırada 1.975, ikinci sırada 1.972 kırpımda aynı karara varamadı. Her iki adayın her iki sırada da B0’dan farklı karar verdiği 1.952 kırpım vardı. Eğitim verisi üzerindeki bu kontrol, modelleri saha doğruluğuna göre sıralamaya yetmez. Bağımsız etiketler sağlanana kadar B0 korunmalı.
 
-## Reproduce the method checks
+## Yöntemi doğrulama
 
-Run from the repository root with Python 3.10 or newer. Only the standard library is required. Tests use synthetic inputs. Historical measurements are provided separately from the test fixtures.
+Komutu deponun kök dizininde Python 3.10 veya daha yeni bir sürümle çalıştırın. Standart kütüphane yeterlidir. Testler sentetik girdiler kullanır. Yukarıdaki deney ölçümleri test girdilerinden ayrı kaydedilmiştir.
 
 ```sh
 python3 -B -m unittest discover -s takimlar/izge/tools/posture_pairs -v
 ```
 
-MIT. No data or model files are included.
+Araç MIT lisanslıdır. Veri veya model dosyası içermez.

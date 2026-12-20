@@ -1,68 +1,82 @@
-# Fusion4 on fixed cameras · scale and feature learning
+# Sabit kameralarda Fusion4 ile ölçek ve özellik öğrenimi
 
-## Why test two alternatives?
+<a id="fusion4-on-fixed-cameras--scale-and-feature-learning"></a>
 
-Fusion4 predicts centers on a four-pixel grid. E32 uses a background loss weight of 0.25. LR48 refers to the initial learning rate of 0.00048. All three runs used 32 epochs.
+<a id="why-test-two-alternatives"></a>
 
-The 32-epoch E32 training comparator improved recall, with 14 extra unmatched predictions. We tried two separate changes against that same comparator. Each run began from the same parent checkpoint.
+## İki değişikliği neden ayrı sınadık?
 
-- **S10** narrowed the base scale interval to 0.90–1.10 from 0.73–1.39. This reduces cropping and padding but also reduces scale diversity. S10 gained 172 matches at the cost of 174 more unmatched predictions. Precision decreased in nine of ten training camera groups. We rejected this change.
-- **LR48** restored the original E32 scale range and raised the initial learning rate of the inherited feature layers from 0.00012 to 0.00048. The prediction head rate stayed at 0.0018. The question was whether allowing those layers to adapt faster would improve localization and reduce confusion.
+Fusion4, merkezleri dört piksel aralıklı bir ızgarada tahmin eder. E32’de arka plan kaybının ağırlığı 0,25’tir. LR48 adı, 0,00048 olan başlangıç öğrenme oranından gelir. Bu karşılaştırmadaki üç eğitim de 32 dönem sürdü.
 
-## Comparison rule
+32 dönemlik E32 deneyinde duyarlılık artarken eşleşmeyen tahmin sayısı da 14 artmıştı. Ölçek aralığının ve özellik katmanlarının öğrenme hızının bu sonuca etkisini ayrı ayrı araştırdık. Her eğitimde aynı başlangıç kaydını kullandık ve iki seçeneği de E32 ile karşılaştırdık.
 
-All runs used the same architecture, 512 × 288 grayscale input, fixed seed, batch size, training frames and cosine schedule duration. The final checkpoint at epoch 32 was chosen in advance. Each run used 939 frames with 5,198 automatic training references including 189 small boxes occupying less than 1% of a frame.
+- **S10** ile temel ölçek aralığını 0,73–1,39’dan 0,90–1,10’a daralttık. Bu sayede daha az kırpma ve kenar dolgusu gerekti ancak ölçek çeşitliliği azaldı. Eşleşme sayısı 172, eşleşmeyen tahmin sayısı ise 174 arttı. Eğitimdeki on kamera grubunun dokuzunda kesinlik düştüğü için bu değişiklikten vazgeçtik.
+- **LR48** ile E32’nin özgün ölçek aralığına döndük. Önceki modelden devralınan özellik katmanlarının başlangıç öğrenme oranını 0,00012’den 0,00048’e çıkardık. Tahmin başlığının öğrenme oranı 0,0018’de kaldı. Bu katmanların daha hızlı uyum sağlamasının kutu konumlarını iyileştirip karışıklığı azaltıp azaltmayacağını sınadık.
 
-At score 0.35, each prediction can match one unused reference at IoU ≥ 0.50. We exclude remaining predictions that overlap uncertain regions at IoU ≥ 0.50. Precision divides matches by matches plus unmatched predictions. Overall and small recall use the respective reference counts.
+<a id="comparison-rule"></a>
 
-A candidate must exceed 2,684 / 4,200 precision and retain at least 2,684 total and 91 small matches to become the training comparator. A separate goal is fewer than 1,516 unmatched predictions. The verifier uses integer counts before rounding.
+## Karşılaştırma ölçütleri
 
-## Results
+Üç deneyde mimari, 512 × 288 piksellik gri tonlu girdi, rastgelelik tohumu, yığın boyutu, eğitim kareleri ve kosinüs eğrisine göre ayarlanan öğrenme oranının takvimi aynıydı. Son eğitim dönemi olan 32. dönemin kaydını kullanacağımızı baştan belirledik. Her deneyde 939 kare ve otomatik üretilmiş 5.198 eğitim referansı kullandık. Bunların 189’u kare alanının %1’inden azını kaplayan küçük kutulardı.
 
-| Run | Matches | Unmatched | Excluded | Precision | Recall | Small matches | Small recall |
+Skor eşiği 0,35 iken her tahmin, daha önce kullanılmamış bir referansla IoU ≥ 0,50 koşulunda eşleşebilir. Kalan tahminlerden belirsiz bölgelerle IoU ≥ 0,50 düzeyinde örtüşenleri dışarıda bıraktık. Kesinliği hesaplarken eşleşme sayısını eşleşen ve eşleşmeyen tahminlerin toplamına böldük. Genel duyarlılık ve küçük kutu duyarlılığı için ilgili gruptaki referans sayısını payda olarak kullandık.
+
+Sonraki eğitimlerde esas alacağımız adayın kesinliği 2.684 / 4.200 oranını aşmalıydı. Toplamda en az 2.684, küçük kutularda en az 91 eşleşme gerekiyordu. İkincil hedefimiz eşleşmeyen tahminleri 1.516’nın altına indirmekti. Doğrulama betiği yuvarlamadan önce tam sayılarla karşılaştırma yapar.
+
+<a id="results"></a>
+
+## Sonuçlar
+
+| Deney | Eşleşen | Eşleşmeyen | Dışarıda bırakılan | Kesinlik | Duyarlılık | Küçük kutu eşleşmeleri | Küçük kutularda duyarlılık |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | E32 | 2,684 | 1,516 | 1,464 | 63.90% | 51.64% | 91 | 48.15% |
 | S10 | 2,856 | 1,690 | 1,588 | 62.82% | 54.94% | 94 | 49.74% |
 | LR48 | 3,025 | 1,624 | 1,755 | 65.07% | 58.20% | 113 | 59.79% |
 
-### Paired matches against E32
+<a id="paired-matches-against-e32"></a>
 
-A gain is a reference matched only by the candidate. A loss is one matched only by E32. The same animal can appear in multiple frames.
+### Aynı referans kutularda E32 ile karşılaştırma
 
-| Run | Reference set | Kept | Gained | Lost | Neither |
+Yalnızca adayın eşleştirdiği referansları kazanım, yalnızca E32’nin eşleştirdiklerini kayıp saydık. Aynı hayvan birden fazla karede görünebilir.
+
+| Deney | Kapsam | Korunan | Kazanılan | Kaybedilen | İkisi de kaçırdı |
 | --- | --- | ---: | ---: | ---: | ---: |
-| S10 | Overall | 2,538 | 318 | 146 | 2,196 |
-| S10 | Small | 85 | 9 | 6 | 89 |
-| LR48 | Overall | 2,483 | 542 | 201 | 1,972 |
-| LR48 | Small | 85 | 28 | 6 | 70 |
+| S10 | Tüm kutular | 2,538 | 318 | 146 | 2,196 |
+| S10 | Küçük kutular | 85 | 9 | 6 | 89 |
+| LR48 | Tüm kutular | 2,483 | 542 | 201 | 1,972 |
+| LR48 | Küçük kutular | 85 | 28 | 6 | 70 |
 
-### Training camera groups
+<a id="training-camera-groups"></a>
 
-Counts describe the direction of the change from E32 within each group. Small recall is undefined for groups without small references. Camera groups are part of the same training data.
+### Eğitimdeki kamera grupları
 
-| Run | Measure | Increased | Decreased | Tied | Undefined |
+Tablo, her ölçütün E32’ye göre kaç kamera grubunda arttığını, azaldığını veya aynı kaldığını gösteriyor. Küçük referans kutusu bulunmayan gruplarda küçük kutu duyarlılığı tanımsızdır. Kamera gruplarının tamamı eğitim verisine dahildir.
+
+| Deney | Ölçüt | Arttı | Azaldı | Değişmedi | Tanımsız |
 | --- | --- | ---: | ---: | ---: | ---: |
-| S10 | Precision | 1 | 9 | 0 | 0 |
-| S10 | Recall | 8 | 2 | 0 | 0 |
-| S10 | Small recall | 3 | 2 | 2 | 3 |
-| S10 | Unmatched count | 9 | 1 | 0 | 0 |
-| LR48 | Precision | 6 | 4 | 0 | 0 |
-| LR48 | Recall | 9 | 0 | 1 | 0 |
-| LR48 | Small recall | 5 | 0 | 2 | 3 |
-| LR48 | Unmatched count | 8 | 2 | 0 | 0 |
+| S10 | Kesinlik | 1 | 9 | 0 | 0 |
+| S10 | Duyarlılık | 8 | 2 | 0 | 0 |
+| S10 | Küçük kutularda duyarlılık | 3 | 2 | 2 | 3 |
+| S10 | Eşleşmeyen tahmin sayısı | 9 | 1 | 0 | 0 |
+| LR48 | Kesinlik | 6 | 4 | 0 | 0 |
+| LR48 | Duyarlılık | 9 | 0 | 1 | 0 |
+| LR48 | Küçük kutularda duyarlılık | 5 | 0 | 2 | 3 |
+| LR48 | Eşleşmeyen tahmin sayısı | 8 | 2 | 0 | 0 |
 
-## Decision
+<a id="decision"></a>
 
-Use **LR48** as the training comparator.
+## Karar
 
-LR48 passed all three primary criteria. Nine camera groups gained matches and one tied. Precision increased in six groups and declined in four. The net gain of 22 small matches includes six references lost and 28 gained.
+**Sonraki eğitimleri LR48 ile karşılaştıracağız.** LR48 üç ana koşulu da sağladı. Eşleşme sayısı dokuz kamera grubunda arttı, birinde değişmedi. Kesinlik altı grupta arttı, dördünde düştü. Küçük kutularda altı eşleşme kaybedilirken 28 yeni eşleşme sağlandı. Net artış 22 oldu.
 
-The secondary target remains open. Unmatched predictions rose by 108, including a net increase of 107 predictions with best reference IoU below 0.25. Near misses at IoU from 0.25 to below 0.50 declined by one. Duplicates overlapping an already matched reference at IoU ≥ 0.50 rose by two. Matches grew faster than unmatched predictions, which explains the higher precision.
+İkincil hedefe ulaşamadık. Eşleşmeyen tahmin sayısı 108 arttı. En yüksek referans IoU değeri 0,25’in altında kalan tahminlerde net artış 107 idi. IoU değeri 0,25 ve üzerinde, 0,50’nin altında kalan tahminlerin sayısı bir azaldı. Önceden eşleşmiş bir referansla IoU ≥ 0,50 düzeyinde örtüşen yinelenen tahminlerin sayısı iki arttı. Eşleşmeler, eşleşmeyen tahminlerden daha hızlı arttığı için kesinlik yükseldi.
 
-## Limitations and next test
+<a id="limitations-and-next-test"></a>
 
-These are single-seed, in-sample comparisons against automatic labels. Teacher omissions can contribute to unmatched counts. We have no independent evidence here for field accuracy, risk-event detection or O1 timing. No model is promoted.
+## Sınırlar ve sonraki deney
 
-Repeat the E32 and LR48 comparison with another seed before attributing the effect to the learning rate across runs. Track low-overlap predictions and the four groups with lower precision. Require independent accuracy checks and an integrated O1 run before considering deployment.
+Bu karşılaştırma tek bir rastgelelik tohumuyla eğitim kümesinin kendi otomatik etiketleri üzerinde yapıldı. Öğretmen modelin kaçırdığı hayvanlar eşleşmeyen tahmin sayısını artırabilir. Saha doğruluğu, riskli olayların tespiti ve O1’de işlem süresi için bu deneyden bağımsız bir sonuç çıkarılamaz. Üretim modeli değişmedi.
 
-Run `python3 -B takimlar/izge/docs/fusion4-features/verify.py` from the repository root to reproduce the rates and decision using the [aggregate snapshot](fusion4-features/evidence.json). The camera directions are aggregate observations. They cannot be reconstructed from global counts alone.
+Öğrenme oranının etkisinin başka eğitimlerde de sürüp sürmediğini anlamak için E32 ile LR48’i farklı bir rastgelelik tohumuyla yeniden karşılaştıracağız. Düşük örtüşmeli tahminleri ve kesinliğin düştüğü dört kamera grubunu izleyeceğiz. Sahada kullanımdan önce bağımsız doğruluk ölçümleri ve O1 üzerinde uçtan uca bir deneme gerekiyor.
+
+Oranları ve kararı [toplu deney kayıtlarından](fusion4-features/evidence.json) yeniden üretmek için depo kökünde `python3 -B takimlar/izge/docs/fusion4-features/verify.py` komutunu çalıştırın. Kamera gruplarındaki değişimin yönü her grup için ayrıca kaydedildi. Yalnızca genel toplamlara bakarak bu yönler belirlenemez.
