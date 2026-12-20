@@ -449,23 +449,39 @@ setInterval(()=>{const t=Date.now();document.getElementById('canli').src='/canli
 </script></body></html>"""
 
 class Oyun:
-    """Bilgisayara karşı oyun: okunan tahtadan geçerli hamle bulunur, Stockfish karşılık verir."""
+    """Bilgisayara karşı oyun: okunan tahtadan geçerli hamle bulunur, Stockfish karşılık verir.
+
+    durum: tahta_bekleniyor → sira_sende → (okunuyor) → dusunuyor → motor_hamlesi → onay → sira_sende ...
+    """
     def __init__(self):
         self.aktif = False
         self.board = None
         self.motor = None
         self.renk = "beyaz"
-        self.adaylar = []
-        self.beklenen = None
+        self.aday = None          # kararlılık süresi dolmamış aday hamle
+        self.aday_zaman = 0.0
+        self.beklenen = None      # bilgisayarın tahtada yapılmasını beklediği hamle
         self.son_hamle = None
         self.mesaj = []
         self.uyum = None
-        self.kararlilik = 3
-        self.hazir = False        # fiziksel tahta oyunun pozisyonuyla eşleşti mi (başlangıçta beklenir)
+        self.hazir = False        # fiziksel tahta oyunun pozisyonuyla eşleşti mi
+        self.hazir_zaman = 0.0
         self.fark = []            # boş/dolu+renk deseninde oyunla uymayan kareler
+        self.durum = "kapali"
+        self.durum_zaman = 0.0
+        self.sessiz_kadar = 0.0   # bu zamana kadar yeni hamle aranmaz (taşlar otursun)
 
 
 O = Oyun()
+KARARLILIK_SN = 1.5   # aday hamle bu süre boyunca değişmeden okunmalı
+SESSIZ_SN = 1.0       # kabul edilen hamleden sonra bekleme
+ONAY_SN = 1.2         # yeşil tik ekranda kalma süresi
+
+
+def oyun_durum(d: str, *mesaj: str):
+    O.durum, O.durum_zaman = d, time.time()
+    if mesaj:
+        O.mesaj = list(mesaj)
 
 
 def oyun_yeni(renk: str = "beyaz"):
@@ -474,22 +490,23 @@ def oyun_yeni(renk: str = "beyaz"):
     if O.motor is None:
         O.motor = Motor(sure=0.5)
     O.board, O.renk = chess.Board(), renk
-    O.adaylar, O.beklenen, O.son_hamle, O.hazir = [], None, None, False
-    O.mesaj = ["Yeni oyun. Taşları başlangıç dizilişine koy; tahta eşleşince oyun başlar."]
+    O.aday, O.beklenen, O.son_hamle, O.hazir, O.hazir_zaman = None, None, None, False, 0.0
     T.aktif = False  # toplama ile karışmasın
     O.aktif = True
+    oyun_durum("tahta_bekleniyor", "Taşları başlangıç dizilişine koy; tahta eşleşince oyun başlar.")
 
 
 def oyun_motor_oynasin():
+    oyun_durum("dusunuyor", "Bilgisayar düşünüyor…")
     m = O.motor.hamle(O.board)
     O.beklenen = m
-    O.mesaj = [f"Bilgisayar: {O.board.san(m)} — tahtada sen yap (oka bak)."]
+    oyun_durum("motor_hamlesi", f"Bilgisayar: {O.board.san(m)}. Tahtada bu hamleyi yap.")
 
 
 def oyun_adim(p):
     import chess
-    from oyun import hamle_bul, okunan_tahta_tutarli
-    from oyun import tahta_etiketleri
+    from oyun import hamle_bul, okunan_tahta_tutarli, tahta_etiketleri
+    simdi = time.time()
     O.uyum = round(okunan_tahta_tutarli(O.board, p), 2)
     okunan = renk_deseni([tahta.SINIFLAR[i] for i in p.argmax(1)])
 
@@ -497,46 +514,81 @@ def oyun_adim(p):
         d = renk_deseni([tahta.SINIFLAR[i] for i in tahta_etiketleri(b)])
         return [tahta.kare_adi(i) for i in range(64) if d[i] != okunan[i]]
     O.fark = desen_farki(O.board)
-    if not O.hazir:
-        # Oyun, fiziksel tahta oyunun pozisyonuyla (boş/dolu + renk) art arda eşleşince başlar
-        O.adaylar = (O.adaylar + [not O.fark])[-O.kararlilik:]
-        if len(O.adaylar) == O.kararlilik and all(O.adaylar):
-            O.hazir, O.adaylar = True, []
-            if O.renk == "siyah" and O.board.turn == chess.WHITE and not O.board.move_stack:
-                oyun_motor_oynasin()
-            else:
-                O.mesaj = ["Tahta hazır. Sıra sende: hamleni yap, elini çek."]
-        return
-    if O.board.is_game_over():
-        return
-    hamle, _ = hamle_bul(O.board, p)
-    if hamle is not None:
-        O.board.push(hamle)
-        sonra = desen_farki(O.board)
-        O.board.pop()
-        if len(sonra) > 1:  # hamleden sonraki pozisyon tahtayla uyuşmuyor: uydurma hamle, kabul etme
-            hamle = None
-    O.adaylar = (O.adaylar + [hamle])[-O.kararlilik:]
-    if hamle is None or len(O.adaylar) < O.kararlilik or any(h != hamle for h in O.adaylar):
-        return
-    O.adaylar = []
     benim = chess.WHITE if O.renk == "beyaz" else chess.BLACK
-    san = O.board.san(hamle)
-    beklenen = O.beklenen
-    O.board.push(hamle)
-    O.son_hamle = hamle
-    if beklenen is not None:
-        O.beklenen = None
-        O.mesaj = [f"Bilgisayarın hamlesi tahtada: {san}. Sıra sende."] if hamle == beklenen else \
-            [f"Beklenen {beklenen.uci()} idi, {san} okundu. Geri al'a basıp düzelt."]
-    else:
-        O.mesaj = [f"Senin hamlen okundu: {san}"]
-    if O.board.is_game_over():
-        O.mesaj.append(f"Oyun bitti: {O.board.result()}")
+
+    if not O.hazir:
+        # Fiziksel tahta oyunun pozisyonuyla (boş/dolu + renk) KARARLILIK_SN boyunca eşleşince başla
+        if O.fark:
+            O.hazir_zaman = 0.0
+            return
+        if not O.hazir_zaman:
+            O.hazir_zaman = simdi
+        if simdi - O.hazir_zaman < KARARLILIK_SN:
+            return
+        O.hazir = True
+        O.sessiz_kadar = simdi + SESSIZ_SN
+        if O.board.turn != benim and O.beklenen is None:
+            oyun_motor_oynasin()
+        elif O.beklenen is None:
+            oyun_durum("onay", "Tahta hazır.")
         return
-    if O.board.turn != benim and O.beklenen is None:
+
+    if O.durum == "onay" and simdi - O.durum_zaman >= ONAY_SN:
+        oyun_durum("sira_sende", "Hamle sende.")
+    if O.board.is_game_over() or simdi < O.sessiz_kadar:
+        return
+
+    hamle = None
+    if O.beklenen is not None:
+        # Bilgisayarın hamlesi bekleniyor: yalnızca o hamle (tahtayla tam uyuşursa) kabul edilir
+        O.board.push(O.beklenen)
+        if not desen_farki(O.board):
+            hamle = O.beklenen
+        O.board.pop()
+    else:
+        aday, _ = hamle_bul(O.board, p)
+        if aday is not None:
+            O.board.push(aday)
+            if not desen_farki(O.board):  # hamleden sonraki pozisyon tahtayla TAM uyuşmalı
+                hamle = aday
+            O.board.pop()
+
+    if hamle is None or hamle != O.aday:
+        O.aday, O.aday_zaman = hamle, simdi
+        if hamle is None and O.durum == "okunuyor":
+            oyun_durum("sira_sende", "Hamle sende.")
+        elif hamle is not None and O.beklenen is None:
+            oyun_durum("okunuyor", "Hamlen okunuyor…")
+        return
+    if simdi - O.aday_zaman < KARARLILIK_SN:
+        return
+
+    # Kabul
+    O.aday = None
+    san = O.board.san(hamle)
+    motorun = O.beklenen is not None
+    O.board.push(hamle)
+    O.son_hamle, O.beklenen = hamle, None
+    O.sessiz_kadar = simdi + SESSIZ_SN
+    if O.board.is_game_over():
+        oyun_durum("bitti", f"{san}. Oyun bitti: {O.board.result()}")
+        return
+    if motorun or O.board.turn == benim:
+        oyun_durum("onay", f"Bilgisayarın hamlesi tahtada: {san}.")
+    else:
+        O.mesaj = [f"Senin hamlen: {san}."]
         oyun_motor_oynasin()
-        O.mesaj.insert(0, f"Senin hamlen okundu: {san}.")
+
+
+def oyun_geri_al():
+    if O.board is None:
+        return
+    if O.beklenen is not None:
+        O.beklenen = None            # bilgisayarın yapılmamış hamlesini iptal et
+    if O.board.move_stack:
+        O.board.pop()
+    O.aday, O.son_hamle, O.hazir, O.hazir_zaman = None, None, False, 0.0
+    oyun_durum("tahta_bekleniyor", "Son hamle geri alındı. Tahtayı ekrandaki gibi düzelt; eşleşince devam eder.")
 
 
 def oyun_bilgi() -> dict:
@@ -544,7 +596,7 @@ def oyun_bilgi() -> dict:
         tah, sure = D.tahminler, D.sure_ms
     d = {"aktif": O.aktif, "saglayici": MODEL.saglayici, "sure_ms": round(sure, 1),
          "okunan_fen": tahta.etiketlerden_fen(tah) if tah else None, "mesaj": O.mesaj, "uyum": O.uyum,
-         "hazir": O.hazir, "fark": O.fark}
+         "hazir": O.hazir, "fark": O.fark, "durum": O.durum}
     if O.board is not None:
         import chess
         b = chess.Board()
@@ -552,11 +604,11 @@ def oyun_bilgi() -> dict:
         for m in O.board.move_stack:
             san.append(b.san(m))
             b.push(m)
+        kare = chess.square_name
         d.update({"fen": O.board.board_fen(), "sira": "Beyaz" if O.board.turn else "Siyah", "hamleler": san,
-                  "son": [chess.square_name(O.son_hamle.from_square), chess.square_name(O.son_hamle.to_square)]
-                  if O.son_hamle else None,
-                  "beklenen": [chess.square_name(O.beklenen.from_square), chess.square_name(O.beklenen.to_square)]
-                  if O.beklenen else None, "renk": O.renk})
+                  "son": [kare(O.son_hamle.from_square), kare(O.son_hamle.to_square)] if O.son_hamle else None,
+                  "beklenen": [kare(O.beklenen.from_square), kare(O.beklenen.to_square)] if O.beklenen else None,
+                  "renk": O.renk})
     return d
 
 
@@ -567,31 +619,41 @@ body{background:#14161a;color:#e8e8e8;font-family:system-ui,sans-serif;margin:0;
 h1{font-size:20px;margin:0 0 12px;color:#bbb}.ana{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
 .kutu{display:flex;flex-direction:column;gap:6px}.etiket{font-size:14px;color:#999}
 #duz{width:min(40vw,72vh);border-radius:8px}
-.tahta{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;border:3px solid #555;border-radius:4px}
+.tahta{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;border:3px solid #555;border-radius:4px;position:relative}
 #dijital{width:min(40vw,72vh)}#ham{width:200px}
-.tahta div{display:flex;align-items:center;justify-content:center;position:relative;line-height:1;aspect-ratio:1;min-width:0;min-height:0;overflow:hidden}
-#dijital div{font-size:min(4vw,7vh)}#ham div{font-size:19px}
+.tahta div{display:flex;align-items:center;justify-content:center;position:relative;aspect-ratio:1;min-width:0;min-height:0;overflow:hidden}
 .a{background:#dee3e6}.k{background:#8ca2ad}
-.w{color:#fff;-webkit-text-stroke:1.5px #000}.b{color:#000;-webkit-text-stroke:1px #fff}
-.son{box-shadow:inset 0 0 0 4px #f5d142}.fark{box-shadow:inset 0 0 0 4px #e5484d}.hedef{box-shadow:inset 0 0 0 5px #2f8cff}.kaynak{box-shadow:inset 0 0 0 4px #ff9a2f}
-.yan{flex:1;min-width:260px;max-width:420px;display:flex;flex-direction:column;gap:12px}
-#mesaj{font-size:24px;font-weight:600;line-height:1.35;min-height:64px}
-#durum{font-size:15px;color:#aaa}#hamleler{font-family:monospace;font-size:17px;line-height:1.6;color:#ddd}
+.son{box-shadow:inset 0 0 0 4px #f5d142}.fark{box-shadow:inset 0 0 0 4px #e5484d}
+.hedef{box-shadow:inset 0 0 0 5px #2f8cff}.kaynak{box-shadow:inset 0 0 0 4px #2f8cff}.kaynak img{opacity:.35}
+#kayan{position:absolute;width:12.5%;height:12.5%;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:2}
+#kayan img{width:90%;height:90%;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
+@keyframes kay{0%,15%{transform:translate(0,0)}65%,100%{transform:translate(var(--dx),var(--dy))}}
+.yan{flex:1;min-width:280px;max-width:440px;display:flex;flex-direction:column;gap:12px}
+.durum{display:flex;align-items:center;gap:16px;background:#1e2127;border-radius:12px;padding:14px 16px;min-height:72px}
+#cember{width:52px;height:52px;flex:none;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center}
+#cember.donuyor{border:6px solid #3a3d44;border-top-color:#2f8cff;animation:don 0.9s linear infinite}
+#cember.tik{background:#2fb760;animation:bel .35s ease-out}
+#cember.tik::after{content:"";width:14px;height:26px;border:solid #fff;border-width:0 6px 6px 0;transform:translate(0,-3px) rotate(45deg)}
+#cember.bos{border:6px solid #3a3d44}#cember.uyari{border:6px solid #e5484d}
+@keyframes don{to{transform:rotate(360deg)}}@keyframes bel{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+#mesaj{font-size:24px;font-weight:600;line-height:1.3}
+#durumyazi{font-size:15px;color:#aaa}#hamleler{font-family:monospace;font-size:17px;line-height:1.6;color:#ddd;max-height:30vh;overflow:auto}
 button{font-size:16px;background:#2f6fde;color:#fff;border:0;border-radius:8px;padding:10px 14px;cursor:pointer}
 button.ikincil{background:#3a3d44}a{color:#7fb0ff}
 </style></head><body>
 <h1>gambit-edge · kamerayla okunan gerçek tahtada Stockfish'e karşı oyun</h1>
 <div class=ana>
  <div class=kutu><div class=etiket>Kamera (perspektifi düzeltilmiş)</div><img id=duz src="/duz.jpg?mod=sade"></div>
- <div class=kutu><div class=etiket>Oyunun tahtası (mavi: bilgisayarın hamlesi, sarı: son hamle, kırmızı: tahtayla uymayan kare)</div><div id=dijital class=tahta></div></div>
+ <div class=kutu><div class=etiket>Oyunun tahtası (mavi: bilgisayarın hamlesi, sarı: son hamle, kırmızı: tahtayla uymayan kare)</div>
+  <div id=dijital class=tahta></div></div>
  <div class=yan>
-  <div id=mesaj>Oyun başlamadı.</div>
+  <div class=durum><div id=cember class=bos></div><div id=mesaj>Oyun başlamadı.</div></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
    <button onclick="komut('/oyun/yeni?renk=beyaz')">Yeni oyun (ben beyaz)</button>
    <button class=ikincil onclick="komut('/oyun/yeni?renk=siyah')">Yeni oyun (ben siyah)</button>
    <button class=ikincil onclick="komut('/oyun/geri')">Geri al</button>
   </div>
-  <div id=durum></div>
+  <div id=durumyazi></div>
   <div class=etiket>Hamleler</div><div id=hamleler>–</div>
   <div class=etiket>Modelin bu anki ham okuması (64 kare, kural uygulanmadan)</div><div id=ham class=tahta></div>
   <small style="color:#777"><a href="/">Ana panel</a> · <a href="/toplama">Veri toplama</a></small>
@@ -600,27 +662,39 @@ button.ikincil{background:#3a3d44}a{color:#7fb0ff}
 <script>
 function TAS(ch){return '<img src="/taslar/'+(ch==ch.toUpperCase()?'w':'b')+ch.toUpperCase()+'.svg" style="width:90%;height:90%">'}
 const onceki={};
-function ciz(id,fen,isaret){const anahtar=fen+JSON.stringify(isaret);if(onceki[id]==anahtar)return;onceki[id]=anahtar;
+function tasAt(fen,ad){const r=8-(+ad[1]),c='abcdefgh'.indexOf(ad[0]);const satir=fen.split('/')[r];let k=0;
+ for(const ch of satir){if(ch>='1'&&ch<='8'){k+=+ch}else{if(k==c)return ch;k++}if(k>c)break}return ''}
+function ciz(id,fen,isaret){const anahtar=fen+JSON.stringify(isaret);if(onceki[id]==anahtar)return false;onceki[id]=anahtar;
  let h='',r=0;for(const satir of fen.split('/')){let c=0;for(const ch of satir){if(ch>='1'&&ch<='8'){for(let i=0;i<+ch;i++){h+=kare(r,c,'');c++}}else{h+=kare(r,c,ch);c++}}r++}
  function kare(r,c,ch){const ad='abcdefgh'[c]+(8-r);let cls=(r+c)%2?'k':'a';if(isaret[ad])cls+=' '+isaret[ad];
-  const t=ch?TAS(ch):'';return '<div class="'+cls+'">'+t+'</div>'}
- document.getElementById(id).innerHTML=h}
-function bip(){try{const c=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.frequency.value=660;
+  return '<div class="'+cls+'">'+(ch?TAS(ch):'')+'</div>'}
+ const el=document.getElementById(id);el.innerHTML=h+(id=='dijital'?'<div id=kayan></div>':'');return true}
+function kaydir(fen,b){const k=document.getElementById('kayan');if(!k)return;if(!b){k.style.display='none';return}
+ const ch=tasAt(fen,b[0]);if(!ch){k.style.display='none';return}
+ const x=c=>'abcdefgh'.indexOf(c[0]),y=c=>8-(+c[1]);
+ k.style.left=(x(b[0])*12.5)+'%';k.style.top=(y(b[0])*12.5)+'%';
+ k.style.setProperty('--dx',((x(b[1])-x(b[0]))*100)+'%');k.style.setProperty('--dy',((y(b[1])-y(b[0]))*100)+'%');
+ k.innerHTML=TAS(ch);k.style.display='flex';k.style.animation='kay 1.8s ease-in-out infinite'}
+function bip(f){try{const c=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.frequency.value=f||660;
  g.gain.value=0.2;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+0.12)}catch(e){}}
 function komut(u){fetch(u).then(r=>r.text()).then(t=>{document.getElementById('mesaj').textContent=t})}
-let sonSayi=null;
+const CEMBER={tahta_bekleniyor:'uyari',sira_sende:'tik',okunuyor:'donuyor',dusunuyor:'donuyor',motor_hamlesi:'donuyor',onay:'tik',bitti:'tik',kapali:'bos'};
+let sonSayi=null,sonDurum=null;
 setInterval(()=>{document.getElementById('duz').src='/duz.jpg?mod=sade&'+Date.now();
  fetch('/oyun/bilgi').then(r=>r.json()).then(d=>{
   if(d.okunan_fen)ciz('ham',d.okunan_fen,{});
-  document.getElementById('durum').innerHTML='Hızlandırıcı: <b>'+d.saglayici+'</b> · 64 kare: <b>'+d.sure_ms+' ms</b>'+
+  document.getElementById('durumyazi').innerHTML='Hızlandırıcı: <b>'+d.saglayici+'</b> · 64 kare: <b>'+d.sure_ms+' ms</b>'+
    (d.uyum!=null?' · okunan/oyun uyumu: '+d.uyum:'')+(d.sira?' · sıra: <b>'+d.sira+'</b>':'');
+  const cm=document.getElementById('cember'),cls=CEMBER[d.durum]||'bos';
+  if(d.durum!==sonDurum){cm.className=cls;void cm.offsetWidth;sonDurum=d.durum;if(cls=='tik')bip(880)}
   if(!d.fen){return}
-  const is={};if(!d.hazir)(d.fark||[]).forEach(k=>is[k]='fark');if(d.son){is[d.son[0]]='son';is[d.son[1]]='son'}if(d.beklenen){is[d.beklenen[0]]='kaynak';is[d.beklenen[1]]='hedef'}
-  ciz('dijital',d.fen,is);
-  document.getElementById('mesaj').textContent=d.mesaj.join(' ')+(!d.hazir&&d.fark&&d.fark.length?' Uymayan kareler (kırmızı): '+d.fark.join(', '):'');
+  const is={};if(!d.hazir)(d.fark||[]).forEach(k=>is[k]='fark');if(d.son){is[d.son[0]]='son';is[d.son[1]]='son'}
+  if(d.beklenen){is[d.beklenen[0]]='kaynak';is[d.beklenen[1]]='hedef'}
+  if(ciz('dijital',d.fen,is))kaydir(d.fen,d.beklenen);
+  document.getElementById('mesaj').textContent=d.mesaj.join(' ')+(!d.hazir&&d.fark&&d.fark.length?' Uymayan kareler: '+d.fark.join(', '):'');
   let h='';d.hamleler.forEach((m,i)=>{if(i%2==0)h+=(i/2+1)+'. ';h+=m+(i%2?'<br>':' ')});
-  document.getElementById('hamleler').innerHTML=h||'–';
-  if(sonSayi!==null&&d.hamleler.length!==sonSayi)bip();sonSayi=d.hamleler.length;
+  const hm=document.getElementById('hamleler');hm.innerHTML=h||'–';
+  if(sonSayi!==null&&d.hamleler.length!==sonSayi){bip();hm.scrollTop=hm.scrollHeight}sonSayi=d.hamleler.length;
  })},400);
 </script></body></html>"""
 
@@ -743,10 +817,7 @@ class Isleyici(BaseHTTPRequestHandler):
             except Exception as e:
                 return self.gonder(f"Oyun başlatılamadı: {e}".encode(), "text/plain; charset=utf-8")
         if u.path == "/oyun/geri":
-            if O.board is not None and O.board.move_stack:
-                O.board.pop()
-                O.beklenen, O.adaylar, O.son_hamle, O.hazir = None, [], None, False
-                O.mesaj = ["Son hamle geri alındı. Tahtayı ekrandaki gibi düzelt; eşleşince devam eder."]
+            oyun_geri_al()
             return self.gonder("Geri alındı".encode(), "text/plain; charset=utf-8")
         if u.path == "/toplama":
             return self.gonder(TOPLAMA_SAYFA.encode(), "text/html; charset=utf-8")
