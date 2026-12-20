@@ -158,7 +158,7 @@ Tüm örnekler `test-seti/goruntuler/` dışındadır. OOD satırları kilitli `
 
 ## Demo videosu
 
-TODO: YouTube bağlantısı (30–90 sn, kesintisiz canlı çalışma çekimi).
+- [YouTube canlı demo videosu (liste dışı, 49 sn)](https://youtu.be/QsnddE-J-sc) — `src/canli.py` yerel USB kamera arayüzüyle 4 sınıf (`pet`, `cam`, `metal`, `kagit-karton`) ve belirsizlik reddi (`emin değilim`) canlı gösterimi. Resmî T3 Gemstone O1 (`TIDLExecutionProvider`, `%75,83`, `130,14 FPS`, `7,68 ms`) doğrulama ölçümleri yukarıdaki *Sonuçlar* bölümünde ve [docs/tidl_derleme_raporu.json](docs/tidl_derleme_raporu.json) içindedir.
 
 ## Bu yarışmadaki katkı
 
