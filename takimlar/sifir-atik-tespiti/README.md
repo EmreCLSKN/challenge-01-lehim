@@ -1,6 +1,6 @@
 # Sıfır Atık Tespiti
 
-IMX219 kamera görüntüsünde çöpleri tespit edip beş sınıfa ayıran, T3 Gemstone O1 (TI AM67A) üzerinde TIDL ile çalışan uç yapay zekâ uygulaması.
+IMX219 kamera görüntüsünde çöpleri tespit edip beş sınıfa ayıran, T3 Gemstone O1 (TI AM67A) üzerinde çalışan uç yapay zekâ uygulaması.
 
 ## Problem ve kullanım senaryosu
 
@@ -35,27 +35,28 @@ sudo python3 olcum/calistir.py --takim sifir-atik-tespiti
 
 ## Model
 
-- **Mimari:** YOLOv8n, giriş boyutu 320×320, 5 sınıf
-- **Model biçimi:** ONNX; TIDL ile int8 derlenir
-- **Model dosyaları:** Henüz yüklenmedi; yüklenince `model/indir.txt` içinde HuggingFace bağlantısı olacak
+- **Mimari:** Ultralytics YOLOv8n, giriş boyutu 320×320, 5 sınıf (plastik, kağıt, cam, metal, organik)
+- **Model biçimi:** ONNX (`model/sifir_atik_320.onnx`, repoda; ham baş çıktıları, kutu çözümü `src/cikarim.py` içinde)
 - **Görev türü:** nesne tespiti
 - **Başarım metriği ve gerekçesi:** mAP@0.5; tespit ve sınıflandırmayı birlikte ölçer. FPS ve gecikme ikincil metriklerdir.
-- **Eğitim verisi:** Doldurulacak (kaynak, boyut, etiketleme biçimi, lisans; kendi IMX219 kareleri).
-- **Test verisi:** `test-seti/` içinde YOLO biçiminde görüntü ve etiketler olacak; eğitim verisinden ayrı tutulur. Henüz eklenmedi.
-- **Eğitim süreci:** Google Colab (T4 GPU); betikler `training/` altında.
-- **Hızlandırıcıya derleme:** TIDL (SDK 11.0), `training/tidl_derle.py`.
-- **Hızlandırıcıda / CPU'da çalışan kısım:** Ağ grafiği C7x/MMA üzerinde TIDL ile çalışır; ön işleme, NMS ve ArUco çözümü CPU'dadır. Alt graf ayrıntısı derleme raporundan yazılacak.
-- **Hazır model kullanıldıysa:** Ultralytics YOLOv8n ön eğitimli ağırlıklar (AGPL-3.0).
+- **Eğitim verisi:** TACO (Trash Annotations in Context) veri seti; 60 alt kategori 5 sınıfa eşlendi. 1455 etiketli görüntü, kutu sayıları: plastik 2252, kağıt 497, cam 254, metal 553, **organik yalnızca 8**. Etiketleme biçimi: kutu (COCO'dan YOLO'ya çevrildi). Organik sınıfı bu yüzden güvenilir öğrenilmedi.
+- **Test verisi:** `test-seti/` içinde 45 görüntü ve YOLO etiketi (TACO'dan ayrılmış, eğitime ve doğrulamaya girmedi).
+- **Eğitim süreci:** Google Colab (T4); `training/veri_hazirla.py` (veri), `training/egit_colab.py` (eğitim, ONNX dışa aktarım).
+- **Hızlandırıcı durumu (dürüst özet):** TIDL ile derleme **YOLOv8n için başarılı olmadı** (`TIDL Compute Import Failed`; SiLU→ReLU, MaxPool bölme, baş kesme, 16 bit denenmesine rağmen). Bu nedenle bu teslimde model **CPU'da (ONNX Runtime CPUExecutionProvider)** çalışır; `src/cikarim.py`, `model/` içinde derlenmiş TIDL artifact'ı yoksa doğrudan CPU'ya düşer. Hızlandırıcıda çalışan kısım: **yok**. CPU'da çalışan kısım: ön işleme, ağın tamamı, kutu çözümü ve NMS, ArUco.
+- **Hızlandırıcı çalışması (devam eden):** TI'nin doğrulanmış YOLOX-lite ailesiyle TIDL derleme hattı (`training/tidl_derle.py --meta-prototxt ... --onisleme yolox`, çok çekirdek için `--cekirdek-sayisi`, `--cikarim-modu`) hazırlandı. Derleme ortamı TI'nin ResNet18 örneğiyle doğrulandı. Teslime YOLOX modeli girmediyse yukarıdaki CPU sürümü geçerlidir.
+- **Hazır model:** Ultralytics YOLOv8n COCO ön eğitimli ağırlıklar (AGPL-3.0), TACO üzerinde ince ayar yapıldı.
 
 ## Sonuçlar
 
-Henüz ölçüm yapılmadı.
+Aşağıdaki değerler geliştirme bilgisayarında CPU ile ölçüldü, **kartta ölçülmedi**; kartta `sudo python3 olcum/calistir.py --takim sifir-atik-tespiti` ile yeniden üretilebilir.
 
 | | Değer |
 |---|---|
-| mAP@0.5 | |
-| FPS | |
-| Gecikme ortalama / p95 (ms) | |
+| mAP@0.5 (45 görüntülük test seti) | 0.12 |
+| FPS (geliştirme bilgisayarı, CPU) | 78.8 |
+| Gecikme ortalama / p95 (ms) | 12.7 / 15.6 |
+
+Düşük mAP; küçük ve dengesiz veri (organik 8 kutu), kısa eğitim ve 45 görüntülük küçük test setinden kaynaklanır.
 
 ## Demo videosu
 
@@ -67,7 +68,7 @@ Proje bu yarışma için geliştirilmiştir.
 
 ## Kullanılan yapay zekâ araçları
 
-Claude, kod iskeleti ve belgelerin hazırlanmasında kullanıldı.
+Claude (Anthropic), kod, eğitim/derleme betikleri ve belgelerin hazırlanmasında kullanıldı.
 
 ## Takım ve lisans
 
@@ -76,4 +77,4 @@ Claude, kod iskeleti ve belgelerin hazırlanmasında kullanıldı.
 - **Üyeler:** Mustafaisa027
 - **Danışman:** yok
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
-- **Üçüncü taraf model, veri seti ve kütüphaneler:** Ultralytics YOLOv8 (AGPL-3.0), ONNX Runtime (MIT), OpenCV (Apache-2.0), TI TIDL (TI lisansı). Veri seti lisansı eklenecek.
+- **Üçüncü taraf model, veri seti ve kütüphaneler:** Ultralytics YOLOv8 (AGPL-3.0), ONNX Runtime (MIT), OpenCV (Apache-2.0), TI TIDL (TI lisansı). TACO veri seti (Pedro Proença, Pedro Simões; açıklamalar CC BY 4.0, görüntüler Flickr kaynaklıdır ve çeşitli Creative Commons lisansları altındadır, bkz. tacodataset.org), TI edgeai-tidl-tools / edgeai-yolox (BSD-3-Clause / Apache-2.0).
