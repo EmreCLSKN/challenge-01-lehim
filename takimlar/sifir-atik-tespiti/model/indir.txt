@@ -1,3 +1,0 @@
-# Eğitilmiş model henüz yüklenmedi. Yüklendiğinde satır biçimi:
-# dosya-adı https-adresi sha256
-# sifir_atik_320.onnx https://huggingface.co/<kullanici>/<repo>/resolve/main/sifir_atik_320.onnx <sha256>

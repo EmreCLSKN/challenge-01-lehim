@@ -1,15 +1,15 @@
-# Sıfır Atık Tespiti
+# Sıfır Atık Tespiti: Robot Kol için Uçta Çöp Tespiti
 
-IMX219 kamera görüntüsünde çöpleri tespit edip beş sınıfa ayıran, T3 Gemstone O1 (TI AM67A) üzerinde çalışan uç yapay zekâ uygulaması.
+T3 Gemstone O1 üzerinde IMX219 kamerayla beş çöp sınıfını (teneke, pet şişe, kağıt, karton kutu, ambalaj) bulan ve robot kola hedef konumu veren nesne tespit uygulaması.
 
 ## Problem ve kullanım senaryosu
 
-Atıkların kaynağında doğru ayrıştırılması geri dönüşümün verimini belirler. Uygulama kamera görüntüsündeki çöpü plastik, kağıt, cam, metal ve organik sınıflarında tespit eder. Görüntü buluta gönderilmeden kartta işlendiği için gecikme düşüktür, internet gerekmez ve görüntüler cihazdan çıkmaz.
+Robot kolun çöpü alabilmesi için nesnenin türünü ve görüntüdeki yerini bilmesi gerekir. Uygulama her karede sınıf, güven skoru, kutu ve merkez noktasını JSON satırı olarak verir. Çıkarımın kartta yapılması, ağ gecikmesi olmadan kol hareketine yetişmeyi, internetsiz çalışmayı ve görüntünün karttan çıkmamasını sağlar.
 
 ## Donanım düzeneği
 
-- T3 Gemstone O1 kartı (TI AM67A)
-- IMX219 kamera, MIPI CSI ile bağlı
+- T3 Gemstone O1 (TI AM67A)
+- IMX219 kamera, MIPI CSI (CAM0), 1920×1080 ham görüntü; donanım ISP ile işlenip 1280×720'ye küçültülür
 
 ![Düzenek](docs/duzenek.jpg)
 
@@ -17,46 +17,50 @@ Atıkların kaynağında doğru ayrıştırılması geri dönüşümün verimini
 
 ## Kurulum ve çalıştırma
 
-Referans ortam: T3 Gemstone OS Minimal v2026.1 (Ubuntu 22.04) + t3-gem-o1-edgeai 11.0.
-
-Kurulum tamamlandıktan sonra uygulama internet bağlantısı olmadan çalışmalıdır.
+Referans ortam: T3 Gemstone OS Minimal v2026.1 (Ubuntu 22.04) + t3-gem-o1-edgeai 11.0. Ek Python ya da sistem paketi gerekmez; derlenmiş model `model/` altındadır. Uygulama internet bağlantısı olmadan çalışır.
 
 ```bash
-# Kurulum
-pip install -r takimlar/sifir-atik-tespiti/requirements.txt
-# model/indir.txt içindeki dosyalar olcum/calistir.py tarafından indirilir
+# Ortam (root gerekir; sudo tek başına ortam değişkenlerini taşımaz)
+sudo su
+source /opt/t3-edgeai-env
+/usr/local/bin/gem-camera-setup
 
-# Canlı uygulama (kamera)
-python3 takimlar/sifir-atik-tespiti/src/canli.py --model takimlar/sifir-atik-tespiti/model --gst-varsayilan --aruco
+# Canlı kamera (takım klasöründe)
+taskset -c 0,1 python3 src/kamera.py --model model --kaynak imx219 --kaydet cikti.mp4
 
-# test-seti/ ile değerlendirme (repo kök dizininden; degerlendir.sh'ı çalıştırır)
+# test-seti/ ile değerlendirme (repo kök dizininden)
 sudo python3 olcum/calistir.py --takim sifir-atik-tespiti
 ```
 
 ## Model
 
-- **Mimari:** Ultralytics YOLOv8n, giriş boyutu 320×320, 5 sınıf (plastik, kağıt, cam, metal, organik)
-- **Model biçimi:** ONNX (`model/sifir_atik_320.onnx`, repoda; ham baş çıktıları, kutu çözümü `src/cikarim.py` içinde)
-- **Görev türü:** nesne tespiti
-- **Başarım metriği ve gerekçesi:** mAP@0.5; tespit ve sınıflandırmayı birlikte ölçer. FPS ve gecikme ikincil metriklerdir.
-- **Eğitim verisi:** TACO (Trash Annotations in Context) veri seti; 60 alt kategori 5 sınıfa eşlendi. 1455 etiketli görüntü, kutu sayıları: plastik 2252, kağıt 497, cam 254, metal 553, **organik yalnızca 8**. Etiketleme biçimi: kutu (COCO'dan YOLO'ya çevrildi). Organik sınıfı bu yüzden güvenilir öğrenilmedi.
-- **Test verisi:** `test-seti/` içinde 45 görüntü ve YOLO etiketi (TACO'dan ayrılmış, eğitime ve doğrulamaya girmedi).
-- **Eğitim süreci:** Google Colab (T4); `training/veri_hazirla.py` (veri), `training/egit_colab.py` (eğitim, ONNX dışa aktarım).
-- **Hızlandırıcı durumu (dürüst özet):** TIDL ile derleme **YOLOv8n için başarılı olmadı** (`TIDL Compute Import Failed`; SiLU→ReLU, MaxPool bölme, baş kesme, 16 bit denenmesine rağmen). Bu nedenle bu teslimde model **CPU'da (ONNX Runtime CPUExecutionProvider)** çalışır; `src/cikarim.py`, `model/` içinde derlenmiş TIDL artifact'ı yoksa doğrudan CPU'ya düşer. Hızlandırıcıda çalışan kısım: **yok**. CPU'da çalışan kısım: ön işleme, ağın tamamı, kutu çözümü ve NMS, ArUco.
-- **Hızlandırıcı çalışması (devam eden):** TI'nin doğrulanmış YOLOX-lite ailesiyle TIDL derleme hattı (`training/tidl_derle.py --meta-prototxt ... --onisleme yolox`, çok çekirdek için `--cekirdek-sayisi`, `--cikarim-modu`) hazırlandı. Derleme ortamı TI'nin ResNet18 örneğiyle doğrulandı. Teslime YOLOX modeli girmediyse yukarıdaki CPU sürümü geçerlidir.
-- **Hazır model:** Ultralytics YOLOv8n COCO ön eğitimli ağırlıklar (AGPL-3.0), TACO üzerinde ince ayar yapıldı.
+- **Mimari:** YOLOX-nano-lite, giriş 416×416 (TI edgeai-mmdetection, ReLU ve donanıma uygun katmanlar)
+- **Model biçimi:** ONNX (opset 11) ve TIDL derleme çıktıları
+- **Model dosyaları:** `model/model.onnx`, `model/model.prototxt`, `model/artifacts/`
+- **Görev türü:** Nesne tespiti, 5 sınıf
+- **Başarım metriği ve gerekçesi:** mAP@0.5. Kolun nesneye yönelmesi için hem sınıf hem yaklaşık konum doğru olmalıdır; metrik ikisini sınıf dengesizliğinden etkilenmeden ölçer.
+- **Eğitim verisi:** 5059 eğitim görseli (6355 etiket: TACO 1256, CLICK 923, GreenSnap 2880 görsel) ve 866 doğrulama görseli (1010 etiket). Kaynaklar TACO, CLICK ve GreenSnap'ten seçilen gerçek fotoğraflardır; sınıflar beş sınıfa eşlendi. Sentetik görseller kullanılmadı.
+- **Test verisi:** `test-seti/` içinde 240 görsel ve 310 etiket. TACO ve CLICK görselleri, birbirini izleyen kareler aynı bölmede kalacak şekilde 10'luk bloklar halinde ayrıldı; algısal özetle (dhash) test görsellerine çok benzeyen eğitim görselleri çıkarıldı. Biçim: YOLO.
+- **Eğitim süreci:** RTX 4050 Laptop (6 GB) üzerinde 150 epoch, yaklaşık 2 saat. Betikler `training/yolox_nano_lite/egitim/` altındadır (sırayla `00`–`09`); önceki başarısız YOLOv8n denemesi `training/arsiv_yolov8/` içindedir.
+- **Hızlandırıcıya derleme:** edgeai-tidl-tools 11_00_06_00, `c7x_firmware_version=11_00_00_00`; 8 bit niceleme, ilk evrişim ile 9 tespit başı evrişiminin çıkışı 16 bit; kalibrasyon 12 görsel, 12 yineleme (`training/yolox_nano_lite/egitim/05_derle.py`).
+- **Hızlandırıcıda / CPU'da çalışan kısım:** Derleme tek alt graf; 219 düğümün 219'u C7x'te (kutu çözme ve NMS dahil, TIDL tespit katmanı). CPU'da yalnızca görüntü okuma, boyutlandırma ve sonuçların yazılması kalır; bunlar 0. ve 1. çekirdeğe sabitlenir.
+- **Yedek:** `degerlendir.sh` C7x ile çalışmazsa (ör. TIDL/artifact uyumsuzluğu) CPU'da ONNX Runtime ile yeniden dener ve günlüğe uyarı yazar; bu durumda ölçüm hızlandırıcısızdır.
+- **CPU çekirdekleri:** Uygulama CPU işlerini 0. ve 1. çekirdeğe sabitler (`os.sched_setaffinity`, `taskset -c 0,1`); çıkarım C7x'tedir.
+- **Hazır model kullanıldıysa:** Başlangıç ağırlıkları TI'ın COCO ile eğitilmiş `yolox_nano_lite_416x416_20220214` modelidir (edgeai-modelzoo, BSD-3-Clause); beş sınıf için ince ayar yapıldı.
 
 ## Sonuçlar
 
-Aşağıdaki değerler geliştirme bilgisayarında CPU ile ölçüldü, **kartta ölçülmedi**; kartta `sudo python3 olcum/calistir.py --takim sifir-atik-tespiti` ile yeniden üretilebilir.
+**Kartta ölçüm henüz yapılmadı** (`sudo python3 olcum/calistir.py --takim sifir-atik-tespiti` ile üretilecek). Aşağıdaki değerler bilgisayarda ölçüldü, kart hızı değildir.
 
-| | Değer |
-|---|---|
-| mAP@0.5 (45 görüntülük test seti) | 0.12 |
-| FPS (geliştirme bilgisayarı, CPU) | 78.8 |
-| Gecikme ortalama / p95 (ms) | 12.7 / 15.6 |
+| Test | Çalışma biçimi | mAP@0.5 | mAP@0.5:0.95 |
+|---|---|---|---|
+| Doğrulama, epoch 150 | PyTorch | 0,704 | 0,546 |
+| Test, 240 görsel | ONNX, kayan nokta (CPU) | 0,377 | 0,249 |
+| Test, 240 görsel | derlenmiş model, C7x emülasyonu | 0,388 | 0,261 |
 
-Düşük mAP; küçük ve dengesiz veri (organik 8 kutu), kısa eğitim ve 45 görüntülük küçük test setinden kaynaklanır.
+Sınıf başına AP50 (emülasyon): teneke 0,47, pet şişe 0,58, kağıt 0,35, karton kutu 0,12, ambalaj 0,42. Test nesnelerinin %44'ü model girişinde 32 pikselden küçüktür ve çoğu kaçırılır; kamera nesneye yakın olmalıdır. Ayrıntı: `training/yolox_nano_lite/`.
+
+
 
 ## Demo videosu
 
@@ -68,13 +72,17 @@ Proje bu yarışma için geliştirilmiştir.
 
 ## Kullanılan yapay zekâ araçları
 
-Claude (Anthropic), kod, eğitim/derleme betikleri ve belgelerin hazırlanmasında kullanıldı.
+Claude Code: model ve veri seti araştırması, veri hazırlama, eğitim, derleme ve kart üzerinde çalışan betiklerin yazılması.
 
 ## Takım ve lisans
 
-- **Takım:** Sıfır Atık Tespiti
+- **Takım:** sifir-atik-tespiti
 - **Takım Kaptanı:** Mustafaisa027
 - **Üyeler:** Mustafaisa027
 - **Danışman:** yok
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
-- **Üçüncü taraf model, veri seti ve kütüphaneler:** Ultralytics YOLOv8 (AGPL-3.0), ONNX Runtime (MIT), OpenCV (Apache-2.0), TI TIDL (TI lisansı). TACO veri seti (Pedro Proença, Pedro Simões; açıklamalar CC BY 4.0, görüntüler Flickr kaynaklıdır ve çeşitli Creative Commons lisansları altındadır, bkz. tacodataset.org), TI edgeai-tidl-tools / edgeai-yolox (BSD-3-Clause / Apache-2.0).
+- **Üçüncü taraf model, veri seti ve kütüphaneler:**
+  - YOLOX-nano-lite ve edgeai-mmdetection, Texas Instruments: BSD-3-Clause (temeli MMDetection: Apache-2.0)
+  - [TACO](http://tacodataset.org): CC BY 4.0
+  - [CLICK](https://huggingface.co/datasets/manjt/click_trash_dataset): MIT
+  - [GreenSnap](https://huggingface.co/datasets/AhmedKhaled391/GreenSnap-7class-waste): kaynağa göre karışık açık lisanslar (CC BY 4.0, CC0, MIT); ayrıntı veri setinin LICENSE.md dosyasında

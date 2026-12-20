@@ -1,5 +1,5 @@
-plastik
+teneke
+pet_sise
 kagit
-cam
-metal
-organik
+karton_kutu
+ambalaj

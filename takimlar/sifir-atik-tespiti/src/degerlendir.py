@@ -1,124 +1,38 @@
-"""Test setinde (TIDL, yoksa CPU) çıkarım yapar, mAP@0.5 hesaplar, sonuc.json yazar.
-Test seti: klasörde görüntüler + aynı adlı YOLO formatı .txt (sinif cx cy w h, normalize);
-etiketler aynı klasörde ya da ../labels / labels alt klasöründe olabilir."""
-import argparse
-import glob
-import json
-import os
-import time
+"""test-seti uzerinde mAP@0.5 olcer, sonuc.json yazar.  degerlendir.py --test-seti T --model M --sonuc S [--cihaz c7x|cpu]"""
+import argparse, gc, glob, json, os, time
+from tespit import Tespit, oku, CEKIRDEK
 import numpy as np
-import cv2
-
-import cikarim
-
-UZANTILAR = (".jpg", ".jpeg", ".png", ".bmp")
-
-
-def etiket_yolu(img_yolu, kok):
-    ad = os.path.splitext(os.path.basename(img_yolu))[0] + ".txt"
-    for d in (os.path.dirname(img_yolu), os.path.join(kok, "labels"), os.path.join(kok, "etiketler"),
-              os.path.join(os.path.dirname(os.path.dirname(img_yolu)), "etiketler"),
-              os.path.join(os.path.dirname(os.path.dirname(img_yolu)), "labels")):
-        yol = os.path.join(d, ad)
-        if os.path.isfile(yol):
-            return yol
-    return None
-
-
-def etiket_oku(yol, w, h):
-    kutular = []
-    if yol:
-        for s in open(yol):
-            t = s.split()
-            if len(t) < 5:
-                continue
-            c, cx, cy, bw, bh = int(float(t[0])), *map(float, t[1:5])
-            kutular.append([(cx - bw / 2) * w, (cy - bh / 2) * h,
-                            (cx + bw / 2) * w, (cy + bh / 2) * h, c])
-    return np.array(kutular, np.float32).reshape(-1, 5)
-
-
-def iou_bire_cok(k, kk):
-    x1 = np.maximum(k[0], kk[:, 0]); y1 = np.maximum(k[1], kk[:, 1])
-    x2 = np.minimum(k[2], kk[:, 2]); y2 = np.minimum(k[3], kk[:, 3])
-    kes = np.clip(x2 - x1, 0, None) * np.clip(y2 - y1, 0, None)
-    a = (k[2] - k[0]) * (k[3] - k[1]); b = (kk[:, 2] - kk[:, 0]) * (kk[:, 3] - kk[:, 1])
-    return kes / (a + b - kes + 1e-9)
-
-
-def map50(tahminler, gts):
-    """tahminler: {img: (M,6)}, gts: {img: (K,5)}. Sınıf başı AP (tüm-nokta interpolasyon), ortalaması."""
-    siniflar = sorted({int(c) for g in gts.values() for c in g[:, 4]})
-    apler = []
-    for c in siniflar:
-        npos = sum(int((g[:, 4] == c).sum()) for g in gts.values())
-        liste = [(float(d[4]), im, d[:4]) for im, dd in tahminler.items() for d in dd if int(d[5]) == c]
-        liste.sort(key=lambda x: -x[0])
-        kullanildi = {im: np.zeros(int((g[:, 4] == c).sum()), bool) for im, g in gts.items()}
-        tp = np.zeros(len(liste)); fp = np.zeros(len(liste))
-        for i, (_, im, kb) in enumerate(liste):
-            g = gts[im][gts[im][:, 4] == c][:, :4]
-            if len(g):
-                iou = iou_bire_cok(kb, g)
-                j = int(iou.argmax())
-                if iou[j] >= 0.5 and not kullanildi[im][j]:
-                    kullanildi[im][j] = True; tp[i] = 1; continue
-            fp[i] = 1
-        if npos == 0:
-            continue
-        tpc, fpc = np.cumsum(tp), np.cumsum(fp)
-        rec = tpc / npos
-        prec = tpc / np.maximum(tpc + fpc, 1e-9)
-        mrec = np.concatenate([[0], rec, [1]]); mpre = np.concatenate([[1], prec, [0]])
-        mpre = np.maximum.accumulate(mpre[::-1])[::-1]
-        idx = np.where(mrec[1:] != mrec[:-1])[0]
-        apler.append(float(((mrec[idx + 1] - mrec[idx]) * mpre[idx + 1]).sum()))
-    return float(np.mean(apler)) if apler else 0.0
-
-
+def iou(a, B):
+    w = np.clip(np.minimum(a[2], B[:, 2]) - np.maximum(a[0], B[:, 0]), 0, None); h = np.clip(np.minimum(a[3], B[:, 3]) - np.maximum(a[1], B[:, 1]), 0, None); i = w * h
+    return i / ((a[2] - a[0]) * (a[3] - a[1]) + (B[:, 2] - B[:, 0]) * (B[:, 3] - B[:, 1]) - i + 1e-9)
+def ap(G, D, th):
+    """COCO 101 nokta AP. G: {goruntu: kutular}, D: [(goruntu, skor, kutu)]"""
+    n = sum(map(len, G.values()))
+    if not n: return None, None
+    D = sorted(D, key=lambda d: -d[1]); al = {k: np.zeros(len(v), bool) for k, v in G.items()}; tp = np.zeros(len(D))
+    for q, (k, _, b) in enumerate(D):
+        if k in G and len(G[k]):
+            v = np.where(al[k], -1, iou(b, G[k])); j = v.argmax()
+            if v[j] >= th: al[k][j] = True; tp[q] = 1
+    if not len(D): return 0., (0, 0, n)
+    c = tp.cumsum(); r = c / n; p = np.maximum.accumulate((c / np.arange(1, len(c) + 1))[::-1])[::-1]; ix = np.searchsorted(r, np.linspace(0, 1, 101)); s = np.array([d[1] for d in D]) >= .3
+    return float(np.mean([p[i] if i < len(p) else 0 for i in ix])), (int(tp[s].sum()), int(s.sum() - tp[s].sum()), int(n - tp[s].sum()))
 def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--test-seti", required=True)
-    p.add_argument("--model", required=True, help="model/ klasörü veya .onnx dosyası")
-    p.add_argument("--cikti", required=True)
-    p.add_argument("--artifacts", default=None, help="varsayılan: <model>/artifacts")
-    p.add_argument("--guven", type=float, default=0.001, help="mAP için düşük eşik")
-    p.add_argument("--nms", type=float, default=0.45)
-    p.add_argument("--isitma", type=int, default=5)
-    a = p.parse_args()
-
-    sess = cikarim.oturum_ac(a.model, a.artifacts)
-    resimler = sorted(f for f in glob.glob(os.path.join(a.test_seti, "**", "*"), recursive=True)
-                      if f.lower().endswith(UZANTILAR))
-    if not resimler:
-        raise SystemExit("Test setinde görüntü bulunamadı")
-    print(f"[BİLGİ] {len(resimler)} görüntü")
-
-    # Isınma (TIDL ilk çağrı yavaş olabilir) — süreye dahil değil
-    ilk = cv2.imread(resimler[0])
-    for _ in range(a.isitma):
-        cikarim.tespit(sess, ilk, a.guven, a.nms)
-
-    tahminler, gts, sureler = {}, {}, []
-    for yol in resimler:
-        img = cv2.imread(yol)
-        if img is None:
-            continue
-        h, w = img.shape[:2]
-        d, ms = cikarim.tespit(sess, img, a.guven, a.nms)
-        sureler.append(ms)
-        tahminler[yol] = d
-        gts[yol] = etiket_oku(etiket_yolu(yol, a.test_seti), w, h)
-
-    m = map50(tahminler, gts)
-    gec = float(np.mean(sureler))
-    sonuc = {"metrik_adi": "mAP@0.5", "metrik_degeri": round(m, 4),
-             "fps": round(1000.0 / gec, 2), "gecikme_ort_ms": round(gec, 2),
-             "gecikme_p95_ms": round(float(np.percentile(sureler, 95)), 2), "ornek_sayisi": len(sureler)}
-    with open(a.cikti, "w") as f:
-        json.dump(sonuc, f, indent=2)
-    print(json.dumps(sonuc, indent=2), "| provider:", sess.get_providers())
-
-
-if __name__ == "__main__":
-    main()
+    a = argparse.ArgumentParser(); a.add_argument('--test-seti', required=True); a.add_argument('--model', required=True); a.add_argument('--sonuc', required=True); a.add_argument('--cihaz', default='c7x', choices=['c7x', 'cpu']); a.add_argument('--adet', type=int); a = a.parse_args()
+    t = Tespit(a.model, a.cihaz); fs = sorted(sum((glob.glob(f'{a.test_seti}/goruntuler/*.{e}') for e in ('jpg', 'png')), []))[:a.adet]; assert fs, 'goruntu yok'
+    ns = len(t.siniflar); G = [dict() for _ in range(ns)]; D = [[] for _ in range(ns)]; sc, st = [], []; t.cikarim(t.hazirla(oku(fs[0]))[0])      # isinma
+    for f in fs:
+        g = oku(f); h, w = g.shape[:2]; t0 = time.perf_counter(); x, r = t.hazirla(g); t1 = time.perf_counter(); c = t.cikarim(x); t2 = time.perf_counter(); d = t.coz(c, r, (h, w), .05); t3 = time.perf_counter(); sc.append(t2 - t1); st.append(t3 - t0)
+        for k in d: D[int(k[5])].append((f, k[4], k[:4]))
+        e = os.path.join(a.test_seti, 'etiketler', os.path.splitext(os.path.basename(f))[0] + '.txt'); y = [list(map(float, l.split())) for l in open(e)] if os.path.exists(e) else []
+        for q in range(ns): G[q][f] = np.array([[(v[1] - v[3] / 2) * w, (v[2] - v[4] / 2) * h, (v[1] + v[3] / 2) * w, (v[2] + v[4] / 2) * h] for v in y if int(v[0]) == q]).reshape(-1, 4)
+    s50, hep, ek, T = [], [], {}, np.zeros(3)
+    for q in range(ns):
+        v = [ap(G[q], D[q], th) for th in np.arange(.5, .96, .05)]
+        if v[0][0] is None: continue
+        s50.append(v[0][0]); hep.append(np.mean([z[0] for z in v])); ek['AP50_' + t.siniflar[q]] = round(v[0][0], 4); T += v[0][1]
+    ek.update({'mAP@0.5:0.95': round(float(np.mean(hep)), 4), 'precision@0.3': round(T[0] / max(1, T[0] + T[1]), 4), 'recall@0.3': round(T[0] / max(1, T[0] + T[2]), 4), 'cikarim_ort_ms': round(1e3 * float(np.mean(sc)), 2)})
+    R = {'metrik_adi': 'mAP@0.5', 'metrik_degeri': round(float(np.mean(s50)), 4), 'fps': round(1 / float(np.mean(st)), 2), 'gecikme_ort_ms': round(1e3 * float(np.mean(st)), 2), 'gecikme_p95_ms': round(1e3 * float(np.percentile(st, 95)), 2), 'ornek_sayisi': len(fs), 'ek_metrikler': ek}
+    json.dump(R, open(a.sonuc, 'w'), ensure_ascii=False, indent=2); print(json.dumps(R, ensure_ascii=False, indent=2)); print('cihaz:', a.cihaz, '| saglayici:', t.o.get_providers(), '| CPU cekirdekleri:', sorted(os.sched_getaffinity(0)))
+    t.o = None; gc.collect()
+if __name__ == '__main__': main()
