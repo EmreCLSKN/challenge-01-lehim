@@ -25,12 +25,24 @@ pip install -r takimlar/subu-asto-flymind/requirements.txt
 # test-seti/ ile çevrimdışı değerlendirme (repo kök dizininden; degerlendir.sh'ı çalıştırır)
 sudo python3 olcum/calistir.py --takim subu-asto-flymind
 
-# Canlı ROS 2 stereo akışı üzerinde merkez mesafe ölçümü
-python3 takimlar/subu-asto-flymind/src/fly_depth_live.py
-
-# Canlı ROS 2 stereo akışı üzerinde su şişesi tespiti + binoküler mesafe ölçümü
-python3 takimlar/subu-asto-flymind/src/fly_bottle_live.py --threshold 0.25
 ```
+
+### Canlı akış
+
+Kart üzerinde iki terminalde de ROS 2 ortamını etkinleştirin. Yayıncı için rclpy, sensor_msgs, sensor_msgs_py, std_msgs, NumPy, OpenCV ve v4l-utils, çıkarım için ayrıca ONNX Runtime gerekir. Görüntüleme için ffplay kurun veya aşağıdaki gibi ekranı kapatın. Bu bağımlılıklar yalnızca canlı akış için gereklidir; çevrimdışı değerlendirme ROS gerektirmez.
+
+İlk terminalde aygıt numaralarını doğrulayın. Örnek 0 ve 1 değerlerini kendi CSI0 ve CSI1 aygıt numaralarınızla değiştirin. Kamera sürücüsü 1536×864 RGGB Bayer verisini piksel başına 16 bitlik kapta vermelidir. Kalibrasyon dosyası bu düzeneğe özgüdür.
+
+    v4l2-ctl --list-devices
+    python3 takimlar/subu-asto-flymind/src/stereo_pointcloud_ros.py --csi0 0 --csi1 1
+
+İkinci terminalde aynı kartta aşağıdaki komutu çalıştırın. Yayıncı /gemstone/stereo/ altında left_rect, right_rect ve depth konularını sağlar.
+
+    python3 takimlar/subu-asto-flymind/src/fly_bottle_live.py --threshold 0.25 --no-display
+
+Yalnızca merkez mesafesi için alternatif komut
+
+    python3 takimlar/subu-asto-flymind/src/fly_depth_live.py --no-display
 
 ## Model
 
@@ -47,9 +59,8 @@ python3 takimlar/subu-asto-flymind/src/fly_bottle_live.py --threshold 0.25
   - *Su şişesi tespiti:* COCO `val2017` (CC-BY 4.0) eğitim bölümü (146 gerçek şişe görüntüsü, 143 poligon şişe kesimi, 140 şişe-olmayan zor negatif nesne kesimi, 360 iç mekan negatif görüntüsü) + oda arka planları ve gerçek kamera su şişesi kayıtlarından ayrılan 45 eğitim karesi ile ince ayar.
 - **Test verisi:** [`test-seti/`](test-seti/README.md) klasöründe eğitimden tamamen ayrılmış ve kişisel veri/yüz içermeyen toplam **123 örnek** bulunur: 35 gerçek unseen stereo çift (`0.52–6.81 m`) + 16 kalibre sentetik stereo çift (`0.55–6.50 m`) (`girdi/` + `hedef/`) ve 36 unseen COCO `val2017` şişe + 36 unseen COCO `val2017` negatif görüntü (`goruntuler/` + `etiketler/` + `siniflar.txt`).
 - **Eğitim süreci:** Geliştirme bilgisayarında PyTorch (CUDA) ile eğitilmiş ve ONNX opset 17 olarak dışa aktarılmıştır; tüm eğitim ve veri hazırlama betikleri [`training/`](training/README.md) altındadır.
-- **Hızlandırıcıya derleme:** Modeller TI AM67A C7x-MMA NPU (TIDL) ile uyumlu standart ONNX operatörleriyle dışa aktarılmıştır; bu sürümde değerlendirme betiği taşınabilirlik ve sıfır ek bağımlılık için doğrudan `CPUExecutionProvider` (tek çekirdek) üzerinde çalışır.
-- **Hızlandırıcıda / CPU'da çalışan kısım:** Mevcut sürümde tüm çıkarım (`Conv`, `AveragePool`, `NCC`, `Softmax`) tek çekirdek CPU üzerinde `~5.25 ms` toplam gecikmeyle çalışmaktadır; TIDL INT8 derlemesiyle `Conv` gövdesi C7x-MMA NPU'ya aktarılabilir.
-- **Hazır model kullanıldıysa:** Kullanılmadı; iki ağ da sıfırdan Drosophila konnektom mimarisiyle tasarlanıp eğitildi.
+- **İşlemci:** İki ONNX modeli CPUExecutionProvider ile tek iş parçacığında çalışır. Bu sürümde NPU kullanılmaz.
+- **Başlangıç ağı:** Stereo eğitim betiği varsa yerel fly_connectome.pt ağırlıklarını kullanır. Dosya yoksa rastgele başlatır. Özgün eğitim kayıtları ve başlangıç ağı depoda yoktur. Ayrıntılar [eğitim notlarında](training/README.md).
 
 ## Sonuçlar
 
@@ -59,9 +70,12 @@ python3 takimlar/subu-asto-flymind/src/fly_bottle_live.py --threshold 0.25
 |---|---|
 | `stereo_depth_mae_m` (51 stereo çifti ort.) | `1.0467 m` (MedAE `0.541 m`, `r = 0.761`) |
 | Sentetik / Gerçek stereo MAE | `0.109 m` (kalibre) / `1.475 m` (MedAE `0.967 m`) |
-| Şişe tespiti (72 görülmemiş COCO görüntüsü) | `F1 = 0.610` (Recall `0.694`, Precision `0.544`) |
-| Birleşik hat FPS (tespit + derinlik, 1 çekirdek CPU) | `190.5 FPS` |
-| Gecikme ortalama / p95 (ms) | `5.25 ms` / `6.61 ms` (`1.36 ms` şişe + `3.89 ms` stereo) |
+| Görüntüde şişe varlığı (72 görüntü) | F1 = 0,6098 |
+| Kutu tespiti (IoU ≥ 0,50) | F1 = 0,0190 · precision = 0,0217 · recall = 0,0169 |
+
+Güven eşiği 0,25. Her görüntüde en yüksek skorlu tek kutu değerlendirilir. Eşleşmeyen tahminler yanlış pozitif, eşleşmeyen gerçek kutular yanlış negatif sayılır (1 TP, 45 FP, 58 FN). Varlık F1'i konumu ölçmez. Gerçek stereo örneklerde referans StereoSGBM çıktısıdır.
+
+Gecikme istatistikleri 51 stereo ve 72 şişe örneğindeki ayrı ONNX çağrılarından hesaplanır. p95 doğrudan 123 sürenin dağılımından alınır. Model başına süreler ayrıca raporlanır. Karma örnek hızı canlı kamera FPS'si değildir. Ön işleme, kamera ve ROS aktarımı süreye dahil değildir. Aşağıdaki hızlar geliştirme bilgisayarında ölçülmüştür, kart performansını göstermez.
 
 Karşılaştırma ölçümleri ([`docs/fly_stereo_depth_comparison.json`](docs/fly_stereo_depth_comparison.json)):
 - **Klasik çift geçişli `StereoSGBM` (`768×432`) vs `FlyStereoDepthV3`:** Aynı geliştirme bilgisayarında `StereoSGBM` **`49.88 ms` (20 FPS)** sürerken `FlyStereoDepthV3` tek çekirdek CPU'da **`3.14 ms` (318 FPS)** ile **~15.9× daha hızlı** çalışmakta ve SGBM'nin geçersiz (`None`) döndüğü düşük dokulu bölgelerde de kesintisiz tahmin üretmektedir.
@@ -83,7 +97,7 @@ Kod geliştirme, mimari deneyler, performans analizi ve dokümantasyon süreçle
 
 - **Takım:** SUBÜ ASTO Flymind
 - **Takım Kaptanı:** wroomhers
-- **Üyeler:** wroomhers
+- **Üyeler:** wroomhers, nodevuser197
 - **Danışman:** Yok (üniversite takımı)
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
 - **Üçüncü taraf model, veri seti ve kütüphaneler:**

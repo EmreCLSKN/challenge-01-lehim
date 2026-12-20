@@ -21,14 +21,18 @@ RAW_BYTES=1536*864*2
 class Camera:
     def __init__(self,socket,video):
         self.frame=None; self.when=0.; self.seq=0; self.lock=threading.Lock(); self.stopped=False
-        remote=('export LD_LIBRARY_PATH=$HOME/fly-brain-vision/v4l/usr/lib/aarch64-linux-gnu; '
-                f'exec $HOME/fly-brain-vision/v4l/usr/bin/v4l2-ctl -d /dev/video{video} --stream-mmap --stream-to=-')
-        self.proc=subprocess.Popen(['ssh','-S',socket,'gemstone@192.168.7.2',remote],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+        cmd = ['v4l2-ctl', '-d', f'/dev/video{video}', '--stream-mmap', '--stream-to=-']
+        if socket:
+            cmd = ['ssh', '-S', socket, 'gemstone@192.168.7.2', *cmd]
+        self.proc=subprocess.Popen(cmd,stdout=subprocess.PIPE)
         self.thread=threading.Thread(target=self.loop,daemon=True);self.thread.start()
     def loop(self):
         while not self.stopped:
             data=self.proc.stdout.read(RAW_BYTES)
-            if len(data)!=RAW_BYTES: self.stopped=True; return
+            if len(data)!=RAW_BYTES:
+                if not self.stopped:
+                    print('Kamera akışı durdu. V4L2 aygıtını ve piksel biçimini kontrol edin.', flush=True)
+                self.stopped=True; return
             raw=np.frombuffer(data,dtype='<u2').reshape(864,1536)
             frame=render_bayer(raw)
             with self.lock:
@@ -104,7 +108,7 @@ class StereoPublisher(Node):
     def close(self):self.left.close();self.right.close()
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--socket',required=True);p.add_argument('--csi0',type=int,required=True);p.add_argument('--csi1',type=int,required=True)
+    p=argparse.ArgumentParser();p.add_argument('--socket',help='Optional SSH control socket for remote development. Default: local V4L2');p.add_argument('--csi0',type=int,required=True);p.add_argument('--csi1',type=int,required=True)
     p.add_argument('--calibration',default=str(Path(__file__).resolve().parent.parent/'model/stereo_calibration.json'))
     args=p.parse_args();rclpy.init();node=StereoPublisher(args)
     try:rclpy.spin(node)

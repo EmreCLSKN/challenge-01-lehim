@@ -73,6 +73,9 @@ def main() -> None:
     val_files = s1[45:] + s2[:15] + sf[25:45]
     train_files = s1[:45] + s2[15:] + sf[:25] + sf[45:]
 
+    if not train_files or not val_files:
+        raise SystemExit("Stereo eğitim/doğrulama kayıtları eksik. training/README.md dosyasına bakın.")
+    (ROOT / "exports").mkdir(exist_ok=True)
     tr_l, tr_r, tr_z = load_files(train_files)
     va_l, va_r, va_z = load_files(val_files)
     tr_probs = compute_sample_weights(tr_z)
@@ -80,7 +83,10 @@ def main() -> None:
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {dev} | train={len(train_files)}, val={len(val_files)}", flush=True)
 
-    net = FlyStereoDepthV3(pretrained=str(ROOT / "outputs/fly_connectome.pt")).to(dev)
+    init_path = ROOT / "outputs/fly_connectome.pt"
+    if not init_path.is_file():
+        print("fly_connectome.pt bulunamadı. Eğitim rastgele başlangıçla yapılacak.")
+    net = FlyStereoDepthV3(pretrained=str(init_path) if init_path.is_file() else None).to(dev)
     tr_l, tr_r, tr_z = tr_l.to(dev), tr_r.to(dev), tr_z.to(dev)
     va_l, va_r, va_z = va_l.to(dev), va_r.to(dev), va_z.to(dev)
 
